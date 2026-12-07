@@ -1,0 +1,8 @@
+/app/vendor/
+/app/config.php
+/app/cache/
+/public/assets/app.css
+/public/uploads/*
+!/public/uploads/.htaccess
+/build/
+.DS_Store

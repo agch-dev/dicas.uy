@@ -1,0 +1,2 @@
+# Código, templates y config.php: nunca se sirven por web
+Require all denied

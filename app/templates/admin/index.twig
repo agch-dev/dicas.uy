@@ -1,0 +1,96 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Admin · Galería{% endblock %}
+
+{% block scripts %}{% include 'components/alpine.twig' %}{% endblock %}
+
+{% block header_actions %}
+  <form method="post" action="{{ base }}/admin/logout">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <button class="text-sm text-stone-500 hover:underline">Salir</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  {% if flash %}
+    <p class="mb-6 rounded-lg p-4 text-lg {{ flash.type == 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700' }}">
+      {{ flash.message }}
+    </p>
+  {% endif %}
+
+  <div class="grid gap-10 lg:grid-cols-[2fr_3fr]">
+    {# ---------- Nuevo producto ---------- #}
+    <form method="post" action="{{ base }}/admin/productos" enctype="multipart/form-data"
+          x-data="{ previews: [], sending: false }" @submit="sending = true"
+          class="space-y-5 self-start rounded-xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <h2 class="text-xl font-semibold">Nuevo producto</h2>
+
+      <label class="block">
+        <span class="mb-1 block font-medium">Nombre</span>
+        <input name="name" required class="w-full rounded-lg border border-stone-300 px-3 py-2 text-lg">
+      </label>
+
+      <label class="block">
+        <span class="mb-1 block font-medium">Precio <span class="font-normal text-stone-500">(opcional)</span></span>
+        <input name="price" inputmode="decimal" placeholder="1500" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-lg">
+      </label>
+
+      <label class="block">
+        <span class="mb-1 block font-medium">Descripción <span class="font-normal text-stone-500">(opcional)</span></span>
+        <textarea name="description" rows="4" class="w-full rounded-lg border border-stone-300 px-3 py-2"></textarea>
+      </label>
+
+      <div>
+        <span class="mb-1 block font-medium">Fotos</span>
+        <input type="file" name="photos[]" multiple accept="image/*"
+               @change="previews = [...$event.target.files].map(file => URL.createObjectURL(file))"
+               class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-stone-100 file:px-4 file:py-2 file:font-medium">
+        <p class="mt-1 text-sm text-stone-500">La primera foto es la que se ve en el catálogo.</p>
+
+        <div x-show="previews.length" x-cloak class="mt-3 grid grid-cols-4 gap-2">
+          <template x-for="(src, i) in previews" :key="src">
+            <img :src="src" class="aspect-square rounded-lg object-cover"
+                 :class="i === 0 && 'ring-2 ring-brand'">
+          </template>
+        </div>
+      </div>
+
+      <button :disabled="sending"
+              class="w-full rounded-lg bg-brand px-4 py-3 text-lg font-medium text-white hover:bg-brand-dark disabled:opacity-60">
+        <span x-show="!sending">Guardar producto</span>
+        <span x-show="sending" x-cloak>Subiendo fotos…</span>
+      </button>
+    </form>
+
+    {# ---------- Lista ---------- #}
+    <section>
+      <h2 class="mb-4 text-xl font-semibold">Productos ({{ products|length }})</h2>
+
+      <ul class="divide-y divide-stone-200 rounded-xl bg-white shadow-sm ring-1 ring-stone-200">
+        {% for product in products %}
+          <li class="flex items-center gap-4 p-3">
+            {% if product.cover %}
+              <img src="{{ base }}/uploads/{{ product.cover }}-thumb.webp" alt="" class="size-14 rounded-lg object-cover">
+            {% else %}
+              <div class="size-14 rounded-lg bg-stone-100"></div>
+            {% endif %}
+
+            <div class="min-w-0 flex-1">
+              <a href="{{ base }}/producto/{{ product.slug }}" target="_blank" class="font-medium hover:underline">{{ product.name }}</a>
+              <p class="text-sm text-stone-500">{% include 'components/price.twig' with { price: product.price } %}</p>
+            </div>
+
+            <form method="post" action="{{ base }}/admin/productos/{{ product.id }}/borrar"
+                  @submit="confirm('¿Borrar «{{ product.name|e('js') }}»? No se puede deshacer.') || $event.preventDefault()">
+              <input type="hidden" name="_csrf" value="{{ csrf }}">
+              <button class="rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50">Borrar</button>
+            </form>
+          </li>
+        {% else %}
+          <li class="p-6 text-stone-500">Todavía no cargaste productos.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+{% endblock %}

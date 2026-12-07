@@ -1,0 +1,9 @@
+RewriteEngine On
+
+# El archivo de estado del deploy lista todos los archivos del sitio: no exponerlo
+RewriteRule (^|/)\.ftp-deploy-sync-state\.json$ - [F,L]
+
+# Todo lo que no sea un archivo real lo atiende Slim
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]
