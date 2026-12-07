@@ -13,6 +13,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Los secrets y variables salen de este entorno (Settings → Environments).
+    # Cuando exista "production", main pasa a deployar ahí y staging se dispara aparte.
+    environment: staging
     steps:
       - uses: actions/checkout@v4
 
