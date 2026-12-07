@@ -1,0 +1,22 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Entrar · Admin{% endblock %}
+
+{% block content %}
+  <form method="post" action="{{ base }}/admin/login" class="mx-auto max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <h1 class="text-xl font-semibold">Entrar al admin</h1>
+
+    {% if error is defined %}
+      <p class="rounded-lg bg-red-50 p-3 text-red-700">{{ error }}</p>
+    {% endif %}
+
+    <label class="block">
+      <span class="mb-1 block font-medium">Clave</span>
+      <input type="password" name="password" required autofocus
+             class="w-full rounded-lg border border-stone-300 px-3 py-2 text-lg">
+    </label>
+
+    <button class="w-full rounded-lg bg-brand px-4 py-3 text-lg font-medium text-white hover:bg-brand-dark">Entrar</button>
+  </form>
+{% endblock %}

@@ -1,0 +1,81 @@
+name: Deploy por FTP
+
+# Push a main → staging. Producción: Actions → "Deploy por FTP" → Run workflow → production.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Dónde deployar
+        type: choice
+        options: [staging, production]
+        default: staging
+
+# Nunca dos deploys al mismo entorno a la vez
+concurrency:
+  group: deploy-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Los secrets y variables salen de este entorno (Settings → Environments)
+    environment: ${{ inputs.environment || 'staging' }}
+    steps:
+      - name: Producción solo desde main
+        if: inputs.environment == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Producción solo se deploya desde main (elegiste ${{ github.ref_name }})"
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+
+      - name: Dependencias PHP
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: CSS (Tailwind)
+        run: |
+          # Mantener en sync con docker/tailwind/Dockerfile
+          curl -fsSL -o tailwindcss https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64
+          chmod +x tailwindcss
+          ./tailwindcss -i resources/css/app.css -o public/assets/app.css --minify
+
+      - name: Generar config.php desde los secrets
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
+          MIGRATE_TOKEN: ${{ secrets.MIGRATE_TOKEN }}
+        run: php app/bin/make-config.php > app/config.php
+
+      # Lo que se sube: el contenido de public/ más app/ adentro (protegida por su .htaccess)
+      - name: Armar carpeta a subir
+        run: |
+          mkdir build
+          cp -R public/. build/
+          rsync -a --exclude cache --exclude config.example.php app/ build/app/
+
+      - uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          local-dir: ./build/
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          # Las fotos que sube el admin no están en build/, así que el deploy nunca las toca
+
+      - name: Migraciones de base de datos
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          MIGRATE_TOKEN: ${{ secrets.MIGRATE_TOKEN }}
+        run: curl --fail-with-body -X POST -H "X-Migrate-Token: $MIGRATE_TOKEN" "$SITE_URL/_migrate"

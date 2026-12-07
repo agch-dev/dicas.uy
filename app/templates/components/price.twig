@@ -1,0 +1,2 @@
+{# Uso: {% include 'components/price.twig' with { price: product.price } %} #}
+{% if price is not null %}$ {{ price|number_format(0, ',', '.') }}{% endif %}

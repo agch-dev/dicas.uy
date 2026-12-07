@@ -1,0 +1,9 @@
+RewriteEngine On
+
+# Archivos internos: el estado del deploy (lista todos los archivos) y la config de PHP
+RewriteRule (^|/)\.(ftp-deploy-sync-state\.json|user\.ini)$ - [F,L]
+
+# Todo lo que no sea un archivo real lo atiende Slim
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

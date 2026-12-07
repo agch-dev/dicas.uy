@@ -1,0 +1,15 @@
+{# Uso: {% include 'components/product-card.twig' with { product: product } %} #}
+<a href="{{ base }}/producto/{{ product.slug }}"
+   class="group block overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-stone-200 transition hover:shadow-md">
+  {% if product.cover %}
+    <img src="{{ base }}/uploads/{{ product.cover }}-thumb.webp" alt="{{ product.name }}"
+         width="600" height="600" loading="lazy" class="aspect-square w-full object-cover">
+  {% else %}
+    <div class="flex aspect-square items-center justify-center bg-stone-100 text-sm text-stone-400">Sin foto</div>
+  {% endif %}
+
+  <div class="p-3">
+    <h2 class="font-medium group-hover:underline">{{ product.name }}</h2>
+    <p class="text-sm text-stone-600">{% include 'components/price.twig' with { price: product.price } %}</p>
+  </div>
+</a>

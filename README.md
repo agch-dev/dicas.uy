@@ -1,0 +1,49 @@
+# Galería (POC)
+
+Catálogo con admin. PHP 8.4 (Slim 4 + Twig), MariaDB, Tailwind v4 y Alpine.js. Se publica por FTP con GitHub Actions en cada push a `main`.
+
+## Desarrollo local
+
+```sh
+cp app/config.example.php app/config.php
+docker compose up -d
+docker compose exec php composer install
+docker compose exec php php app/bin/migrate.php
+```
+
+- Sitio: http://localhost:8080
+- Admin: http://localhost:8080/admin (clave `admin`)
+- MariaDB desde tu máquina: `localhost:3307`, usuario/clave `galeria`/`galeria`
+- El CSS se regenera solo al editar templates (contenedor `tailwind`).
+
+Cambios de base de datos: agregar `app/migrations/NNN_descripcion.sql` y correr `migrate.php`. En producción se aplican solos al final del deploy.
+
+## Estructura
+
+```
+public/            → raíz web: index.php, .htaccess, assets/, uploads/ (fotos, no van a git)
+app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
+  routes.php       → todas las URLs de la app
+  src/             → controllers, middleware, repositorio de productos, procesado de fotos
+  templates/       → Twig (components/ = piezas reutilizables)
+  migrations/      → SQL versionado
+resources/css/     → entrada de Tailwind (tokens de colores y tipografía en @theme)
+```
+
+## Deploy
+
+En GitHub → Settings → Secrets and variables → Actions:
+
+| Secret | Ejemplo |
+|---|---|
+| `FTP_SERVER` | `ftp.midominio.com` |
+| `FTP_USERNAME` / `FTP_PASSWORD` | |
+| `FTP_SERVER_DIR` | `/public_html/galeria/` (con `/` final) |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | datos de MariaDB del hosting (`DB_PORT` opcional) |
+| `ADMIN_PASSWORD_HASH` | salida de `php -r 'echo password_hash("clave", PASSWORD_DEFAULT);'` |
+| `MIGRATE_TOKEN` | cualquier texto largo al azar, p.ej. `openssl rand -hex 32` |
+
+| Variable | Ejemplo |
+|---|---|
+| `SITE_URL` | `https://midominio.com/galeria` (sin `/` final) |
+| `FTP_PROTOCOL` | opcional: `ftp`, `ftps` (default) o `ftps-legacy` |

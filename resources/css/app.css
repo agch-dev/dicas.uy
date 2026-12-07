@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@source "../../app/templates";
+
+/* Identidad visual: cambiando estos tokens cambia todo el sitio */
+@theme {
+  --color-brand: oklch(0.45 0.12 30);
+  --color-brand-dark: oklch(0.37 0.11 30);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Alpine: oculta los elementos con x-cloak hasta que arranca */
+[x-cloak] {
+  display: none !important;
+}
