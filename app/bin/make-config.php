@@ -15,6 +15,12 @@ $env = function (string $name): string {
     return $value;
 };
 
+$adminPasswordHash = trim($env('ADMIN_PASSWORD_HASH'));
+if (password_get_info($adminPasswordHash)['algo'] === null) {
+    fwrite(STDERR, "ADMIN_PASSWORD_HASH no es un hash válido: tiene que empezar con \$2y\$ y no tener nada más (ojo con el % que agrega zsh al copiar)\n");
+    exit(1);
+}
+
 $config = [
     'debug' => false,
     'db' => [
@@ -24,7 +30,7 @@ $config = [
         'user' => $env('DB_USER'),
         'password' => $env('DB_PASSWORD'),
     ],
-    'adminPasswordHash' => $env('ADMIN_PASSWORD_HASH'),
+    'adminPasswordHash' => $adminPasswordHash,
     'migrateToken' => $env('MIGRATE_TOKEN'),
 ];
 

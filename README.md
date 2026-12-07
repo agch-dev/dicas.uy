@@ -40,7 +40,7 @@ En GitHub → Settings → Secrets and variables → Actions:
 | `FTP_USERNAME` / `FTP_PASSWORD` | |
 | `FTP_SERVER_DIR` | `/public_html/galeria/` (con `/` final) |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | datos de MariaDB del hosting (`DB_PORT` opcional) |
-| `ADMIN_PASSWORD_HASH` | salida de `php -r 'echo password_hash("clave", PASSWORD_DEFAULT);'` |
+| `ADMIN_PASSWORD_HASH` | correr `php -r 'echo password_hash(rtrim(fgets(STDIN)), PASSWORD_DEFAULT), PHP_EOL;'`, escribir la clave + Enter y copiar la línea que empieza con `$2y$` |
 | `MIGRATE_TOKEN` | cualquier texto largo al azar, p.ej. `openssl rand -hex 32` |
 
 | Variable | Ejemplo |
