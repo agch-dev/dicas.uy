@@ -78,4 +78,5 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           MIGRATE_TOKEN: ${{ secrets.MIGRATE_TOKEN }}
-        run: curl --fail-with-body -X POST -H "X-Migrate-Token: $MIGRATE_TOKEN" "$SITE_URL/_migrate"
+        run: |
+          curl --fail-with-body -X POST -H "X-Migrate-Token: $MIGRATE_TOKEN" "$SITE_URL/_migrate"
