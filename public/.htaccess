@@ -1,7 +1,7 @@
 RewriteEngine On
 
-# El archivo de estado del deploy lista todos los archivos del sitio: no exponerlo
-RewriteRule (^|/)\.ftp-deploy-sync-state\.json$ - [F,L]
+# Archivos internos: el estado del deploy (lista todos los archivos) y la config de PHP
+RewriteRule (^|/)\.(ftp-deploy-sync-state\.json|user\.ini)$ - [F,L]
 
 # Todo lo que no sea un archivo real lo atiende Slim
 RewriteCond %{REQUEST_FILENAME} !-f
