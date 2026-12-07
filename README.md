@@ -1,6 +1,6 @@
 # Galería (POC)
 
-Catálogo con admin. PHP 8.2+ (Slim 4 + Twig), MariaDB, Tailwind v4 y Alpine.js. Se publica por FTP con GitHub Actions en cada push a `main`.
+Catálogo con admin. PHP 8.4 (Slim 4 + Twig), MariaDB, Tailwind v4 y Alpine.js. Se publica por FTP con GitHub Actions en cada push a `main`.
 
 ## Desarrollo local
 

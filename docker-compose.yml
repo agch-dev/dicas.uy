@@ -9,7 +9,7 @@ services:
       - db
 
   db:
-    image: mariadb:10.11
+    image: mariadb:10.5
     environment:
       MARIADB_DATABASE: galeria
       MARIADB_USER: galeria

@@ -2,7 +2,7 @@
     "name": "agus/galeria",
     "type": "project",
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.4",
         "slim/slim": "^4.14",
         "slim/psr7": "^1.7",
         "slim/twig-view": "^3.4",
@@ -17,7 +17,7 @@
     "config": {
         "vendor-dir": "app/vendor",
         "platform": {
-            "php": "8.2"
+            "php": "8.4"
         },
         "sort-packages": true
     }

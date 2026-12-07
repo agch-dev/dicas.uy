@@ -1,5 +1,5 @@
 # Imita el hosting: Apache + PHP con pdo_mysql y GD (con soporte WebP)
-FROM php:8.3-apache
+FROM php:8.4-apache
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libpng-dev libwebp-dev libfreetype6-dev unzip \

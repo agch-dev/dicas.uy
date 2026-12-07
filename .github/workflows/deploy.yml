@@ -1,27 +1,39 @@
 name: Deploy por FTP
 
+# Push a main → staging. Producción: Actions → "Deploy por FTP" → Run workflow → production.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Dónde deployar
+        type: choice
+        options: [staging, production]
+        default: staging
 
-# Nunca dos deploys a la vez
+# Nunca dos deploys al mismo entorno a la vez
 concurrency:
-  group: deploy
+  group: deploy-${{ inputs.environment || 'staging' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # Los secrets y variables salen de este entorno (Settings → Environments).
-    # Cuando exista "production", main pasa a deployar ahí y staging se dispara aparte.
-    environment: staging
+    # Los secrets y variables salen de este entorno (Settings → Environments)
+    environment: ${{ inputs.environment || 'staging' }}
     steps:
+      - name: Producción solo desde main
+        if: inputs.environment == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Producción solo se deploya desde main (elegiste ${{ github.ref_name }})"
+          exit 1
+
       - uses: actions/checkout@v4
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.3"
+          php-version: "8.4"
           tools: composer:v2
 
       - name: Dependencias PHP
