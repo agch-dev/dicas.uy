@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Admin\Navegacion;
 use App\Catalogo;
 use App\Database;
+use App\Http\Controllers\ContenidoController;
 use App\Images\ImageStore;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
@@ -37,6 +38,13 @@ $container->set(Motor::class, fn (Container $c) => new Motor($c->get(PDO::class)
 $container->set(Sitio::class, fn () => Sitio::load(__DIR__ . '/sitio.php'));
 // La landing lee el snapshot sin abrir conexión a la base: el PDO se pide solo si hay que regenerarlo
 $container->set(Contenido::class, fn (Container $c) => new Contenido(fn () => $c->get(PDO::class), __DIR__ . '/var/landing.php'));
+$container->set(ContenidoController::class, fn (Container $c) => new ContenidoController(
+    $c->get(Twig::class),
+    $c->get(Contenido::class),
+    new ImageStore($publicDir . '/uploads/landing'),
+    $c->get(Sitio::class),
+    fn () => $c->get(Catalogo::class)->categorias(),
+));
 $container->set(Navegacion::class, fn (Container $c) => new Navegacion(
     fn () => $c->get(Catalogo::class)->total(),
     fn () => false, // la Importación pendiente llega con las pantallas de la Importación (#33)

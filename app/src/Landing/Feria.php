@@ -36,6 +36,12 @@ final class Feria
     /** "Feria Navideña · 20, 21 y 22 de noviembre": la etiqueta de la Portada con Feria */
     public function etiquetaPortada(): string
     {
+        return "{$this->feria['titulo']} · {$this->fechasEnTexto()}";
+    }
+
+    /** "20, 21 y 22 de noviembre": las fechas de la etiqueta, solas (el formulario del admin las muestra bajo los días) */
+    public function fechasEnTexto(): string
+    {
         // Cada día va con su número; el mes se nombra al cerrar los días de ese mes
         $partes = [];
         $fechas = $this->fechas();
@@ -44,7 +50,16 @@ final class Feria
             $partes[] = $fecha->format('j') . ($ultimoDelMes ? ' de ' . self::mes($fecha) : '');
         }
 
-        return "{$this->feria['titulo']} · " . self::lista($partes);
+        return self::lista($partes);
+    }
+
+    /** "22 nov": el último día, abreviado */
+    public function ultimoDiaCorto(): string
+    {
+        $fechas = $this->fechas();
+        $ultima = end($fechas);
+
+        return $ultima->format('j') . ' ' . mb_substr(self::mes($ultima), 0, 3);
     }
 
     /** @return array{principal: string, secundario: string} el dato de fechas de la Portada con Feria: "Vie 20 a dom 22" / "de noviembre" */

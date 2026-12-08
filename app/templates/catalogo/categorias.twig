@@ -5,7 +5,7 @@
     <li>
       <a href="{{ base }}/catalogo/{{ categoria.slug }}" data-categoria class="group flex flex-col gap-2 lg:gap-3.5">
         {% if categoria.imagen %}
-          <img src="{{ base }}/uploads/categorias/{{ categoria.imagen }}.webp" alt="" width="1600" height="640" loading="lazy" class="aspect-5/2 w-full rounded-lg object-cover">
+          <img src="{{ imagen_categoria(categoria.imagen) }}" alt="" width="1600" height="640" loading="lazy" class="aspect-5/2 w-full rounded-lg object-cover">
         {% else %}
           <span class="fondo-placeholder flex aspect-5/2 items-center justify-center rounded-lg">
             <span data-placeholder class="rounded-md bg-crema/85 px-3.5 py-1.5 font-titulos text-[22px] font-medium lg:px-[22px] lg:py-2.5 lg:text-[34px]">{{ categoria.nombre }}</span>
