@@ -40,4 +40,18 @@ final class CatalogoController
             'creaciones' => $this->catalogo->creaciones($categoria['slug'], $subcategoria['slug'] ?? null),
         ]);
     }
+
+    /** El detalle de una Creación Publicada (una Oculta da 404). */
+    public function creacion(Request $request, Response $response, array $args): Response
+    {
+        $creacion = $this->catalogo->porSlug($args['slug']);
+        if ($creacion === null || $creacion['estado'] !== 'publicada') {
+            throw new HttpNotFoundException($request);
+        }
+
+        return $this->view->render($response, 'catalogo/creacion.twig', [
+            'creacion' => $creacion,
+            'parecidas' => $this->catalogo->parecidas($creacion),
+        ]);
+    }
 }

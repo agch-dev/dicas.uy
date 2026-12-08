@@ -22,6 +22,14 @@ final class SitioTest extends TestCase
         );
     }
 
+    public function testElMensajeDeWhatsappPuedeTerminarConLoQueSeConsulta(): void
+    {
+        $this->assertSame(
+            'https://wa.me/59898796918?text=%C2%A1Hola%21%20Quer%C3%ADa%20consultarte%20por%20Collar%20%28ACC-010%29',
+            self::sitio()->whatsappUrl('Collar (ACC-010)'),
+        );
+    }
+
     public function testLaConfiguracionDelRepoTieneTodosLosDatos(): void
     {
         $sitio = Sitio::load(__DIR__ . '/../app/sitio.php');

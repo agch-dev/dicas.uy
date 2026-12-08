@@ -26,6 +26,8 @@
   --color-aviso-fondo: #F6EEDB;
   --color-gris-fondo: #ECE8E3;    /* admin: Oculta */
   --color-neutro-fondo: #EFE9E0;  /* admin: pill sin estado propio */
+  --color-whatsapp: #25A35A;      /* botón e ícono de WhatsApp */
+  --color-whatsapp-hover: #1E8A4A;
 
   --font-titulos: "Fraunces", Georgia, serif;
   --font-texto: "DM Sans", "Helvetica Neue", Arial, sans-serif;
@@ -252,6 +254,11 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+
+  /* Color de cada Disponibilidad (Vistas::DISPONIBILIDADES): la etiqueta del detalle y la de la tarjeta */
+  .disponibilidad-disponible { color: var(--color-exito); }
+  .disponibilidad-por-encargo { color: var(--color-acento); }
+  .disponibilidad-sin-stock { color: var(--color-tinta-suave); }
 
   /* Lugar de una imagen que falta (Categoría sin imagen, Creación sin Portada) */
   .fondo-placeholder {

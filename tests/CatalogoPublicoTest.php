@@ -13,7 +13,7 @@ use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Views\Twig;
 
-/** El Catálogo público de punta a punta: el inicio de Categorías y la lista de cada Categoría. */
+/** El Catálogo público de punta a punta: el inicio de Categorías, la lista de cada Categoría y el detalle de una Creación. */
 final class CatalogoPublicoTest extends BaseDeDatosTestCase
 {
     private App $app;
@@ -169,13 +169,228 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
     public function testElDetalleDeUnaCreacionNoLoCapturaLaListaDeUnaSubcategoria(): void
     {
-        $this->app->get('/catalogo/producto/{slug}', function ($request, $response, array $args) {
-            $response->getBody()->write("detalle de {$args['slug']}");
+        $this->crear('ACC-010', 'Collar Ñandú', [['accesorios', 'collares-gargantillas-y-panuelos']]);
 
-            return $response;
-        });
+        [$status, $html] = $this->get('/catalogo/producto/collar-nandu');
 
-        $this->assertSame([200, 'detalle de collar-nandu'], $this->get('/catalogo/producto/collar-nandu'));
+        $this->assertSame(200, $status);
+        $this->assertSame(['Collar Ñandú'], $this->textos($html, '//h1'));
+    }
+
+    public function testUnaCreacionOcultaOInexistenteDa404(): void
+    {
+        $this->crear('ACC-010', 'Collar oculto', [['accesorios', 'collares-gargantillas-y-panuelos']], ['estado' => 'oculta']);
+
+        $this->assertSame(404, $this->get('/catalogo/producto/collar-oculto')[0]);
+        $this->assertSame(404, $this->get('/catalogo/producto/no-existe')[0]);
+    }
+
+    public function testElDetalleMuestraLosCamposEnOrdenConSusSaltosDeLinea(): void
+    {
+        $this->crear('ACC-010', 'Collar de flores', [['accesorios', 'collares-gargantillas-y-panuelos']], [
+            'descripcion_corta' => 'Collar liviano con flores de tela.',
+            'precio' => "$890\n$1.500 los dos",
+            'descripcion_larga' => "Cada flor se arma a mano.\r\nNo hay dos iguales.\r\n\r\nSe puede encargar en otros colores.",
+            'medidas' => "Flor de 9 cm\nLargo de 40 a 48 cm",
+        ]);
+
+        [, $html] = $this->get('/catalogo/producto/collar-de-flores');
+
+        $this->assertSame(
+            ['disponibilidad', 'nombre', 'descripcion-corta', 'precio', 'whatsapp', 'entrega', 'descripcion-larga', 'medidas'],
+            $this->atributos($html, '//*[@data-campo]', 'data-campo'),
+        );
+        $this->assertSame(['Disponible'], $this->textos($html, '//*[@data-campo="disponibilidad"]'));
+        $this->assertSame(['Collar liviano con flores de tela.'], $this->textos($html, '//*[@data-campo="descripcion-corta"]'));
+        $this->assertSame("$890\n$1.500 los dos", $this->nodos($html, '//*[@data-campo="precio"]//*[@data-texto]')[0]->textContent);
+        $this->assertSame(
+            ['Cada flor se arma a mano. No hay dos iguales.', 'Se puede encargar en otros colores.'],
+            $this->textos($html, '//*[@data-campo="descripcion-larga"]/p'),
+        );
+        $this->assertCount(1, $this->nodos($html, '//*[@data-campo="descripcion-larga"]/p[1]/br'));
+        $this->assertSame("Flor de 9 cm\nLargo de 40 a 48 cm", $this->nodos($html, '//*[@data-campo="medidas"]//*[@data-texto]')[0]->textContent);
+        $this->assertSame(['/catalogo#como-comprar'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
+    }
+
+    public function testLosCamposVaciosNoSeMuestran(): void
+    {
+        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']], ['medidas' => '  ', 'precio' => '']);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+
+        $this->assertSame(
+            ['disponibilidad', 'nombre', 'whatsapp', 'entrega'],
+            $this->atributos($html, '//*[@data-campo]', 'data-campo'),
+        );
+    }
+
+    public function testElBotonDeWhatsappLlevaElNombreYElCodigo(): void
+    {
+        $this->crear('ACC-010', 'Collar de flores', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+
+        [, $html] = $this->get('/catalogo/producto/collar-de-flores');
+
+        $this->assertSame(
+            ['https://wa.me/59898796918?text=' . rawurlencode('¡Hola! Quería consultarte por Collar de flores (ACC-010)')],
+            $this->atributos($html, '//a[@data-campo="whatsapp"]', 'href'),
+        );
+        $this->assertSame(['Consultar por WhatsApp'], $this->textos($html, '//a[@data-campo="whatsapp"]'));
+    }
+
+    public function testSinStockAtenuaLaGaleriaYElBotonInvitaAConsultarSiVuelve(): void
+    {
+        $this->crear('MESA-001', 'Mantel', [['mesa', null]], ['disponibilidad' => 'sin_stock']);
+        $this->crear('MESA-002', 'Camino', [['mesa', null]], ['disponibilidad' => 'por_encargo']);
+
+        [, $sinStock] = $this->get('/catalogo/producto/mantel');
+        [, $porEncargo] = $this->get('/catalogo/producto/camino');
+
+        $this->assertSame(['Sin stock'], $this->textos($sinStock, '//*[@data-campo="disponibilidad"]'));
+        $this->assertSame(['Consultar si vuelve a haber'], $this->textos($sinStock, '//a[@data-campo="whatsapp"]'));
+        $this->assertStringContainsString('opacity-55', $this->atributos($sinStock, '//*[@data-galeria]', 'class')[0]);
+
+        $this->assertSame(['Por encargo'], $this->textos($porEncargo, '//*[@data-campo="disponibilidad"]'));
+        $this->assertSame(['Consultar por WhatsApp'], $this->textos($porEncargo, '//a[@data-campo="whatsapp"]'));
+        $this->assertStringNotContainsString('opacity-55', $this->atributos($porEncargo, '//*[@data-galeria]', 'class')[0]);
+    }
+
+    public function testLaGaleriaMuestraLasFotosYDespuesLosReelsConSuIconoDePlay(): void
+    {
+        $id = $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->catalogo->actualizar($id, [], medios: [
+            ['tipo' => 'reel', 'archivo' => 'r1'],
+            ['tipo' => 'foto', 'archivo' => 'f1'],
+            ['tipo' => 'foto', 'archivo' => 'f2'],
+        ]);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+        $miniaturas = '//*[@data-galeria]//*[@data-miniatura]';
+
+        $this->assertSame(['foto', 'foto', 'reel'], $this->atributos($html, $miniaturas, 'data-miniatura'));
+        $this->assertCount(1, $this->nodos($html, "{$miniaturas}[@data-miniatura='reel']//*[@data-play]"));
+        $this->assertCount(0, $this->nodos($html, "{$miniaturas}[@data-miniatura='foto']//*[@data-play]"));
+        $this->assertSame(['/uploads/f1.webp', '/uploads/f2.webp'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//img[@data-grande]', 'src'))));
+        $this->assertSame(['/uploads/r1.mp4'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//video[@data-grande]', 'src'))));
+        $this->assertSame(['/uploads/r1-poster.webp'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//video[@data-grande]', 'poster'))));
+        $this->assertSame(['none'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//video', 'preload'))));
+        $this->assertSame([], $this->atributos($html, '//*[@data-galeria]//video[@autoplay]', 'src'));
+        $this->assertSame(
+            ['/uploads/f1-thumb.webp', '/uploads/f2-thumb.webp', '/uploads/r1-poster.webp'],
+            $this->atributos($html, "{$miniaturas}//img", 'src'),
+            'La miniatura del Reel es su poster, no el video',
+        );
+        $this->assertCount(0, $this->nodos($html, "{$miniaturas}//video"));
+    }
+
+    public function testCadaMedioDeLaGaleriaTieneSuPropioTextoAlternativo(): void
+    {
+        $id = $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->catalogo->actualizar($id, [], medios: [
+            ['tipo' => 'foto', 'archivo' => 'f1'],
+            ['tipo' => 'foto', 'archivo' => 'f2'],
+            ['tipo' => 'reel', 'archivo' => 'r1'],
+        ]);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+
+        $this->assertSame(
+            ['Collar, foto 1 de 3', 'Collar, foto 2 de 3'],
+            array_values(array_unique($this->atributos($html, '//*[@data-galeria]//img[@data-grande]', 'alt'))),
+        );
+        $this->assertSame(['Collar, Reel 3 de 3'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//video[@data-grande]', 'aria-label'))));
+    }
+
+    public function testLaTiraDelCelularSeUsaConElTecladoYAnunciaElContador(): void
+    {
+        $id = $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'f1'], ['tipo' => 'foto', 'archivo' => 'f2']]);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+        $tira = $this->nodos($html, '//*[@data-galeria]//*[@data-tira]')[0];
+
+        $this->assertSame('0', $tira->getAttribute('tabindex'));
+        $this->assertSame('Fotos de Collar', $tira->getAttribute('aria-label'));
+        // DOMDocument no lee los atributos de Alpine con @: se miran en la etiqueta de la tira
+        preg_match('/<ul data-tira[^>]*>/', $html, $etiqueta);
+        $this->assertStringContainsString('@keydown.arrow-right.prevent=', $etiqueta[0]);
+        $this->assertStringContainsString('@keydown.arrow-left.prevent=', $etiqueta[0]);
+        $this->assertSame(['1 / 2'], $this->textos($html, '//*[@data-galeria]//*[@aria-live="polite"]'));
+    }
+
+    public function testUnaCreacionSinReelsNoMuestraElIconoDePlay(): void
+    {
+        $id = $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'f1'], ['tipo' => 'foto', 'archivo' => 'f2']]);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+
+        $this->assertSame(['foto', 'foto'], $this->atributos($html, '//*[@data-galeria]//*[@data-miniatura]', 'data-miniatura'));
+        $this->assertCount(0, $this->nodos($html, '//*[@data-galeria]//*[@data-play]'));
+        $this->assertCount(0, $this->nodos($html, '//*[@data-galeria]//video'));
+    }
+
+    public function testTambienTePuedeGustarCambiaEntreRecargasYNuncaMuestraLaActual(): void
+    {
+        $this->crear('FLOR-001', 'Rosa', [['flores', 'tela']]);
+        foreach (range(2, 9) as $n) {
+            $this->crear("FLOR-00{$n}", "Flor {$n}", [['flores', 'tela']]);
+        }
+
+        $vistas = [];
+        foreach (range(1, 20) as $_) {
+            [, $html] = $this->get('/catalogo/producto/rosa');
+            $nombres = $this->textos($html, '//*[@data-parecidas]//*[@data-tarjeta]//*[@data-nombre]');
+            $this->assertCount(4, $nombres);
+            $this->assertNotContains('Rosa', $nombres);
+            $vistas[implode(',', $nombres)] = true;
+        }
+        $this->assertGreaterThan(1, count($vistas), 'Veinte recargas mostraron siempre las mismas Creaciones.');
+    }
+
+    public function testVerMasLlevaALaClasificacionPrincipal(): void
+    {
+        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos'], ['mesa', null]]);
+        $this->crear('ACC-011', 'Gargantilla', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->crear('ACC-040', 'Cuello bordado', [['accesorios', 'cuellos-y-punos']]);
+        $this->crear('ACC-041', 'Puños', [['accesorios', 'cuellos-y-punos']]);
+        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
+
+        [, $collar] = $this->get('/catalogo/producto/collar');
+        [, $cuello] = $this->get('/catalogo/producto/cuello-bordado');
+        $verMas = '//*[@data-parecidas]//a[@data-ver-mas]';
+
+        $this->assertSame(['Ver más en Collares, gargantillas y pañuelos'], $this->textos($collar, $verMas));
+        $this->assertSame(['/catalogo/accesorios/collares-gargantillas-y-panuelos'], $this->atributos($collar, $verMas, 'href'));
+        $this->assertSame(['Gargantilla', 'Servilletero'], $this->textos($collar, '//*[@data-parecidas]//*[@data-tarjeta]//*[@data-nombre]'));
+        $this->assertSame(
+            ['Collares, gargantillas y pañuelos', 'Mesa'],
+            $this->textos($collar, '//*[@data-parecidas]//*[@data-tarjeta]//*[@data-clasificacion]'),
+        );
+        $this->assertSame(['/catalogo/accesorios'], $this->atributos($cuello, $verMas, 'href'), 'Subcategoría no visible');
+        $this->assertSame(['Ver más en Accesorios'], $this->textos($cuello, $verMas));
+    }
+
+    public function testSinParecidasNoHayTambienTePuedeGustar(): void
+    {
+        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
+
+        $this->assertCount(0, $this->nodos($this->get('/catalogo/producto/servilletero')[1], '//*[@data-parecidas]'));
+    }
+
+    public function testLasMigasDelDetalleVanALaClasificacionPrincipal(): void
+    {
+        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos'], ['mesa', null]]);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+
+        $this->assertSame(
+            ['Inicio', 'Catálogo', 'Accesorios', 'Collares, gargantillas y pañuelos', 'Collar'],
+            $this->textos($html, '//nav[@aria-label="Migas"]//li'),
+        );
+        $this->assertSame(
+            ['/', '/catalogo', '/catalogo/accesorios', '/catalogo/accesorios/collares-gargantillas-y-panuelos'],
+            $this->atributos($html, '//nav[@aria-label="Migas"]//a', 'href'),
+        );
     }
 
     public function testLaIntroSeMuestraSoloSiTieneTexto(): void

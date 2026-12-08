@@ -231,6 +231,47 @@ final class CatalogoTest extends BaseDeDatosTestCase
         $this->assertSame([], $this->catalogo->alAzar('mesa', null, 0, []));
     }
 
+    public function testLasParecidasSonDeLaClasificacionPrincipalSinLaActual(): void
+    {
+        $this->crear('FLOR-001', 'Rosa', [['flores', 'tela'], ['accesorios', 'prendedores']]);
+        foreach (range(2, 7) as $n) {
+            $this->crear("FLOR-00{$n}", "Flor {$n}", [['flores', 'tela']]);
+        }
+        $this->crear('FLOR-008', 'Flor de papel', [['flores', 'papel']]);
+        $this->crear('ACC-001', 'Prendedor', [['accesorios', 'prendedores']]);
+
+        $parecidas = $this->catalogo->parecidas($this->catalogo->porCodigo('FLOR-001'));
+
+        $this->assertCount(4, $parecidas);
+        $this->assertEmpty(array_diff(array_column($parecidas, 'codigo'), ['FLOR-002', 'FLOR-003', 'FLOR-004', 'FLOR-005', 'FLOR-006', 'FLOR-007']));
+    }
+
+    public function testSiNoAlcanzanLasParecidasSeCompletanConLasSecundariasEnOrden(): void
+    {
+        $this->crear('TEM-001', 'Moño navideño', [['tematicos', 'navidad'], ['accesorios', 'prendedores'], ['mesa', null]]);
+        $this->crear('TEM-002', 'Estrella', [['tematicos', 'navidad']]);
+        $this->crear('TEM-003', 'Estrella oculta', [['tematicos', 'navidad']], ['estado' => 'oculta']);
+        $this->crear('ACC-001', 'Prendedor flor', [['accesorios', 'prendedores'], ['tematicos', 'navidad']]);
+        $this->crear('ACC-002', 'Prendedor hoja', [['accesorios', 'prendedores']]);
+        $this->crear('ACC-003', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
+        $this->crear('MESA-002', 'Mantel', [['mesa', null]]);
+
+        $parecidas = array_column($this->catalogo->parecidas($this->catalogo->porCodigo('TEM-001')), 'codigo');
+
+        $this->assertCount(4, $parecidas);
+        $this->assertSame(['ACC-001', 'TEM-002'], self::ordenados(array_slice($parecidas, 0, 2)), 'Primero las de la principal');
+        $this->assertSame('ACC-002', $parecidas[2], 'Después la primera secundaria, sin repetir');
+        $this->assertContains($parecidas[3], ['MESA-001', 'MESA-002']);
+    }
+
+    public function testUnaCreacionSolaNoTieneParecidas(): void
+    {
+        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
+
+        $this->assertSame([], $this->catalogo->parecidas($this->catalogo->porCodigo('MESA-001')));
+    }
+
     public function testUnaClasificacionQueNoEsListaIgualTieneSuPrincipal(): void
     {
         $this->catalogo->crear(
@@ -271,5 +312,12 @@ final class CatalogoTest extends BaseDeDatosTestCase
     {
         $this->db->prepare('INSERT INTO medios (creacion_id, tipo, archivo, posicion) VALUES (?, ?, ?, ?)')
             ->execute([$creacion, $tipo, $archivo, $posicion]);
+    }
+
+    private static function ordenados(array $codigos): array
+    {
+        sort($codigos);
+
+        return $codigos;
     }
 }

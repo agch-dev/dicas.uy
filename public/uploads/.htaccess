@@ -1,5 +1,5 @@
-# Acá solo hay fotos generadas por el sitio. Cualquier otra cosa (p.ej. un .php) se bloquea.
+# Acá solo hay fotos (.webp) y Reels (.mp4) generados por el sitio. Cualquier otra cosa (p.ej. un .php) se bloquea.
 Require all denied
-<FilesMatch "\.webp$">
+<FilesMatch "\.(webp|mp4)$">
     Require all granted
 </FilesMatch>
