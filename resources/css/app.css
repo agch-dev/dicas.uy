@@ -2633,6 +2633,246 @@
     }
   }
 
+  /*
+    Fotos y Reels de una Creación (admin/creacion/medios.twig): miniaturas 3:4 con su número, el tacho y la etiqueta
+    de la Portada o del Reel, y al final la casilla para subir. Frames «Admin – Creación (Datos)» (108 × 144, en fila)
+    y «Admin Mobile – Fotos de una Creación» (grilla de 3 columnas).
+  */
+  .tarjeta-medios {
+    @variant max-lg {
+      gap: 8px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+
+      .tarjeta-titulo {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--color-tinta-suave);
+      }
+    }
+  }
+
+  .link-medios {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-acento);
+  }
+
+  .grilla-medios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .medio,
+  .subir-medio {
+    position: relative;
+    width: 108px;
+    aspect-ratio: 3 / 4;
+    border-radius: 8px;
+  }
+
+  .medio {
+    overflow: hidden;
+    background: var(--color-neutro-fondo);
+    -webkit-touch-callout: none;
+    user-select: none;
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* La primera foto: el borde de la Portada, por encima de la miniatura */
+    &:has(.etiqueta-medio.portada:not([hidden]))::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border: 2px solid var(--color-acento);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    &.arrastrando {
+      z-index: 2;
+      opacity: 0.7;
+    }
+
+    &.subiendo::after {
+      content: "Subiendo…";
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      color: var(--color-tinta-suave);
+    }
+  }
+
+  /* La miniatura entera es la manija: se arrastra de cualquier lado */
+  .medio-mover {
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-acento);
+      outline-offset: -4px;
+      border-radius: 8px;
+    }
+  }
+
+  .medio-numero,
+  .etiqueta-medio {
+    position: absolute;
+    left: 6px;
+    background: color-mix(in srgb, var(--color-espresso) 70%, transparent);
+    font-weight: 700;
+    color: var(--color-blanco);
+    pointer-events: none;
+  }
+
+  .medio-numero {
+    top: 6px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 11px;
+  }
+
+  .medio-borrar {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-blanco) 90%, transparent);
+    color: var(--color-acento);
+    cursor: pointer;
+
+    .icono {
+      width: 13px;
+      height: 13px;
+    }
+  }
+
+  .etiqueta-medio {
+    bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    font-size: 10px;
+
+    &.portada {
+      background: var(--color-acento);
+    }
+
+    &[hidden] {
+      display: none;
+    }
+
+    .icono {
+      width: 10px;
+      height: 10px;
+    }
+  }
+
+  .subir-medio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px dashed color-mix(in srgb, var(--color-tinta) 25%, transparent);
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+    cursor: pointer;
+
+    .icono {
+      width: 20px;
+      height: 20px;
+    }
+
+    &:hover,
+    &:focus-within {
+      border-color: var(--color-acento);
+      color: var(--color-acento);
+    }
+  }
+
+  /* Pantalla del celular: grilla de 3 columnas que ocupa el ancho */
+  .pantalla-medios {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 560px;
+
+    .grilla-medios {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    :is(.medio, .subir-medio) {
+      width: auto;
+    }
+
+    .subir-medio .icono {
+      width: 22px;
+      height: 22px;
+    }
+  }
+
+  .nota-medios {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--color-admin-gris);
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      flex: none;
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  /* Edición en el celular: la tira con las miniaturas, que se desplaza a lo ancho */
+  .tira-medios {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    img {
+      flex: none;
+      width: 72px;
+      height: 96px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: var(--color-neutro-fondo);
+
+      &.portada {
+        outline: 2px solid var(--color-acento);
+        outline-offset: -2px;
+      }
+    }
+  }
+
   /* Pestaña Historial de una Creación (frame «Admin – Creación (Historial)»): línea de tiempo de Cambios */
   .historial {
     display: flex;

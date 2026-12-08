@@ -9,6 +9,7 @@ use App\Cambios;
 use App\Catalogo;
 use App\Creaciones;
 use App\Http\Controllers\CreacionesController;
+use App\Images\ImageStore;
 use App\Importacion\Motor;
 use App\Landing\Contenido;
 use App\Settings;
@@ -19,7 +20,9 @@ use PDO;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\UploadedFile;
 use Slim\Views\Twig;
+use Tests\Images\CabeceraPng;
 use Tests\Landing\DocumentoDePrueba;
 
 /** Creaciones del admin de punta a punta: listado con filtros, alta y edición. */
@@ -160,6 +163,8 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('+ Agregar Clasificación', $html);
         $this->assertStringNotContainsString('Historial', $html, 'sin Cambios todavía');
         $this->assertStringNotContainsString('Ver en el sitio', $html);
+        $this->assertStringContainsString('Guardá la Creación para subirle fotos.', $html);
+        $this->assertStringNotContainsString('name="medios_antes"', $html);
     }
 
     public function testCrearGuardaRegistraElCambioYActualizaLaLanding(): void
@@ -209,8 +214,14 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('Las Importaciones encuentran la Creación por su Código', $html);
         $this->assertMatchesRegularExpression('#name="precio"[^>]*value="\$890"#', $html);
         $this->assertStringContainsString("Flor: 9 cm\nCordón: 45 cm</textarea>", $html);
-        // Fotos y Reels: el lugar para #36
+        // Fotos y Reels: en la computadora se ordenan y se editan en la tarjeta; en el celular, una tira con su link
         $this->assertMatchesRegularExpression('#<section class="tarjeta[^"]*" id="fotos-y-reels"#', $html);
+        $this->assertMatchesRegularExpression('#<input type="hidden" name="medios\[\]" value="collar-1">#', $html);
+        $this->assertStringContainsString('<input type="hidden" name="medios_antes" value="collar-1">', $html);
+        $this->assertStringContainsString('Arrastrá para ordenar. La primera es la Portada; primero las fotos y después los Reels.', $html);
+        $this->assertMatchesRegularExpression('#<span>Subir</span>#', $html);
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones/' . $id . '/fotos" class="[^"]*">Ordenar y editar ›</a>#', $html);
+        $this->assertMatchesRegularExpression('#<div class="tira-medios[^"]*">\s*<img src="/uploads/collar-1-thumb.webp"#', $html);
         // Publicación
         $this->assertMatchesRegularExpression('#<input type="radio" name="estado" value="publicada" checked#', $html);
         $this->assertMatchesRegularExpression('#<input type="checkbox" name="destacada" value="1"[^>]* checked#', $html);
@@ -417,6 +428,229 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertSame(404, $this->get('/admin/creaciones/9999/historial')[0]);
     }
 
+    public function testSubirUnaFotoLaProcesaYDevuelveSuMiniaturaSinTocarLaCreacion(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+
+        [$status, $json, $headers] = $this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(2400, 1200)]);
+
+        $this->assertSame(201, $status);
+        $this->assertSame('application/json', $headers['Content-Type'][0]);
+        $subida = json_decode($json, true);
+        $this->assertSame("/uploads/{$subida['archivo']}-thumb.webp", $subida['miniatura']);
+        $this->assertSame([600, 800], array_slice(getimagesize("{$this->dir}/uploads/{$subida['archivo']}-thumb.webp"), 0, 2));
+        $this->assertFileExists("{$this->dir}/uploads/{$subida['archivo']}.webp");
+        $this->assertSame([], $this->catalogo->porId($id)['medios'], 'Se guarda con el conjunto.');
+    }
+
+    public function testUnArchivoQueNoEsImagenNoSeSube(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+
+        [$status, $json] = $this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->archivo('no soy una foto')]);
+
+        $this->assertSame(422, $status);
+        $this->assertSame(['error' => 'No es una imagen.'], json_decode($json, true));
+        $this->assertSame([], glob("{$this->dir}/uploads/*") ?: []);
+    }
+
+    public function testUnaFotoDeDemasiadosPixelesSeRechaza(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+
+        [$status, $json] = $this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->archivo(CabeceraPng::de(8000, 6000))]);
+
+        $this->assertSame(422, $status);
+        $this->assertSame(['error' => 'La foto es demasiado grande (más de 40 megapíxeles).'], json_decode($json, true));
+    }
+
+    public function testLaPantallaDeFotosMuestraElConjuntoEnOrdenConLaPortadaYLosReels(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $this->catalogo->actualizar($id, [], medios: [
+            ['tipo' => 'foto', 'archivo' => 'a', 'hash' => str_repeat('a', 64)],
+            ['tipo' => 'foto', 'archivo' => 'b', 'hash' => null],
+            ['tipo' => 'reel', 'archivo' => 'r', 'hash' => str_repeat('c', 64)],
+        ]);
+
+        [$status, $html] = $this->get("/admin/creaciones/{$id}/fotos");
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('<title>Fotos y Reels · Admin · DICAS</title>', $html);
+        $this->assertMatchesRegularExpression('#<form id="fotos" method="post" action="/admin/creaciones/' . $id . '/fotos"#', $html);
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones/' . $id . '"[^>]*>.*Collar de flores en tela#s', $html, '«‹ Volver» a la Creación');
+        $this->assertMatchesRegularExpression('#<button form="fotos"[^>]*>Listo</button>#', $html);
+        preg_match_all('#<input type="hidden" name="medios\[\]" value="([^"]+)">#', $html, $m);
+        $this->assertSame(['a', 'b', 'r'], $m[1]);
+        $this->assertStringContainsString('<input type="hidden" name="medios_antes" value="a b r">', $html);
+        $this->assertStringContainsString('<img src="/uploads/a-thumb.webp"', $html);
+        $this->assertStringContainsString('<img src="/uploads/r-poster.webp"', $html, 'de un Reel, su póster');
+        $this->assertMatchesRegularExpression('#class="etiqueta-medio portada">Portada</span>#', $html);
+        $this->assertMatchesRegularExpression('#class="etiqueta-medio">.*Reel</span>#s', $html);
+        $this->assertMatchesRegularExpression('#<input type="file" accept="image/\*" multiple#', $html);
+        $this->assertStringContainsString('Sacar o subir', $html);
+        $this->assertStringContainsString('Las fotos se achican solas (1600 px y miniatura 3:4). Cambiar las fotos queda en el historial como un solo Cambio.', $html);
+    }
+
+    public function testListoGuardaElConjuntoBorraLoQueDejaDeUsarseYActualizaElSitio(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $this->catalogo->actualizar($id, [], medios: [
+            ['tipo' => 'foto', 'archivo' => 'a', 'hash' => str_repeat('a', 64)],
+            ['tipo' => 'foto', 'archivo' => 'b', 'hash' => null],
+        ]);
+        $this->enUploads('a.webp', 'a-thumb.webp', 'b.webp', 'b-thumb.webp');
+        $nueva = json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+        $descartada = json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+        $sucio = "<?php\n\nreturn ['viejo' => true];\n";
+        file_put_contents($this->snapshot, $sucio);
+
+        [$status, , $headers] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => 'a b', 'medios' => [$nueva, 'a'], 'subidas' => [$nueva, $descartada]]);
+
+        $this->assertSame(302, $status);
+        $this->assertSame("/admin/creaciones/{$id}", $headers['Location'][0]);
+        $this->assertSame([$nueva, 'a'], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
+        $this->assertSame('medios', $this->cambios->historial($id)[0]['valores'][0]['valor']);
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/b.webp");
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/b-thumb.webp");
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$descartada}.webp");
+        $this->assertFileExists("{$this->dir}/uploads/{$nueva}-thumb.webp");
+        $this->assertNotSame($sucio, file_get_contents($this->snapshot));
+        [, $html] = $this->get("/admin/creaciones/{$id}");
+        $this->assertStringContainsString('Se guardaron las fotos.', $html);
+        // Las subidas ya se usaron: no se vuelven a aceptar
+        [$status] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => "{$nueva} a", 'medios' => [$nueva, 'a', $descartada], 'subidas' => [$nueva, $descartada]]);
+        $this->assertSame(422, $status);
+    }
+
+    public function testGuardarLosDatosConLasFotosDejaUnSoloCambioYBorraLoQueDejaDeUsarse(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'a', 'hash' => null], ['tipo' => 'foto', 'archivo' => 'b', 'hash' => null]]);
+        $this->enUploads('a.webp', 'a-thumb.webp', 'b.webp', 'b-thumb.webp');
+        $nueva = json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+        $cambios = count($this->cambios->historial($id));
+
+        [$status] = $this->post("/admin/creaciones/{$id}", $this->formulario(['precio' => '$950', 'medios_antes' => 'a b', 'medios' => ['b', $nueva], 'subidas' => [$nueva]]));
+
+        $this->assertSame(302, $status);
+        $this->assertSame(['b', $nueva], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
+        $historial = $this->cambios->historial($id);
+        $this->assertCount($cambios + 1, $historial);
+        $this->assertSame(['precio', 'medios'], array_column($historial[0]['valores'], 'valor'));
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/a.webp");
+        $this->assertFileExists("{$this->dir}/uploads/b.webp");
+    }
+
+    public function testGuardarSinTocarLasFotosNoLasMiraAunqueUnaImportacionLasHayaCambiado(): void
+    {
+        // En el celular la grilla está escondida dentro del formulario: Guardar la manda tal como se abrió
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'a', 'hash' => null]]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'b', 'hash' => str_repeat('b', 64)], ['tipo' => 'foto', 'archivo' => 'a', 'hash' => null]]);
+
+        [$status] = $this->post("/admin/creaciones/{$id}", $this->formulario(['precio' => '$950', 'medios_antes' => 'a', 'medios' => ['a']]));
+
+        $this->assertSame(302, $status);
+        $this->assertSame('$950', $this->catalogo->porId($id)['precio']);
+        $this->assertSame(['b', 'a'], array_column($this->catalogo->porId($id)['medios'], 'archivo'), 'las de la Importación siguen');
+        $this->assertSame(['precio'], array_column($this->cambios->historial($id)[0]['valores'], 'valor'));
+    }
+
+    public function testSiLosDatosTienenErroresLasFotosVuelvenComoSeOrdenaronSinGuardarse(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $this->catalogo->actualizar($id, [], medios: [
+            ['tipo' => 'foto', 'archivo' => 'a', 'hash' => null], ['tipo' => 'foto', 'archivo' => 'b', 'hash' => null], ['tipo' => 'reel', 'archivo' => 'r', 'hash' => null],
+        ]);
+        $this->enUploads('a.webp', 'a-thumb.webp');
+        $nueva = json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+
+        [$status, $html] = $this->post("/admin/creaciones/{$id}", $this->formulario(['nombre' => '', 'medios_antes' => 'a b r', 'medios' => [$nueva, 'r', 'a', 'ajena'], 'subidas' => [$nueva]]));
+
+        $this->assertSame(422, $status);
+        preg_match_all('#<input type="hidden" name="medios\[\]" value="([^"]+)">#', $html, $m);
+        $this->assertSame([$nueva, 'a', 'r'], $m[1], 'las fotos antes que los Reels; lo ajeno no se muestra');
+        $this->assertStringContainsString('<input type="hidden" name="medios_antes" value="a b r">', $html);
+        $this->assertStringContainsString('Hay una foto que no es de esta Creación', $html);
+        $this->assertStringContainsString('<input type="hidden" name="subidas[]" value="' . $nueva . '">', $html, 'para volver a guardarla');
+        $this->assertSame(['a', 'b', 'r'], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
+        $this->assertFileExists("{$this->dir}/uploads/a.webp");
+        $this->assertFileExists("{$this->dir}/uploads/{$nueva}.webp", 'La subida sigue esperando.');
+    }
+
+    public function testConDosPestanasCadaGuardadoSoloUsaYDescartaSusPropiasSubidas(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $subir = fn () => json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+        $deLaOtra = $subir();
+        [$usada, $borrada] = [$subir(), $subir()];
+
+        [$status] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '', 'medios' => [$usada], 'subidas' => [$usada, $borrada]]);
+
+        $this->assertSame(302, $status);
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$borrada}.webp");
+        $this->assertFileExists("{$this->dir}/uploads/{$deLaOtra}.webp", 'La subida de la otra pestaña sigue.');
+        [$status] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => $usada, 'medios' => [$usada, $deLaOtra], 'subidas' => [$deLaOtra]]);
+        $this->assertSame(302, $status);
+        $this->assertSame([$usada, $deLaOtra], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
+    }
+
+    public function testAlSubirUnaFotoSeBorranLasSubidasDeMasDe24HorasQueNoSeGuardaron(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $otra = $this->crear('ACC-002', 'Pulsera', [['accesorios', null]]);
+        $subir = fn (int $creacion) => json_decode($this->post("/admin/creaciones/{$creacion}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+        [$vieja, $reciente] = [$subir($otra), $subir($otra)];
+        $_SESSION['creaciones_subidas'][$otra][$vieja] = time() - 25 * 3600;
+
+        $subir($id);
+
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$vieja}.webp");
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$vieja}-thumb.webp");
+        $this->assertFileExists("{$this->dir}/uploads/{$reciente}.webp");
+        [$status] = $this->post("/admin/creaciones/{$otra}/fotos", ['medios_antes' => '', 'medios' => [$vieja], 'subidas' => [$vieja]]);
+        $this->assertSame(422, $status, 'Ya no se acepta.');
+    }
+
+    public function testNoSeAceptaUnaFotoSubidaParaOtraCreacion(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $otra = $this->crear('ACC-002', 'Pulsera', [['accesorios', null]]);
+        $ajena = json_decode($this->post("/admin/creaciones/{$otra}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+
+        [$status, $html] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '', 'medios' => [$ajena], 'subidas' => [$ajena]]);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('Hay una foto que no es de esta Creación o que está dos veces', $html);
+        $this->assertSame([], $this->catalogo->porId($id)['medios']);
+        $this->assertFileExists("{$this->dir}/uploads/{$ajena}.webp", 'Sigue esperando a su Creación.');
+    }
+
+    public function testSinCambiosEnLasFotosLoDice(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+
+        $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '']);
+
+        [, $html] = $this->get("/admin/creaciones/{$id}");
+        $this->assertStringContainsString('No había cambios.', $html);
+    }
+
+    public function testSiNoSePuedeActualizarElSitioLasFotosQuedanYSeAvisa(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $nueva = json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+        $this->romperElSnapshot();
+
+        $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '', 'medios' => [$nueva], 'subidas' => [$nueva]]);
+
+        $this->assertSame($nueva, $this->catalogo->porId($id)['portada']);
+        $this->assertStringContainsString('No se pudo regenerar el snapshot de la landing', file_get_contents("{$this->dir}/error.log"));
+        [, $html] = $this->get("/admin/creaciones/{$id}");
+        $this->assertStringContainsString('Se guardaron las fotos, pero no se pudo actualizar el sitio', $html);
+    }
+
     private function importacion(string $fuente = 'planilla', ?string $archivo = 'catalogo.ods'): int
     {
         $this->db->prepare("INSERT INTO importaciones (fuente, archivo, estado, autor) VALUES (?, ?, 'aplicada', 'Admin')")
@@ -481,11 +715,32 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         return $this->pedir((new ServerRequestFactory())->createServerRequest('GET', $path)->withQueryParams($parametros), $pendientes);
     }
 
-    /** @return array{int, string, array<string, list<string>>} */
-    private function post(string $path, array $datos): array
+    /**
+     * @param array<string, UploadedFile> $archivos
+     * @return array{int, string, array<string, list<string>>}
+     */
+    private function post(string $path, array $datos, array $archivos = []): array
     {
         return $this->pedir((new ServerRequestFactory())->createServerRequest('POST', $path)
-            ->withParsedBody(['_csrf' => self::CSRF, ...$datos]));
+            ->withParsedBody(['_csrf' => self::CSRF, ...$datos])
+            ->withUploadedFiles($archivos));
+    }
+
+    private function imagen(int $ancho, int $alto): UploadedFile
+    {
+        $gd = imagecreatetruecolor($ancho, $alto);
+        ob_start();
+        imagepng($gd);
+
+        return $this->archivo(ob_get_clean());
+    }
+
+    private function archivo(string $bytes): UploadedFile
+    {
+        $ruta = tempnam($this->dir, 'subida-');
+        file_put_contents($ruta, $bytes);
+
+        return new UploadedFile($ruta, 'foto.png', 'image/png', strlen($bytes), UPLOAD_ERR_OK);
     }
 
     /** @return array{int, string, array<string, list<string>>} */
@@ -506,6 +761,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
             $this->contenido(),
             fn () => [],
             "{$this->dir}/uploads",
+            new ImageStore("{$this->dir}/uploads"),
         ));
 
         AppFactory::setContainer($container);

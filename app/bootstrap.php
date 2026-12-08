@@ -75,6 +75,7 @@ $container->set(CreacionesController::class, fn (Container $c) => new Creaciones
     $c->get(Contenido::class),
     fn () => $c->get(Motor::class)->anteriores(),
     $publicDir . '/uploads',
+    $c->get(ImageStore::class),
 ));
 $container->set(Twig::class, fn (Container $c) => Vistas::crear(
     $c->get(Sitio::class),

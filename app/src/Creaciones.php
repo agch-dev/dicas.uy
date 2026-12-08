@@ -129,41 +129,84 @@ final class Creaciones
     }
 
     /**
-     * Crea (sin `$id`) o guarda la Creación con su Clasificación, y registra el Cambio. Devuelve su id y si cambió algo
-     * (si no, no hay Cambio y no hace falta regenerar nada).
+     * Crea (sin `$id`) o guarda la Creación con su Clasificación y, si viene, su conjunto de fotos y Reels, y registra
+     * un solo Cambio con todo lo que cambió. Devuelve su id, si cambió algo (si no, no hay Cambio y no hace falta
+     * regenerar nada) y los archivos que dejaron de usarse, para borrarlos del disco después.
      *
      * @param array<string, mixed> $datos los campos de Catalogo::CAMPOS, como llegan del formulario
      * @param list<array{0: string, 1: ?string}> $clasificacion pares [categoría, subcategoría] de slugs, en orden
+     * @param ?array{antes: list<string>, archivos: list<string>, subidas: list<string>} $medios el conjunto, como en
+     *        guardarMedios; null no lo toca
      * @throws CreacionInvalida sin guardar nada
-     * @return array{0: int, 1: bool}
+     * @return array{0: int, 1: bool, 2: list<string>}
      * @throws DomainException si `$id` no es una Creación
      */
-    public function guardar(?int $id, array $datos, array $clasificacion, string $autor): array
+    public function guardar(?int $id, array $datos, array $clasificacion, string $autor, ?array $medios = null): array
     {
-        $datos = self::normalizados($datos);
-        $errores = $this->errores($id, $datos, $clasificacion);
+        return $this->escribir($id, self::normalizados($datos), $clasificacion, $autor, $medios);
+    }
+
+    /**
+     * Guarda solo el conjunto de fotos y Reels de la Creación (un solo valor del historial) y registra el Cambio.
+     *
+     * @param list<string> $antes los archivos del conjunto como estaban al abrir el formulario
+     * @param list<string> $archivos el conjunto nuevo, en orden: archivos de medios de la Creación o de `$subidas`
+     * @param list<string> $subidas las fotos subidas desde el admin que todavía no usa ningún medio
+     * @return array{0: bool, 1: list<string>} si cambió algo, y los archivos que dejaron de usarse (para borrarlos
+     *         del disco después del commit)
+     * @throws CreacionInvalida sin guardar nada
+     * @throws DomainException si `$id` no es una Creación
+     */
+    public function guardarMedios(int $id, array $antes, array $archivos, array $subidas, string $autor): array
+    {
+        [, $cambio, $sinUso] = $this->escribir($id, null, null, $autor, ['antes' => $antes, 'archivos' => $archivos, 'subidas' => $subidas]);
+
+        return [$cambio, $sinUso];
+    }
+
+    /**
+     * Valida y escribe, en una transacción, los datos y la Clasificación (si no son null) y el conjunto de medios (si
+     * no es null), y registra un solo Cambio con los valores que se tocaron.
+     *
+     * @param ?array<string, mixed> $datos normalizados; null solo con una Creación que existe
+     * @return array{0: int, 1: bool, 2: list<string>}
+     */
+    private function escribir(?int $id, ?array $datos, ?array $clasificacion, string $autor, ?array $medios): array
+    {
+        $anterior = $id !== null ? $this->catalogo->porId($id) ?? throw new DomainException("No existe la Creación {$id}.") : null;
+        $errores = $datos !== null ? $this->errores($id, $datos, $clasificacion) : [];
+        if ($medios !== null && ($error = self::errorDeMedios($anterior['medios'] ?? [], $medios['antes'], $medios['archivos'], $medios['subidas'])) !== null) {
+            $errores['medios'] = $error;
+        }
         if ($errores) {
             throw new CreacionInvalida($errores);
         }
-        $lugares = array_map(fn (array $par) => ['categoria' => $par[0], 'subcategoria' => $par[1]], $clasificacion);
 
         $this->db->beginTransaction();
         try {
-            $anterior = null;
-            if ($id === null) {
-                $id = $this->catalogo->crear($datos, $lugares);
-            } else {
-                $anterior = $this->catalogo->porId($id) ?? throw new DomainException("No existe la Creación {$id}.");
-                $this->catalogo->actualizar($id, $datos, $lugares);
+            if ($datos !== null) {
+                $lugares = array_map(fn (array $par) => ['categoria' => $par[0], 'subcategoria' => $par[1]], $clasificacion);
+                if ($id === null) {
+                    $id = $this->catalogo->crear($datos, $lugares);
+                } else {
+                    $this->catalogo->actualizar($id, $datos, $lugares);
+                }
             }
-            // El admin no toca los medios (los trae la Importación del Takeout)
-            $nuevos = array_diff_key(Valores::de($this->catalogo->porId($id)), ['medios' => true]);
+            $sinUso = $medios !== null ? $this->escribirMedios($id, $anterior['medios'] ?? [], $medios['archivos'], $medios['subidas']) : [];
+            // Solo los valores que se tocaron: los demás no pueden haber cambiado desde este guardado
+            $nuevos = Valores::de($this->catalogo->porId($id));
+            if ($medios === null) {
+                unset($nuevos['medios']);
+            }
+            if ($datos === null) {
+                $nuevos = array_intersect_key($nuevos, ['medios' => true]);
+            }
             $cambio = $this->cambios->registrar($id, Cambios::ADMIN, $autor, $anterior !== null ? Valores::de($anterior) : [], $nuevos);
             $this->db->commit();
         } catch (PDOException $e) {
             $this->db->rollBack();
             // Otro guardado (o una Importación) tomó el Código mientras tanto
-            if ($e->getCode() === '23000' && $this->usado($datos['codigo'], $id) !== null) {
+            if ($datos !== null && $e->getCode() === '23000' && $this->usado($datos['codigo'], $id) !== null) {
                 throw new CreacionInvalida($this->errores($id, $datos, $clasificacion));
             }
             throw $e;
@@ -172,7 +215,81 @@ final class Creaciones
             throw $e;
         }
 
-        return [$id, $cambio];
+        return [$id, $cambio, $sinUso];
+    }
+
+    /**
+     * Reemplaza los medios de la Creación (dentro de la transacción del que llama).
+     *
+     * @param list<array{tipo: string, archivo: string, hash: ?string}> $actuales los que tenía
+     * @return list<string> los archivos que tenía o se habían subido y que ya no usa ningún medio
+     */
+    private function escribirMedios(int $id, array $actuales, array $archivos, array $subidas): array
+    {
+        $this->catalogo->actualizar($id, [], medios: self::conjunto($actuales, $archivos, $subidas));
+
+        return $this->sinUso([...array_column($actuales, 'archivo'), ...$subidas]);
+    }
+
+    /**
+     * Por qué no se puede guardar el conjunto, o null. Si los medios de la Creación no son los que había al abrir el
+     * formulario (una Importación los cambió mientras tanto), guardarlo borraría o desordenaría los nuevos.
+     *
+     * @param list<array{archivo: string}> $actuales
+     */
+    private static function errorDeMedios(array $actuales, array $antes, array $archivos, array $subidas): ?string
+    {
+        if (array_column($actuales, 'archivo') !== array_values($antes)) {
+            return 'Las fotos cambiaron mientras las editabas (por ejemplo, por una Importación): recargá la página para ver las de ahora.';
+        }
+        $validos = [...$antes, ...$subidas];
+        if (count(array_unique($archivos)) !== count($archivos) || array_diff($archivos, $validos) !== []) {
+            return 'Hay una foto que no es de esta Creación o que está dos veces: recargá la página y probá de nuevo.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Los medios del conjunto nuevo, con las fotos antes que los Reels: los que ya tenía la Creación conservan su
+     * tipo y su hash (así la próxima Importación del Takeout los reconoce y no los vuelve a subir), y los subidos
+     * son fotos sin hash.
+     *
+     * @param list<array{tipo: string, archivo: string, hash: ?string}> $actuales
+     * @return list<array{tipo: string, archivo: string, hash: ?string}>
+     */
+    private static function conjunto(array $actuales, array $archivos, array $subidas): array
+    {
+        $porArchivo = array_column($actuales, null, 'archivo');
+        $medios = array_map(
+            fn (string $archivo) => $porArchivo[$archivo] ?? ['tipo' => 'foto', 'archivo' => $archivo, 'hash' => null],
+            $archivos,
+        );
+
+        return [
+            ...array_filter($medios, fn (array $medio) => $medio['tipo'] === 'foto'),
+            ...array_filter($medios, fn (array $medio) => $medio['tipo'] === 'reel'),
+        ];
+    }
+
+    /**
+     * De `$archivos`, los que ya no usa ningún medio de ninguna Creación.
+     *
+     * @param list<string> $archivos
+     * @return list<string>
+     */
+    private function sinUso(array $archivos): array
+    {
+        $archivos = array_values(array_unique($archivos));
+        if ($archivos === []) {
+            return [];
+        }
+        $stmt = $this->db->prepare(
+            'SELECT DISTINCT archivo FROM medios WHERE archivo IN (' . implode(', ', array_fill(0, count($archivos), '?')) . ')'
+        );
+        $stmt->execute($archivos);
+
+        return array_values(array_diff($archivos, $stmt->fetchAll(PDO::FETCH_COLUMN)));
     }
 
     /**

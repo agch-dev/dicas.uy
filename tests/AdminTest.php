@@ -284,6 +284,7 @@ final class AdminTest extends BaseDeDatosTestCase
             new Contenido(fn () => $this->db, sys_get_temp_dir() . '/no-existe.php'),
             fn () => [],
             sys_get_temp_dir() . '/no-existe',
+            new ImageStore(sys_get_temp_dir() . '/uploads-de-prueba'),
         ));
         $container->set(ContenidoController::class, fn () => $this->contenidoController($container->get(Twig::class)));
         // Solo se pide la Categoría nueva, que no toca la base

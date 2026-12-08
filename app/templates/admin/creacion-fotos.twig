@@ -1,0 +1,28 @@
+{#
+  Las fotos y los Reels de una Creación (frame «Admin Mobile – Fotos de una Creación» de dicas.pen): se entra desde
+  «Ordenar y editar ›» en la edición y se guarda con Listo, arriba a la derecha (CreacionesController::guardarFotos).
+  Recibe `creacion`, `medios` y `medios_antes` (CreacionesController::conjunto) y, si volvió con errores, `errores`.
+#}
+{% extends 'layouts/admin.twig' %}
+
+{% set titulo = 'Fotos y Reels' %}
+{% set volver = { href: base ~ '/admin/creaciones/' ~ creacion.id, texto: creacion.nombre } %}
+{% set accion = { texto: 'Listo', form: 'fotos' } %}
+{% set bajada = 'Mantené apretado y arrastrá para ordenar. La primera es la Portada. Primero van las fotos y después los Reels.' %}
+
+{% block acciones %}
+  <button form="fotos" class="boton boton-primario max-lg:hidden">Listo</button>
+{% endblock %}
+
+{% block content %}
+  <form id="fotos" method="post" action="{{ base }}/admin/creaciones/{{ creacion.id }}/fotos" class="pantalla-medios">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    {% include 'admin/creacion/medios.twig' with { subir: 'Sacar o subir', camara: true } %}
+    <p class="nota-medios">{{ icono('info-circle') }}<span>Las fotos se achican solas (1600 px y miniatura 3:4). Cambiar las fotos queda en el historial como un solo Cambio.</span></p>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ base }}/assets/admin-ordenable.js" defer></script>
+  <script src="{{ base }}/assets/admin-medios.js" defer></script>
+{% endblock %}

@@ -45,10 +45,30 @@
         <div class="max-lg:order-8">{{ ui.campo({ nombre: 'descripcion_larga', etiqueta: 'Descripción larga', valor: valores.descripcion_larga, tipo: 'textarea', filas: 4 }) }}</div>
       </section>
 
-      {# El lugar de las fotos y los Reels: ordenarlos y editarlos llega con #36 #}
-      <section class="tarjeta max-lg:order-4 max-lg:border-0 max-lg:p-0" id="fotos-y-reels" aria-labelledby="titulo-fotos">
-        <h2 id="titulo-fotos" class="tarjeta-titulo max-lg:text-xs max-lg:font-semibold max-lg:text-tinta-suave">Fotos y Reels{{ creacion ? ' · ' ~ creacion.medios|length }}</h2>
-        <p class="text-xs text-tinta-suave">Llegan con la Importación de fotos (Takeout). La primera foto es la Portada.</p>
+      {#
+        Fotos y Reels: en la computadora se ordenan, se borran y se suben acá, y se guardan con Guardar
+        (admin/creacion/medios.twig); en el celular, una tira con «Ordenar y editar ›», que lleva a su pantalla.
+      #}
+      <section class="tarjeta tarjeta-medios max-lg:order-4" id="fotos-y-reels" aria-labelledby="titulo-fotos">
+        <div class="flex items-center gap-3">
+          <h2 id="titulo-fotos" class="tarjeta-titulo flex-1">Fotos y Reels{% if creacion %}<span class="lg:hidden"> · {{ creacion.medios|length }}</span>{% endif %}</h2>
+          {% if creacion %}<a href="{{ base }}/admin/creaciones/{{ creacion.id }}/fotos" class="link-medios lg:hidden">Ordenar y editar ›</a>{% endif %}
+        </div>
+        {% if creacion %}
+          <p class="text-xs text-tinta-suave max-lg:hidden">Arrastrá para ordenar. La primera es la Portada; primero las fotos y después los Reels.</p>
+          <div class="max-lg:hidden">
+            {% include 'admin/creacion/medios.twig' with { subir: 'Subir', camara: false } %}
+          </div>
+          <div class="tira-medios lg:hidden">
+            {%- for medio in creacion.medios -%}
+              <img src="{{ miniatura(medio) }}" alt="" loading="lazy"{% if loop.first and medio.tipo == 'foto' %} class="portada"{% endif %}>
+            {%- else -%}
+              <p class="text-xs text-tinta-suave">Sin fotos todavía.</p>
+            {%- endfor -%}
+          </div>
+        {% else %}
+          <p class="text-xs text-tinta-suave">Guardá la Creación para subirle fotos.</p>
+        {% endif %}
       </section>
     </div>
 
@@ -98,6 +118,7 @@
 {% block scripts %}
   <script src="{{ base }}/assets/admin-ordenable.js" defer></script>
   <script src="{{ base }}/assets/admin-creaciones.js" defer></script>
+  <script src="{{ base }}/assets/admin-medios.js" defer></script>
 {% endblock %}
 
 {# Un lugar de la Clasificación: la manija, «1. Accesorios › Collares» y la cruz para quitarlo #}
