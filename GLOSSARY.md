@@ -64,7 +64,7 @@ A recorded modification to a Creación, with its origin: the admin, an Importaci
 _Avoid_: Log, edición
 
 **Discrepancia**:
-An Importación that would overwrite a Creación whose current values came from a Cambio not made by an Importación.
+A value of a Creación that an Importación brings changed since the previous Importación, while its current value came from a Cambio not made by an Importación. Each value is judged on its own: a field, the Clasificación as a whole, or the set of photos as a whole. Resolved per Creación by keeping the current values or taking the imported ones.
 
 ## Landing
 
