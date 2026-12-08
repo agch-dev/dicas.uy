@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App;
 
+use Psr\Http\Message\ServerRequestInterface;
+use Slim\Routing\RouteContext;
+
 /**
  * Identidad y contacto de DICAS (app/sitio.php). Está en el repo, no en la base:
  * cambia casi nunca. La usan el menú y el pie del sitio público.
@@ -44,6 +47,18 @@ final class Sitio
     public function instagramUrl(): string
     {
         return 'https://www.instagram.com/' . $this->instagram . '/';
+    }
+
+    /**
+     * La URL absoluta del detalle de una Creación (el {link} del mensaje de WhatsApp), en el sitio donde se abrió:
+     * esquema, host y subcarpeta salen del pedido, así en staging no lleva a dicas.uy.
+     */
+    public function urlDeCreacion(ServerRequestInterface $request, string $slug): string
+    {
+        $uri = $request->getUri();
+        $base = $request->getAttribute(RouteContext::BASE_PATH) ?? '';
+
+        return "{$uri->getScheme()}://{$uri->getAuthority()}{$base}/catalogo/producto/{$slug}";
     }
 
     /** @param ?string $mensaje otro mensaje en vez del general (el de una Creación, armado con TextosDelCatalogo::mensaje) */

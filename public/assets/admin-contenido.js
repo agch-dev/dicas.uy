@@ -104,8 +104,11 @@
   form.addEventListener('input', (e) => {
     const plantilla = e.target.closest('[data-plantilla] textarea');
     if (!plantilla) return;
-    const ejemplo = JSON.parse(plantilla.closest('[data-ejemplo]').dataset.ejemplo);
-    plantilla.closest('[data-plantilla]').querySelector('output').value = plantilla.value.replace(/\{(nombre|codigo|link)\}/g, (_, marcador) => ejemplo[marcador]);
+    const { ejemplo, marcadores } = plantilla.closest('[data-ejemplo]').dataset;
+    const valores = JSON.parse(ejemplo);
+    // Los marcadores vienen de TextosDelCatalogo::MARCADORES; uno que no existe queda tal cual
+    const patron = new RegExp(`\\{(${JSON.parse(marcadores).join('|')})\\}`, 'g');
+    plantilla.closest('[data-plantilla]').querySelector('output').value = plantilla.value.replace(patron, (_, marcador) => valores[marcador]);
   });
 
   // Índice: un click abre la tarjeta. La sección marcada es la última tarjeta que se abrió (no se usa el evento

@@ -6,6 +6,8 @@ namespace Tests;
 
 use App\Sitio;
 use PHPUnit\Framework\TestCase;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Routing\RouteContext;
 
 final class SitioTest extends TestCase
 {
@@ -27,6 +29,20 @@ final class SitioTest extends TestCase
         $this->assertSame(
             'https://wa.me/59898796918?text=%C2%A1Hola%21%20Me%20interesa%20%2ACollar%2A%20%28ACC-010%29%3A%20https%3A%2F%2Fdicas.uy%2Fcatalogo%2Fproducto%2Fcollar',
             self::sitio()->whatsappUrl('¡Hola! Me interesa *Collar* (ACC-010): https://dicas.uy/catalogo/producto/collar'),
+        );
+    }
+
+    public function testLaUrlDeUnaCreacionEsLaDelSitioDondeSeAbre(): void
+    {
+        $pedido = (new ServerRequestFactory())->createServerRequest('GET', 'http://staging.example:8080/dicas/catalogo?x=1');
+
+        $this->assertSame(
+            'http://staging.example:8080/dicas/catalogo/producto/collar',
+            self::sitio()->urlDeCreacion($pedido->withAttribute(RouteContext::BASE_PATH, '/dicas'), 'collar'),
+        );
+        $this->assertSame(
+            'http://staging.example:8080/catalogo/producto/collar',
+            self::sitio()->urlDeCreacion($pedido, 'collar'),
         );
     }
 

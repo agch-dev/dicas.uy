@@ -131,4 +131,13 @@ final class ValidacionTest extends TestCase
         unset($documento['catalogo']);
         $this->assertSame([], Validacion::avisos($documento));
     }
+
+    public function testSePuedenPedirComoOpcionalesAlgunosCamposPorSuRuta(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo']['sobre'] = '';
+        $documento['catalogo']['entrega'] = '';
+
+        $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], Validacion::errores($documento, opcionales: ['catalogo.sobre']));
+    }
 }

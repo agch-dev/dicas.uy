@@ -25,6 +25,8 @@
         { id: 'como-comprar', titulo: 'Cómo comprar', cuerpo: textos.como_comprar },
       ] %}
         <div id="{{ texto.id }}" class="flex scroll-mt-6 flex-col gap-3">
+          {# La etiqueta del ancla, como en el frame (nodo «Texto Ancla»); la mono es la del Código en el admin #}
+          <span data-ancla class="font-mono text-[11px] text-acento">#{{ texto.id }}</span>
           <h2 class="text-2xl lg:text-[30px]">{{ texto.titulo }}</h2>
           <div class="flex flex-col gap-[1lh] text-sm leading-normal text-tinta-suave lg:text-[15px]">
             {% for parrafo in texto.cuerpo|parrafos %}<p>{{ parrafo|nl2br }}</p>{% endfor %}

@@ -4,7 +4,7 @@
   "feria.extras.0.titulo"), avisos (Validacion::avisos, igual que errores pero no impiden guardar), iconos, derivado
   (fechas, menu y hoy; null si los días tienen errores), imagenes_de_tarjetas (la imagen de la Categoría del Catálogo de
   cada tarjeta de Creaciones, por posición; null = sin imagen), ejemplo (la Creación de la vista previa de las plantillas,
-  con su link) y vista_previa (el mensaje de cada plantilla con esa Creación).
+  con su link), marcadores (TextosDelCatalogo::MARCADORES) y vista_previa (cada plantilla completada con esa Creación).
   Los campos se llaman como su ruta en el documento ("feria[extras][0][titulo]"); las imágenes nuevas llegan en
   archivo[<ruta>]. En las listas, las filas nuevas usan una clave inventada: el servidor respeta el orden, no la clave.
 #}
@@ -28,7 +28,7 @@
   Una plantilla del mensaje de WhatsApp: los marcadores que puede usar, el aviso si usa uno que no existe y la vista previa
   con la Creación de ejemplo (admin-contenido.js la actualiza mientras se escribe)
 #}
-{% macro plantilla(ruta, etiqueta, valor, errores, avisos, vista_previa) %}
+{% macro plantilla(ruta, etiqueta, valor, errores, avisos, marcadores, vista_previa) %}
   {% set id = ruta|replace({'.': '-'}) %}
   {% set error = errores[ruta] ?? null %}
   {% set aviso = avisos[ruta] ?? null %}
@@ -36,7 +36,7 @@
   <div class="campo{{ error ? ' con-error' }}" data-plantilla>
     <label for="{{ id }}">{{ etiqueta }}</label>
     <textarea id="{{ id }}" name="{{ _self.nombre(ruta)|trim }}" rows="2"{% if error %} aria-invalid="true"{% endif %} aria-describedby="{{ describe|join(' ') }}">{{ valor }}</textarea>
-    <p id="{{ id }}-ayuda" class="campo-ayuda">Marcadores: <code>{nombre}</code> <code>{codigo}</code> <code>{link}</code></p>
+    <p id="{{ id }}-ayuda" class="campo-ayuda">Marcadores:{% for marcador in marcadores %} <code>{{ '{' ~ marcador ~ '}' }}</code>{% endfor %}</p>
     {% if aviso %}<p id="{{ id }}-aviso" class="campo-aviso">{{ aviso }}</p>{% endif %}
     {% if error %}<p id="{{ id }}-error" class="campo-error">{{ error }}</p>{% endif %}
     <output id="{{ id }}-vista-previa" for="{{ id }}" class="vista-previa-mensaje">{{ vista_previa }}</output>
@@ -291,10 +291,10 @@
         {{ f.texto('catalogo.sobre', 'Sobre nuestras creaciones', c.sobre, errores, 'textarea', 5) }}
         {{ f.texto('catalogo.como_comprar', 'Cómo comprar', c.como_comprar, errores, 'textarea', 5) }}
         {{ f.texto('catalogo.entrega', 'Entrega (debajo del botón de WhatsApp)', c.entrega, errores) }}
-        <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}">
+        <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}" data-marcadores="{{ marcadores|json_encode }}">
           <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>
-          {{ f.plantilla('catalogo.whatsapp_creacion', 'Mensaje de WhatsApp de una Creación (también Por encargo)', c.whatsapp_creacion, errores, avisos, vista_previa.whatsapp_creacion) }}
-          {{ f.plantilla('catalogo.whatsapp_sin_stock', 'Mensaje de WhatsApp de «Consultar si vuelve a haber» (Sin stock)', c.whatsapp_sin_stock, errores, avisos, vista_previa.whatsapp_sin_stock) }}
+          {{ f.plantilla('catalogo.whatsapp_creacion', 'Mensaje de WhatsApp de una Creación (también Por encargo)', c.whatsapp_creacion, errores, avisos, marcadores, vista_previa.whatsapp_creacion) }}
+          {{ f.plantilla('catalogo.whatsapp_sin_stock', 'Mensaje de WhatsApp de «Consultar si vuelve a haber» (Sin stock)', c.whatsapp_sin_stock, errores, avisos, marcadores, vista_previa.whatsapp_sin_stock) }}
         </div>
       {{ f.tarjeta_cierra() }}
     </form>

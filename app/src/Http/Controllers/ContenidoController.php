@@ -50,7 +50,7 @@ final class ContenidoController
 
     public function editar(Request $request, Response $response): Response
     {
-        return $this->formulario($response, $this->contenido->documento());
+        return $this->formulario($request, $response, $this->contenido->documento());
     }
 
     public function guardar(Request $request, Response $response): Response
@@ -84,7 +84,7 @@ final class ContenidoController
         } catch (DocumentoInvalido $e) {
             // Las imágenes recién subidas vuelven en el formulario para no tener que elegirlas de nuevo.
             // Si no se vuelve a guardar, quedan en uploads/landing sin que nada las use (ver README).
-            return $this->formulario($response->withStatus(422), $documento, $e->errores, 'No se publicó: revisá los campos marcados.');
+            return $this->formulario($request, $response->withStatus(422), $documento, $e->errores, 'No se publicó: revisá los campos marcados.');
         } catch (\Throwable $e) {
             // No se publicó y no hay formulario que las muestre: no tienen que quedar
             foreach ($nuevas as $nueva) {
@@ -104,7 +104,7 @@ final class ContenidoController
     }
 
     /** @param array<string, string> $errores los de Validacion::errores */
-    private function formulario(Response $response, array $documento, array $errores = [], ?string $error = null): Response
+    private function formulario(Request $request, Response $response, array $documento, array $errores = [], ?string $error = null): Response
     {
         // Hasta #40 la tarjeta solo tiene el nombre: se busca su Categoría por slug y, si no, por nombre
         $categorias = [];
@@ -121,29 +121,30 @@ final class ContenidoController
             'documento' => $documento,
             'errores' => $errores,
             'avisos' => Validacion::avisos($documento),
-            'ejemplo' => $this->ejemplo(),
-            'vista_previa' => $this->vistaPrevia($documento['catalogo']),
+            'ejemplo' => $ejemplo = $this->ejemplo($request),
+            'marcadores' => TextosDelCatalogo::MARCADORES,
+            'vista_previa' => $this->vistaPrevia($documento['catalogo'], $ejemplo),
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
             'imagenes_de_tarjetas' => $imagenesDeTarjetas,
         ] + ($error !== null ? ['error' => $error] : []));
     }
 
-    /** La Creación de ejemplo con su `link`, para la vista previa de las plantillas */
-    private function ejemplo(): array
+    /** La Creación de ejemplo con su `link` (en este sitio, como el del detalle), para la vista previa de las plantillas */
+    private function ejemplo(Request $request): array
     {
-        return self::CREACION_DE_EJEMPLO + ['link' => $this->sitio->url . '/catalogo/producto/' . self::CREACION_DE_EJEMPLO['slug']];
+        return self::CREACION_DE_EJEMPLO + ['link' => $this->sitio->urlDeCreacion($request, self::CREACION_DE_EJEMPLO['slug'])];
     }
 
-    /** @return array<string, string> el mensaje de cada plantilla con la Creación de ejemplo */
-    private function vistaPrevia(array $textos): array
+    /** @return array<string, string> cada plantilla completada con la Creación de ejemplo */
+    private function vistaPrevia(array $textos, array $ejemplo): array
     {
-        $ejemplo = $this->ejemplo();
+        $vistaPrevia = [];
+        foreach (['whatsapp_creacion', 'whatsapp_sin_stock'] as $plantilla) {
+            $vistaPrevia[$plantilla] = TextosDelCatalogo::completar($textos[$plantilla], $ejemplo['nombre'], $ejemplo['codigo'], $ejemplo['link']);
+        }
 
-        return [
-            'whatsapp_creacion' => TextosDelCatalogo::mensaje($textos, $ejemplo + ['disponibilidad' => 'disponible'], $ejemplo['link']),
-            'whatsapp_sin_stock' => TextosDelCatalogo::mensaje($textos, $ejemplo + ['disponibilidad' => 'sin_stock'], $ejemplo['link']),
-        ];
+        return $vistaPrevia;
     }
 
     /** Lo que se arma solo a partir de los días y el modo, o null si los días tienen errores */

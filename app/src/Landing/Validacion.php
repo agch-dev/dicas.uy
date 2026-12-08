@@ -79,10 +79,14 @@ final class Validacion
         ],
     ];
 
-    /** @return array<string, string> mensaje por campo con error ("feria.extras.0.titulo" => "Obligatorio."); vacío si es válido */
-    public static function errores(array $documento): array
+    /**
+     * @param list<string> $opcionales rutas de campos obligatorios que esta vez pueden quedar vacíos
+     *        (la carga inicial: CargaInicial::VACIOS)
+     * @return array<string, string> mensaje por campo con error ("feria.extras.0.titulo" => "Obligatorio."); vacío si es válido
+     */
+    public static function errores(array $documento, array $opcionales = []): array
     {
-        $errores = self::validarCampos(self::ESQUEMA, $documento, '');
+        $errores = self::validarCampos(self::ESQUEMA, $documento, '', $opcionales);
 
         // Las derivaciones de la Feria cuentan con días ordenados y sin repetir
         $dias = $documento['feria']['dias'] ?? [];
@@ -100,6 +104,7 @@ final class Validacion
 
     /**
      * Lo que conviene revisar pero no impide guardar: una plantilla que usa un marcador que no existe.
+     * Las plantillas son campos de una sección (como `catalogo`): no se buscan dentro de listas ni más abajo.
      * @return array<string, string> mensaje por campo, como errores()
      */
     public static function avisos(array $documento): array
@@ -130,32 +135,32 @@ final class Validacion
             . implode(', ', array_slice($existen, 0, -1)) . ' y ' . end($existen) . '.';
     }
 
-    private static function validarCampos(array $campos, array $valores, string $prefijo): array
+    private static function validarCampos(array $campos, array $valores, string $prefijo, array $opcionales): array
     {
         $errores = [];
         foreach ($campos as $nombre => $regla) {
-            $errores += self::validar($regla, $valores[$nombre] ?? null, $prefijo . $nombre);
+            $errores += self::validar($regla, $valores[$nombre] ?? null, $prefijo . $nombre, $opcionales);
         }
 
         return $errores;
     }
 
-    private static function validar(string|array $regla, mixed $valor, string $ruta): array
+    private static function validar(string|array $regla, mixed $valor, string $ruta, array $opcionales): array
     {
         if (is_string($regla)) {
-            $error = self::errorDeValor($regla, $valor);
+            $error = self::errorDeValor(in_array($ruta, $opcionales, true) ? 'opcional' : $regla, $valor);
 
             return $error === null ? [] : [$ruta => $error];
         }
 
         if (!isset($regla['lista'])) {
-            return self::validarCampos($regla, is_array($valor) ? $valor : [], "{$ruta}.");
+            return self::validarCampos($regla, is_array($valor) ? $valor : [], "{$ruta}.", $opcionales);
         }
 
-        return self::validarLista($regla['lista'], $regla['de'], $valor, $ruta);
+        return self::validarLista($regla['lista'], $regla['de'], $valor, $ruta, $opcionales);
     }
 
-    private static function validarLista(array $cantidad, array $campos, mixed $valor, string $ruta): array
+    private static function validarLista(array $cantidad, array $campos, mixed $valor, string $ruta, array $opcionales): array
     {
         $elementos = is_array($valor) && array_is_list($valor) ? $valor : [];
         [$minimo, $maximo] = $cantidad;
@@ -170,7 +175,7 @@ final class Validacion
 
         $errores = [];
         foreach ($elementos as $i => $elemento) {
-            $errores += self::validarCampos($campos, is_array($elemento) ? $elemento : [], "{$ruta}.{$i}.");
+            $errores += self::validarCampos($campos, is_array($elemento) ? $elemento : [], "{$ruta}.{$i}.", $opcionales);
         }
 
         return $errores;

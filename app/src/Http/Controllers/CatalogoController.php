@@ -53,7 +53,7 @@ final class CatalogoController
         }
 
         $textos = $this->textos();
-        $link = $this->sitio->url . '/catalogo/producto/' . $creacion['slug'];
+        $link = $this->sitio->urlDeCreacion($request, $creacion['slug']);
 
         return $this->view->render($response, 'catalogo/creacion.twig', [
             'creacion' => $creacion,
@@ -68,7 +68,7 @@ final class CatalogoController
      */
     private function textos(): array
     {
-        $textos = $this->contenido->documento()['catalogo'];
+        $textos = $this->contenido->textosDelCatalogo();
 
         return ['textos' => $textos, 'textos_completos' => TextosDelCatalogo::completos($textos)];
     }

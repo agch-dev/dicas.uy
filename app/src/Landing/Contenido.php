@@ -21,9 +21,23 @@ final class Contenido
     {
     }
 
+    /** @throws SinContenido si todavía no se cargó (ni fila en la base ni snapshot) */
     public function documento(): array
     {
         return self::completar($this->guardado());
+    }
+
+    /**
+     * Los textos del Catálogo. El Catálogo no depende de que la landing ya esté cargada: sin documento, son los
+     * valores por defecto (sin «Sobre nuestras creaciones» ni «Cómo comprar», así que no se muestran).
+     */
+    public function textosDelCatalogo(): array
+    {
+        try {
+            return $this->documento()['catalogo'];
+        } catch (SinContenido) {
+            return TextosDelCatalogo::POR_DEFECTO;
+        }
     }
 
     /**
@@ -33,11 +47,7 @@ final class Contenido
      */
     public function guardar(array $documento, array $vacios = []): void
     {
-        $errores = array_filter(
-            Validacion::errores($documento),
-            fn (string $error, string $ruta) => !(in_array($ruta, $vacios, true) && $error === 'Obligatorio.'),
-            ARRAY_FILTER_USE_BOTH,
-        );
+        $errores = Validacion::errores($documento, opcionales: $vacios);
         if ($errores) {
             throw new DocumentoInvalido($errores);
         }
@@ -76,7 +86,7 @@ final class Contenido
 
             $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
             if ($json === false) {
-                throw new \RuntimeException('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
+                throw new SinContenido('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
             }
 
             $documento = json_decode($json, true, flags: JSON_THROW_ON_ERROR);

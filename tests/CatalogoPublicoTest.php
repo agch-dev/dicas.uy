@@ -33,17 +33,26 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->contenido = new Contenido(fn () => $this->db, "{$this->dir}/var/landing.php");
         $this->contenido->guardar(DocumentoDePrueba::valido());
 
+        $this->app = $this->app();
+    }
+
+    /** @param string $base la subcarpeta donde vive el sitio ('/dicas' en staging) */
+    private function app(string $base = ''): App
+    {
         $container = new Container();
         $container->set(PDO::class, $this->db);
         $container->set(Sitio::class, SitioTest::sitio());
         $container->set(Contenido::class, $this->contenido);
-        $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
+        $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: $base, cache: false));
 
         AppFactory::setContainer($container);
-        $this->app = AppFactory::create();
-        $this->app->addRoutingMiddleware();
-        (require __DIR__ . '/../app/routes.php')($this->app);
-        $this->app->addErrorMiddleware(false, false, false);
+        $app = AppFactory::create();
+        $app->setBasePath($base);
+        $app->addRoutingMiddleware();
+        (require __DIR__ . '/../app/routes.php')($app);
+        $app->addErrorMiddleware(false, false, false);
+
+        return $app;
     }
 
     protected function tearDown(): void
@@ -312,6 +321,8 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         $this->assertSame(['Sobre nuestras creaciones', 'Cómo comprar'], $this->textos($html, '//*[@data-textos-catalogo]//h2'));
         $this->assertSame(['sobre', 'como-comprar'], $this->atributos($html, '//*[@data-textos-catalogo]/*[@id]', 'id'));
+        // La etiqueta del ancla, como en el frame
+        $this->assertSame(['#sobre', '#como-comprar'], $this->textos($html, '//*[@data-textos-catalogo]//*[@data-ancla]'));
         $this->assertSame(
             ['Cada pieza es única. Hecha a mano.', 'Las fotos son representativas.'],
             $this->textos($html, '//*[@id="sobre"]//p'),
@@ -330,6 +341,42 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt; por **WhatsApp**', $html);
+    }
+
+    public function testSinNingunDocumentoElCatalogoAndaConLosTextosPorDefecto(): void
+    {
+        // Staging antes de la carga inicial de la landing: ni fila ni snapshot
+        $this->db->exec('DELETE FROM landing_contenido');
+        unlink("{$this->dir}/var/landing.php");
+        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+
+        [$statusInicio, $inicio] = $this->get('/catalogo');
+        [$statusDetalle, $detalle] = $this->get('/catalogo/producto/collar');
+
+        $this->assertSame(200, $statusInicio);
+        $this->assertCount(0, $this->nodos($inicio, '//*[@data-textos-catalogo]'));
+        $this->assertSame(200, $statusDetalle);
+        $this->assertSame(['Retiro en Malvín o envío a todo el país'], $this->textos($detalle, '//*[@data-campo="entrega"]'));
+        $this->assertSame(
+            [$this->whatsapp('¡Hola! Me interesa *Collar* (ACC-010): https://dicas.uy/catalogo/producto/collar')],
+            $this->atributos($detalle, '//a[@data-campo="whatsapp"]', 'href'),
+        );
+        // No lo regenera: la base sigue sin documento
+        $this->assertFileDoesNotExist("{$this->dir}/var/landing.php");
+    }
+
+    public function testElLinkDelMensajeEsElDelSitioDondeSeAbre(): void
+    {
+        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $app = $this->app('/dicas');
+
+        $html = (string) $app->handle((new ServerRequestFactory())->createServerRequest('GET', 'http://staging.example:8080/dicas/catalogo/producto/collar'))->getBody();
+
+        $this->assertSame(
+            [$this->whatsapp('¡Hola! Me interesa *Collar* (ACC-010): http://staging.example:8080/dicas/catalogo/producto/collar')],
+            $this->atributos($html, '//a[@data-campo="whatsapp"]', 'href'),
+        );
+        $this->assertSame(['/dicas/catalogo#como-comprar'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
     }
 
     public function testSinSobreNiComoComprarNoHayBloqueNiLinksDesdeElDetalle(): void
@@ -558,7 +605,8 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
     /** @return array{int, string} */
     private function get(string $path): array
     {
-        $response = $this->app->handle((new ServerRequestFactory())->createServerRequest('GET', $path));
+        // Con host: el {link} de WhatsApp sale del pedido
+        $response = $this->app->handle((new ServerRequestFactory())->createServerRequest('GET', 'https://dicas.uy' . $path));
 
         return [$response->getStatusCode(), (string) $response->getBody()];
     }

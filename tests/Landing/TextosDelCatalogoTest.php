@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Landing;
 
 use App\Landing\TextosDelCatalogo;
+use App\Vistas;
 use PHPUnit\Framework\TestCase;
 
 final class TextosDelCatalogoTest extends TestCase
@@ -50,6 +51,31 @@ final class TextosDelCatalogoTest extends TestCase
         $textos = ['whatsapp_creacion' => '{nombre} a {precio}'] + TextosDelCatalogo::POR_DEFECTO;
 
         $this->assertSame('Collar de flores a {precio}', TextosDelCatalogo::mensaje($textos, $this->creacion('disponible'), self::LINK));
+    }
+
+    public function testCadaDisponibilidadTieneSuPlantilla(): void
+    {
+        $textos = TextosDelCatalogo::POR_DEFECTO;
+
+        $this->assertSame(
+            ['disponible' => $textos['whatsapp_creacion'], 'por_encargo' => $textos['whatsapp_creacion'], 'sin_stock' => $textos['whatsapp_sin_stock']],
+            array_map(fn (string $d) => TextosDelCatalogo::plantilla($textos, $d), array_combine(array_keys(Vistas::DISPONIBILIDADES), array_keys(Vistas::DISPONIBILIDADES))),
+        );
+    }
+
+    public function testUnaDisponibilidadDesconocidaEsUnError(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        TextosDelCatalogo::plantilla(TextosDelCatalogo::POR_DEFECTO, 'agotada');
+    }
+
+    public function testCompletaUnaPlantillaConElNombreElCodigoYElLink(): void
+    {
+        $this->assertSame(
+            'Collar (ACC-010) ' . self::LINK . ' {precio}',
+            TextosDelCatalogo::completar('{nombre} ({codigo}) {link} {precio}', 'Collar', 'ACC-010', self::LINK),
+        );
     }
 
     public function testDiceQueMarcadoresNoExisten(): void

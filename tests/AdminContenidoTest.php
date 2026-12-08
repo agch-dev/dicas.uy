@@ -107,7 +107,10 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
     {
         [, $html] = $this->get('/admin/contenido');
 
-        $this->assertSame(2, substr_count($html, 'Marcadores: <code>{nombre}</code> <code>{codigo}</code> <code>{link}</code>'));
+        $marcadores = implode(' ', array_map(fn (string $marcador) => '<code>{' . $marcador . '}</code>', TextosDelCatalogo::MARCADORES));
+        $this->assertSame(2, substr_count($html, "Marcadores: {$marcadores}"));
+        // admin-contenido.js arma la vista previa con la misma lista
+        $this->assertStringContainsString('data-marcadores="' . htmlspecialchars(json_encode(TextosDelCatalogo::MARCADORES)) . '"', $html);
         $this->assertStringContainsString(
             '<output id="catalogo-whatsapp_creacion-vista-previa" for="catalogo-whatsapp_creacion" class="vista-previa-mensaje">¡Hola! Me interesa *Collar de flores* (ACC-010): https://dicas.uy/catalogo/producto/collar-de-flores</output>',
             $html,
@@ -478,7 +481,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
     /** @return array{int, string, array<string, list<string>>} */
     private function get(string $path): array
     {
-        return $this->pedir((new ServerRequestFactory())->createServerRequest('GET', $path));
+        return $this->pedir((new ServerRequestFactory())->createServerRequest('GET', 'https://dicas.uy' . $path));
     }
 
     /**
@@ -487,7 +490,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
      */
     private function post(array $datos, array $archivos = []): array
     {
-        $request = (new ServerRequestFactory())->createServerRequest('POST', '/admin/contenido')
+        $request = (new ServerRequestFactory())->createServerRequest('POST', 'https://dicas.uy/admin/contenido')
             ->withParsedBody(['_csrf' => self::CSRF, ...$datos])
             ->withUploadedFiles($archivos ? ['archivo' => $archivos] : []);
 
