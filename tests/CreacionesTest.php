@@ -230,6 +230,134 @@ final class CreacionesTest extends BaseDeDatosTestCase
         $this->assertSame(['total' => 2, 'publicadas' => 1, 'ocultas' => 1], $this->creaciones->resumen());
     }
 
+    public function testReordenarLasFotosCambiaLaPortadaConservaLosHashesYRegistraUnCambioDelConjunto(): void
+    {
+        $id = $this->conMedios(['a' => 'foto', 'b' => 'foto', 'r' => 'reel']);
+
+        [$cambio, $sinUso] = $this->creaciones->guardarMedios($id, ['a', 'b', 'r'], ['b', 'a', 'r'], [], 'Admin');
+
+        $creacion = $this->catalogo->porId($id);
+        $this->assertTrue($cambio);
+        $this->assertSame([], $sinUso);
+        $this->assertSame('b', $creacion['portada']);
+        $this->assertSame([self::hash('b'), self::hash('a'), self::hash('r')], array_column($creacion['medios'], 'hash'));
+        $ultimo = $this->cambios->historial($id)[0];
+        $this->assertSame([Cambios::ADMIN, 'Admin'], [$ultimo['origen'], $ultimo['autor']]);
+        $this->assertSame([[
+            'valor' => 'medios',
+            'anterior' => [['tipo' => 'foto', 'hash' => self::hash('a')], ['tipo' => 'foto', 'hash' => self::hash('b')], ['tipo' => 'reel', 'hash' => self::hash('r')]],
+            'nuevo' => [['tipo' => 'foto', 'hash' => self::hash('b')], ['tipo' => 'foto', 'hash' => self::hash('a')], ['tipo' => 'reel', 'hash' => self::hash('r')]],
+        ]], $ultimo['valores']);
+    }
+
+    public function testBorrarYSubirFotosDevuelveLosArchivosQueDejaronDeUsarse(): void
+    {
+        $id = $this->conMedios(['a' => 'foto', 'b' => 'foto', 'r' => 'reel']);
+        $otra = $this->conMedios(['c' => 'foto'], 'ACC-002');
+
+        [$cambio, $sinUso] = $this->creaciones->guardarMedios($id, ['a', 'b', 'r'], ['nueva', 'a'], ['nueva', 'descartada'], 'Admin');
+
+        $this->assertTrue($cambio);
+        $this->assertEqualsCanonicalizing(['b', 'r', 'descartada'], $sinUso);
+        $medios = $this->catalogo->porId($id)['medios'];
+        $this->assertSame([['foto', 'nueva', null], ['foto', 'a', self::hash('a')]], array_map(fn ($m) => [$m['tipo'], $m['archivo'], $m['hash']], $medios));
+        $this->assertSame([['tipo' => 'foto', 'archivo' => 'nueva'], ['tipo' => 'foto', 'hash' => self::hash('a')]], $this->cambios->historial($id)[0]['valores'][0]['nuevo']);
+        $this->assertSame('c', $this->catalogo->porId($otra)['portada']);
+    }
+
+    public function testLasFotosVanAntesQueLosReelsAunqueLleguenMezcladas(): void
+    {
+        $id = $this->conMedios(['a' => 'foto', 'r' => 'reel']);
+
+        $this->creaciones->guardarMedios($id, ['a', 'r'], ['r', 'nueva', 'a'], ['nueva'], 'Admin');
+
+        $this->assertSame(['nueva', 'a', 'r'], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
+    }
+
+    public function testGuardarElConjuntoSinCambiosNoRegistraUnCambio(): void
+    {
+        $id = $this->conMedios(['a' => 'foto', 'b' => 'foto']);
+        $cambios = count($this->cambios->historial($id));
+
+        [$cambio, $sinUso] = $this->creaciones->guardarMedios($id, ['a', 'b'], ['a', 'b'], ['descartada'], 'Admin');
+
+        $this->assertSame([false, ['descartada']], [$cambio, $sinUso]);
+        $this->assertCount($cambios, $this->cambios->historial($id));
+    }
+
+    public function testGuardarLosDatosConElConjuntoDejaUnSoloCambio(): void
+    {
+        $id = $this->conMedios(['a' => 'foto', 'b' => 'foto']);
+        $cambios = count($this->cambios->historial($id));
+
+        [, $cambio, $sinUso] = $this->creaciones->guardar($id, $this->datos(['precio' => '$950']), [['flores', null]], 'Admin', [
+            'antes' => ['a', 'b'], 'archivos' => ['b'], 'subidas' => [],
+        ]);
+
+        $this->assertSame([true, ['a']], [$cambio, $sinUso]);
+        $historial = $this->cambios->historial($id);
+        $this->assertCount($cambios + 1, $historial);
+        $this->assertSame(['precio', 'medios'], array_column($historial[0]['valores'], 'valor'));
+        $this->assertSame('b', $this->catalogo->porId($id)['portada']);
+    }
+
+    public function testLosErroresDelConjuntoVanConLosDeLosDatos(): void
+    {
+        $id = $this->conMedios(['a' => 'foto']);
+
+        $errores = $this->errores(fn () => $this->creaciones->guardar($id, $this->datos(['nombre' => '']), [['flores', null]], 'Admin', [
+            'antes' => ['a'], 'archivos' => ['a', 'ajena'], 'subidas' => [],
+        ]));
+
+        $this->assertSame(['nombre', 'medios'], array_keys($errores));
+    }
+
+    public function testUnConjuntoConArchivosAjenosORepetidosNoSeGuarda(): void
+    {
+        $id = $this->conMedios(['a' => 'foto', 'b' => 'foto']);
+        $this->conMedios(['c' => 'foto'], 'ACC-002');
+
+        foreach ([['a', 'c'], ['a', 'no-subida'], ['a', 'a', 'b']] as $archivos) {
+            $this->assertSame(
+                ['medios' => 'Hay una foto que no es de esta Creación o que está dos veces: recargá la página y probá de nuevo.'],
+                $this->errores(fn () => $this->creaciones->guardarMedios($id, ['a', 'b'], $archivos, [], 'Admin')),
+            );
+        }
+        $this->assertSame(['a', 'b'], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
+    }
+
+    public function testSiLasFotosCambiaronMientrasSeEditabanNoSeGuarda(): void
+    {
+        $id = $this->conMedios(['a' => 'foto', 'b' => 'foto']);
+
+        $errores = $this->errores(fn () => $this->creaciones->guardarMedios($id, ['b', 'a'], ['a'], [], 'Admin'));
+
+        $this->assertSame(['medios' => 'Las fotos cambiaron mientras las editabas (por ejemplo, por una Importación): recargá la página para ver las de ahora.'], $errores);
+        $this->assertSame(['a', 'b'], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
+    }
+
+    /**
+     * Una Creación con medios que llegaron por el Takeout (con el hash de su original), en orden.
+     *
+     * @param array<string, string> $medios el tipo de cada uno, por archivo
+     */
+    private function conMedios(array $medios, string $codigo = 'ACC-001'): int
+    {
+        [$id] = $this->creaciones->guardar(null, $this->datos(['codigo' => $codigo]), [['flores', null]], 'Admin');
+        $this->catalogo->actualizar($id, [], medios: array_map(
+            fn (string $archivo, string $tipo) => ['tipo' => $tipo, 'archivo' => $archivo, 'hash' => self::hash($archivo)],
+            array_keys($medios),
+            $medios,
+        ));
+
+        return $id;
+    }
+
+    private static function hash(string $archivo): string
+    {
+        return hash('sha256', $archivo);
+    }
+
     private function datos(array $cambios = []): array
     {
         return $cambios + [
