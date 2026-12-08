@@ -66,6 +66,12 @@ final class ImageStore
         return $name;
     }
 
+    /** Si hay una imagen guardada con ese nombre base (los nombres que no podría haber devuelto storeLarge, no) */
+    public function exists(string $name): bool
+    {
+        return preg_match('/^[A-Za-z0-9_-]+$/', $name) === 1 && is_file("{$this->dir}/{$name}.webp");
+    }
+
     /** Borra todas las versiones de un nombre base, también las de un Reel del Takeout ({nombre}.mp4 y {nombre}-poster.webp). */
     public function delete(string $name): void
     {

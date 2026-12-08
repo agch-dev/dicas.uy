@@ -26,6 +26,13 @@ final class FeriaTest extends TestCase
         $this->assertSame(['principal' => 'Vie 20 a dom 22', 'secundario' => 'de noviembre'], $feria->datoFechas());
     }
 
+    public function testLasFechasSolasSonLasDeLaEtiqueta(): void
+    {
+        // Las muestra el formulario del admin debajo de los días
+        $this->assertSame('20, 21 y 22 de noviembre', $this->feria(['2026-11-20', '2026-11-21', '2026-11-22'])->fechasEnTexto());
+        $this->assertSame('30 de noviembre y 1 de diciembre', $this->feria(['2026-11-30', '2026-12-01'])->fechasEnTexto());
+    }
+
     public function testDiasNoConsecutivos(): void
     {
         $feria = $this->feria(['2026-11-20', '2026-11-22']);

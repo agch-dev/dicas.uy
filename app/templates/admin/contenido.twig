@@ -1,7 +1,301 @@
+{#
+  «Contenido del sitio»: el formulario del documento de contenido de la landing (ContenidoController).
+  Frame «Admin – Contenido de la landing» de dicas.pen. Recibe documento, errores (Validacion::errores, por ruta
+  "feria.extras.0.titulo"), iconos, derivado (fechas, menu y hoy; null si los días tienen errores) e imagenes_de_categorias.
+  Los campos se llaman como su ruta en el documento ("feria[extras][0][titulo]"); las imágenes nuevas llegan en
+  archivo[<ruta>]. En las listas, las filas nuevas usan una clave inventada: el servidor respeta el orden, no la clave.
+#}
 {% extends 'layouts/admin.twig' %}
-{% set titulo = 'Contenido del sitio' %}
+{% import 'admin/componentes.twig' as ui %}
+{% import _self as f %}
 
-{# Provisoria: la reemplaza el formulario de contenido (#25) #}
-{% block content %}
-  <p class="tarjeta text-tinta-suave">Acá va a estar el contenido del sitio.</p>
+{% set titulo = 'Contenido del sitio' %}
+{% set bajada = 'Guardar publica al instante en dicas.uy. Lo que se repite (año, fechas, dirección) se arma solo.' %}
+
+{# "feria.extras.0.titulo" → feria[extras][0][titulo] #}
+{% macro nombre(ruta) %}{% set partes = ruta|split('.') %}{{ partes|first }}{% for p in partes|slice(1) %}[{{ p }}]{% endfor %}{% endmacro %}
+
+{# Un campo de texto del documento, con su label y su error #}
+{% macro texto(ruta, etiqueta, valor, errores, tipo = 'text', filas = 2) %}
+  {% import 'admin/componentes.twig' as ui %}
+  {{ ui.campo({ nombre: _self.nombre(ruta)|trim, id: ruta|replace({'.': '-'}), etiqueta: etiqueta, valor: valor, error: errores[ruta] ?? null, tipo: tipo, filas: filas }) }}
+{% endmacro %}
+
+{# Un campo dentro de una fila de una lista: el label no se ve (la fila ya dice qué es) #}
+{% macro entrada(ruta, etiqueta, valor, errores, tipo = 'text') %}
+  {% set id = ruta|replace({'.': '-'}) %}
+  {% set error = errores[ruta] ?? null %}
+  <label class="sr-only" for="{{ id }}">{{ etiqueta }}</label>
+  <input type="{{ tipo }}" id="{{ id }}" name="{{ _self.nombre(ruta)|trim }}" value="{{ valor }}" placeholder="{{ etiqueta }}"{% if error %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
+{% endmacro %}
+
+{# Los errores de los campos de una fila, debajo de ella #}
+{% macro errores_de_fila(prefijo, campos, errores) %}
+  {% for campo in campos %}
+    {% set ruta = prefijo ~ '.' ~ campo %}
+    {% if errores[ruta] ?? false %}<p id="{{ ruta|replace({'.': '-'}) }}-error" class="campo-error">{{ errores[ruta] }}</p>{% endif %}
+  {% endfor %}
+{% endmacro %}
+
+{# El error de una lista entera (cuántas tiene que haber) #}
+{% macro error_de_lista(ruta, errores) %}
+  {% if errores[ruta] ?? false %}<p id="{{ ruta|replace({'.': '-'}) }}-error" class="campo-error" role="alert">{{ errores[ruta] }}</p>{% endif %}
+{% endmacro %}
+
+{# Selector de ícono de la lista cerrada: se ve el ícono elegido; el select (transparente, encima) da el teclado y el lector #}
+{% macro icono_selector(ruta, valor, iconos) %}
+  {% set nombres = { 'calendar': 'Calendario', 'credit-card': 'Tarjeta', 'gift': 'Regalo', 'map-pin': 'Ubicación', 'palette': 'Paleta', 'sparkles': 'Destellos' } %}
+  <span class="selector-icono">
+    {% for icono in iconos %}<span data-icono="{{ icono }}"{% if icono != valor %} hidden{% endif %}>{{ icono(icono) }}</span>{% endfor %}
+    {{ icono('chevron-down') }}
+    <select name="{{ _self.nombre(ruta)|trim }}" aria-label="Ícono">
+      {% for icono in iconos %}<option value="{{ icono }}"{% if icono == valor %} selected{% endif %}>{{ nombres[icono] ?? icono }}</option>{% endfor %}
+    </select>
+  </span>
+{% endmacro %}
+
+{# Una imagen de la landing: miniatura, la que está guardada (oculta) y el archivo para reemplazarla #}
+{% macro imagen(ruta, etiqueta, valor, errores, forma = 'cuadrada') %}
+  {% set id = ruta|replace({'.': '-'}) %}
+  {% set error = errores[ruta] ?? null %}
+  <div class="campo campo-imagen{{ error ? ' con-error' }}">
+    <span class="miniatura {{ forma }}">
+      {% if valor %}<img src="{{ base }}/uploads/landing/{{ valor }}.webp" alt="">{% else %}{{ icono('photo') }}{% endif %}
+    </span>
+    <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+      <label for="{{ id }}">{{ etiqueta }}</label>
+      <input type="hidden" name="{{ _self.nombre(ruta)|trim }}" value="{{ valor }}">
+      <input type="file" id="{{ id }}" name="archivo[{{ ruta }}]" accept="image/*"{% if error %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
+      {% if error %}<p id="{{ id }}-error" class="campo-error">{{ error }}</p>{% endif %}
+    </div>
+  </div>
+{% endmacro %}
+
+{# Una tarjeta plegable por sección; abierta si se pide o si tiene errores #}
+{% macro tarjeta_abre(id, titulo, sub, abierta) %}
+  <details id="{{ id }}" class="tarjeta-plegable"{% if abierta %} open{% endif %}>
+    <summary>
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span class="tarjeta-plegable-titulo">{{ titulo }}</span>
+        {% if sub %}<span class="tarjeta-plegable-sub">{{ sub }}</span>{% endif %}
+      </span>
+      {{ icono('chevron-down') }}
+    </summary>
+    <div class="tarjeta-plegable-cuerpo">
+{% endmacro %}
+
+{% macro tarjeta_cierra() %}
+    </div>
+  </details>
+{% endmacro %}
+
+{% set d = documento %}
+{% set secciones = [
+  { id: 'modo', texto: 'Modo', clave: 'modo' },
+  { id: 'feria', texto: 'Feria', clave: 'feria' },
+  { id: 'portada-feria', texto: 'Portada con Feria', clave: 'portada_feria' },
+  { id: 'portada-sin-feria', texto: 'Portada sin Feria', clave: 'portada_sin_feria' },
+  { id: 'creaciones', texto: 'Creaciones', clave: 'creaciones' },
+  { id: 'contacto', texto: 'Cuadro de contacto', clave: 'cuadro_contacto' },
+  { id: 'sitio', texto: 'Sitio (compartir)', clave: 'sitio' },
+] %}
+{# Las tarjetas con errores se abren y se marcan en el índice #}
+{% set con_errores = secciones|reduce((acc, s) => acc|merge({ (s.id): errores|keys|filter(r => r == s.clave or r starts with s.clave ~ '.')|length > 0 }), {}) %}
+
+{% block acciones %}
+  <span class="self-center text-[13px] text-tinta-suave">Vista previa:</span>
+  <a href="{{ base }}/?modo=feria" target="_blank" rel="noopener" class="boton boton-secundario boton-chico">Con Feria{{ icono('external-link') }}</a>
+  <a href="{{ base }}/?modo=sin-feria" target="_blank" rel="noopener" class="boton boton-secundario boton-chico">Sin Feria{{ icono('external-link') }}</a>
+  <button form="contenido" class="boton boton-primario">{{ icono('send') }}Guardar y publicar</button>
 {% endblock %}
+
+{% block content %}
+  <div class="flex gap-8">
+    <nav class="indice" aria-label="Secciones">
+      {% for s in secciones %}
+        <a href="#{{ s.id }}" class="indice-item{{ con_errores[s.id] ? ' con-error' }}"{% if s.id == 'feria' %} aria-current="true"{% endif %}>{{ s.texto }}</a>
+      {% endfor %}
+    </nav>
+
+    <form id="contenido" method="post" action="{{ base }}/admin/contenido" enctype="multipart/form-data" class="flex w-full max-w-190 min-w-0 flex-col gap-3.5">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+
+      {{ f.tarjeta_abre('modo', 'Modo', derivado.hoy ?? null, true) }}
+        <div class="sin-leyenda w-fit max-w-full">
+          {{ ui.segmentado({ nombre: 'modo', etiqueta: 'Qué muestra la landing', opciones: { 'auto': 'Automático', 'feria': 'Siempre con Feria', 'sin feria': 'Sin Feria' }, valor: d.modo }) }}
+        </div>
+        {% if errores.modo ?? false %}<p class="campo-error" role="alert">{{ errores.modo }}</p>{% endif %}
+      {{ f.tarjeta_cierra() }}
+
+      {{ f.tarjeta_abre('feria', 'Feria', 'Se sobrescribe cada año. No guarda historial.', true) }}
+        <div class="fila-campos">
+          {{ f.texto('feria.titulo', 'Título (sin año)', d.feria.titulo, errores) }}
+          {{ f.texto('feria.antetitulo', 'Antetítulo', d.feria.antetitulo, errores) }}
+        </div>
+
+        <fieldset class="campo">
+          <legend>Días</legend>
+          <div class="flex flex-wrap items-center gap-2" data-lista>
+            {% for i, dia in d.feria.dias %}
+              {{ f.dia('feria.dias.' ~ i, dia, errores) }}
+            {% endfor %}
+            <template>{{ f.dia('feria.dias.__i__', { fecha: '', abre: '', cierra: '' }, {}) }}</template>
+            <button type="button" class="agregar-chip" data-agregar>{{ icono('calendar-plus') }}Agregar día</button>
+          </div>
+          {{ f.error_de_lista('feria.dias', errores) }}
+          {% for i, dia in d.feria.dias %}{{ f.errores_de_fila('feria.dias.' ~ i, ['fecha', 'abre', 'cierra'], errores) }}{% endfor %}
+          {% if derivado %}
+            <p class="derivado">{{ icono('sparkles') }}Se va a leer: «{{ derivado.fechas }}» · menú: «{{ derivado.menu }}»</p>
+          {% endif %}
+        </fieldset>
+
+        <div class="fila-campos">
+          {{ f.texto('feria.calle', 'Calle', d.feria.calle, errores) }}
+          {{ f.texto('feria.esquina', 'Esquina (opcional)', d.feria.esquina, errores) }}
+          {{ f.texto('feria.barrio', 'Barrio', d.feria.barrio, errores) }}
+        </div>
+        {{ f.texto('feria.mapa_url', 'Link a Google Maps (opcional)', d.feria.mapa_url, errores, 'url') }}
+
+        <div class="flex flex-col gap-3.5 lg:flex-row lg:items-end">
+          {{ f.imagen('feria.folleto', 'Folleto', d.feria.folleto, errores, 'folleto') }}
+          <div class="flex-1">{{ f.texto('feria.folleto_texto', 'Texto alternativo del folleto', d.feria.folleto_texto, errores) }}</div>
+        </div>
+        {{ f.texto('feria.nota_a_mano', 'Nota (opcional)', d.feria.nota_a_mano, errores) }}
+
+        <fieldset class="campo">
+          <legend>Extras (1 a 4)</legend>
+          <div class="flex flex-col gap-1.5" data-lista data-maximo="4">
+            {% for i, extra in d.feria.extras %}
+              {{ f.extra('feria.extras.' ~ i, extra, iconos, errores) }}
+            {% endfor %}
+            <template>{{ f.extra('feria.extras.__i__', { icono: 'sparkles', titulo: '', texto: '' }, iconos, {}) }}</template>
+            <button type="button" class="agregar" data-agregar>+ Agregar extra</button>
+          </div>
+          {{ f.error_de_lista('feria.extras', errores) }}
+        </fieldset>
+      {{ f.tarjeta_cierra() }}
+
+      {% set p = d.portada_feria %}
+      {{ f.tarjeta_abre('portada-feria', 'Portada con Feria', 'La etiqueta y los datos de fechas y dirección salen de la Feria.', con_errores['portada-feria']) }}
+        {{ f.texto('portada_feria.titulo', 'Título', p.titulo, errores) }}
+        {{ f.texto('portada_feria.bajada', 'Bajada', p.bajada, errores, 'textarea') }}
+      {{ f.tarjeta_cierra() }}
+
+      {% set p = d.portada_sin_feria %}
+      {{ f.tarjeta_abre('portada-sin-feria', 'Portada sin Feria', null, con_errores['portada-sin-feria']) }}
+        {{ f.texto('portada_sin_feria.etiqueta', 'Etiqueta (opcional)', p.etiqueta, errores) }}
+        {{ f.texto('portada_sin_feria.titulo', 'Título', p.titulo, errores) }}
+        {{ f.texto('portada_sin_feria.bajada', 'Bajada', p.bajada, errores, 'textarea') }}
+        <fieldset class="campo">
+          <legend>Datos</legend>
+          <div class="flex flex-col gap-1.5">
+            {% for i, dato in p.datos %}
+              {% set ruta = 'portada_sin_feria.datos.' ~ i %}
+              <div class="fila-lista">
+                {{ f.icono_selector(ruta ~ '.icono', dato.icono, iconos) }}
+                {{ f.entrada(ruta ~ '.principal', 'Principal', dato.principal, errores) }}
+                {{ f.entrada(ruta ~ '.secundario', 'Secundario', dato.secundario, errores) }}
+              </div>
+              {{ f.errores_de_fila(ruta, ['icono', 'principal', 'secundario'], errores) }}
+            {% endfor %}
+          </div>
+          {{ f.error_de_lista('portada_sin_feria.datos', errores) }}
+        </fieldset>
+        <fieldset class="campo">
+          <legend>Polaroids</legend>
+          <div class="flex flex-col gap-3">
+            {% for i, polaroid in p.polaroids %}
+              {% set ruta = 'portada_sin_feria.polaroids.' ~ i %}
+              <div class="flex flex-col gap-3.5 lg:flex-row lg:items-end">
+                {{ f.imagen(ruta ~ '.foto', 'Foto ' ~ (i + 1), polaroid.foto, errores) }}
+                <div class="flex-1">{{ f.texto(ruta ~ '.texto', 'Texto de la foto ' ~ (i + 1), polaroid.texto, errores) }}</div>
+              </div>
+            {% endfor %}
+          </div>
+          {{ f.error_de_lista('portada_sin_feria.polaroids', errores) }}
+        </fieldset>
+        {{ f.texto('portada_sin_feria.aviso_feria', 'Aviso de la Feria', p.aviso_feria, errores) }}
+        {{ f.texto('portada_sin_feria.aviso_feria_bajada', 'Bajada del aviso', p.aviso_feria_bajada, errores) }}
+      {{ f.tarjeta_cierra() }}
+
+      {% set c = d.creaciones %}
+      {{ f.tarjeta_abre('creaciones', 'Creaciones', null, con_errores['creaciones']) }}
+        {{ f.texto('creaciones.intro', 'Intro', c.intro, errores, 'textarea') }}
+        <fieldset class="campo">
+          <legend>Categorías</legend>
+          <p class="campo-ayuda">La imagen de cada tarjeta es la de su Categoría del Catálogo.</p>
+          <div class="flex flex-col gap-1.5" data-lista>
+            {% for i, categoria in c.categorias %}
+              {% set ruta = 'creaciones.categorias.' ~ i %}
+              {% set imagen = imagenes_de_categorias[categoria.nombre|lower] ?? null %}
+              <div class="fila-lista" data-fila>
+                {{ f.agarre() }}
+                {% if imagen %}
+                  <img src="{{ base }}/uploads/categorias/{{ imagen }}.webp" alt="" class="miniatura-categoria">
+                {% else %}
+                  <span class="miniatura-categoria sin-imagen">Sin imagen <a href="{{ base }}/admin/categorias">Categorías</a></span>
+                {% endif %}
+                <input type="hidden" name="{{ f.nombre(ruta ~ '.foto')|trim }}" value="{{ categoria.foto }}">
+                {{ f.entrada(ruta ~ '.nombre', 'Nombre', categoria.nombre, errores) }}
+                {{ f.entrada(ruta ~ '.texto', 'Texto', categoria.texto, errores) }}
+                {{ f.quitar() }}
+              </div>
+              {{ f.errores_de_fila(ruta, ['nombre', 'texto', 'foto'], errores) }}
+            {% endfor %}
+          </div>
+          {{ f.error_de_lista('creaciones.categorias', errores) }}
+        </fieldset>
+        {{ f.texto('creaciones.mas_antetitulo', 'Antetítulo del cierre', c.mas_antetitulo, errores) }}
+        {{ f.texto('creaciones.mas_texto', 'Texto del cierre', c.mas_texto, errores, 'textarea') }}
+        {{ f.texto('creaciones.mas_boton', 'Botón del cierre', c.mas_boton, errores) }}
+      {{ f.tarjeta_cierra() }}
+
+      {{ f.tarjeta_abre('contacto', 'Cuadro de contacto', null, con_errores['contacto']) }}
+        {{ f.texto('cuadro_contacto.antetitulo_feria', 'Antetítulo con Feria', d.cuadro_contacto.antetitulo_feria, errores) }}
+        {{ f.texto('cuadro_contacto.antetitulo_sin_feria', 'Antetítulo sin Feria', d.cuadro_contacto.antetitulo_sin_feria, errores) }}
+      {{ f.tarjeta_cierra() }}
+
+      {{ f.tarjeta_abre('sitio', 'Sitio (compartir)', 'Lo que se ve al compartir dicas.uy en WhatsApp o redes.', con_errores['sitio']) }}
+        {{ f.texto('sitio.descripcion', 'Descripción', d.sitio.descripcion, errores, 'textarea') }}
+        {{ f.imagen('sitio.foto_compartir', 'Foto para compartir', d.sitio.foto_compartir, errores, 'apaisada') }}
+      {{ f.tarjeta_cierra() }}
+    </form>
+  </div>
+
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ base }}/assets/admin-contenido.js" defer></script>
+{% endblock %}
+
+{# Un día de la Feria como chip: fecha y horario #}
+{% macro dia(ruta, dia, errores) %}
+  <div class="chip-dia" data-fila>
+    <input type="date" name="{{ _self.nombre(ruta ~ '.fecha')|trim }}" value="{{ dia.fecha }}" aria-label="Fecha"{% if errores[ruta ~ '.fecha'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.fecha')|replace({'.': '-'}) }}-error"{% endif %}>
+    <input type="time" name="{{ _self.nombre(ruta ~ '.abre')|trim }}" value="{{ dia.abre }}" aria-label="Abre"{% if errores[ruta ~ '.abre'] ?? false %} aria-invalid="true"{% endif %}>
+    <span aria-hidden="true">a</span>
+    <input type="time" name="{{ _self.nombre(ruta ~ '.cierra')|trim }}" value="{{ dia.cierra }}" aria-label="Cierra"{% if errores[ruta ~ '.cierra'] ?? false %} aria-invalid="true"{% endif %}>
+    <button type="button" data-quitar aria-label="Quitar día">{{ icono('x') }}</button>
+  </div>
+{% endmacro %}
+
+{# Un extra de la Feria: se arrastra, elige su ícono y tiene título y texto #}
+{% macro extra(ruta, extra, iconos, errores) %}
+  <div class="fila-lista" data-fila>
+    {{ _self.agarre() }}
+    {{ _self.icono_selector(ruta ~ '.icono', extra.icono, iconos) }}
+    {{ _self.entrada(ruta ~ '.titulo', 'Título', extra.titulo, errores) }}
+    {{ _self.entrada(ruta ~ '.texto', 'Texto', extra.texto, errores) }}
+    {{ _self.quitar() }}
+  </div>
+  {{ _self.errores_de_fila(ruta, ['icono', 'titulo', 'texto'], errores) }}
+{% endmacro %}
+
+{# Para reordenar: se arrastra con el mouse; con el teclado, flechas arriba y abajo #}
+{% macro agarre() %}
+  <button type="button" class="agarre" data-mover aria-label="Mover (flechas arriba y abajo)">{{ icono('grip-vertical') }}</button>
+{% endmacro %}
+
+{% macro quitar() %}
+  <button type="button" class="quitar" data-quitar aria-label="Quitar">{{ icono('x') }}</button>
+{% endmacro %}

@@ -6,6 +6,9 @@ namespace Tests;
 
 use App\Admin\Mensajes;
 use App\Admin\Navegacion;
+use App\Http\Controllers\ContenidoController;
+use App\Images\ImageStore;
+use App\Landing\Contenido;
 use App\Settings;
 use App\Vistas;
 use DI\Container;
@@ -15,6 +18,7 @@ use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Views\Twig;
+use Tests\Landing\DocumentoDePrueba;
 
 /** El marco del admin de punta a punta: login, sidebar, barra de celular y mensajes. */
 final class AdminTest extends TestCase
@@ -241,6 +245,16 @@ final class AdminTest extends TestCase
         return $this->pedir((new ServerRequestFactory())->createServerRequest('POST', $path)->withParsedBody($datos));
     }
 
+    /** Contenido del sitio con el documento de prueba ya publicado: así la pantalla no toca la base */
+    private function contenidoController(Twig $twig): ContenidoController
+    {
+        $dir = sys_get_temp_dir() . '/admin-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        file_put_contents("{$dir}/landing.php", '<?php return ' . var_export(DocumentoDePrueba::valido(), true) . ';');
+
+        return new ContenidoController($twig, new Contenido(fn () => throw new \LogicException('sin base'), "{$dir}/landing.php"), new ImageStore("{$dir}/uploads"), SitioTest::sitio(), fn () => []);
+    }
+
     /** @return array{int, string, array<string, list<string>>} */
     private function pedir(ServerRequestInterface $request): array
     {
@@ -248,6 +262,7 @@ final class AdminTest extends TestCase
         $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: password_hash('admin', PASSWORD_DEFAULT), migrateToken: '', takeoutToken: ''));
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
         $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionPendiente));
+        $container->set(ContenidoController::class, fn () => $this->contenidoController($container->get(Twig::class)));
 
         AppFactory::setContainer($container);
         $app = AppFactory::create();

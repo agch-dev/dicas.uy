@@ -16,9 +16,9 @@ final class Validacion
     /**
      * Cada campo es un tipo ('texto', 'opcional', 'imagen', 'icono', 'fecha', 'hora', 'modo') o una lista:
      * ['lista' => [mínimo, máximo o null], 'de' => campos de cada elemento].
-     * Una imagen es el nombre base que devuelve ImageStore::storeLarge.
+     * Una imagen es el nombre base que devuelve ImageStore::storeLarge. Formulario arma el documento con este mismo esquema.
      */
-    private const ESQUEMA = [
+    public const ESQUEMA = [
         'modo' => 'modo',
         'sitio' => [
             'descripcion' => 'texto',

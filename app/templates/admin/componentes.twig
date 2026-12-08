@@ -12,7 +12,7 @@
     ayuda, requerido, autofocus, filas (textarea)
 #}
 {% macro campo(c) %}
-  {% set id = c.id ?? 'campo-' ~ c.nombre %}
+  {% set id = c.id ?? ('campo-' ~ c.nombre) %}
   {% set error = c.error ?? null %}
   {% set describe = [c.ayuda is defined ? id ~ '-ayuda', error ? id ~ '-error']|filter(v => v) %}
   <div class="campo{{ error ? ' con-error' }}">

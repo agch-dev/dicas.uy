@@ -1,0 +1,325 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Admin\Navegacion;
+use App\Http\Controllers\ContenidoController;
+use App\Images\ImageStore;
+use App\Landing\Contenido;
+use App\Settings;
+use App\Vistas;
+use DI\Container;
+use Psr\Http\Message\ServerRequestInterface;
+use Slim\Factory\AppFactory;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\UploadedFile;
+use Slim\Views\Twig;
+use Tests\Landing\DocumentoDePrueba;
+
+/** El formulario de contenido de la landing (Contenido del sitio) de punta a punta: mostrar, guardar e imágenes. */
+final class AdminContenidoTest extends BaseDeDatosTestCase
+{
+    private const CSRF = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+    private string $dir;
+    private string $snapshot;
+    private string $uploads;
+
+    /** @var list<array{nombre: string, slug: string, imagen: ?string}> las Categorías del Catálogo */
+    private array $categorias = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            ini_set('session.use_cookies', '0');
+            ini_set('session.cache_limiter', '');
+            session_start();
+        }
+        $_SESSION = ['admin' => true, 'csrf' => self::CSRF];
+
+        $this->dir = sys_get_temp_dir() . '/contenido-' . bin2hex(random_bytes(4));
+        $this->snapshot = "{$this->dir}/var/landing.php";
+        $this->uploads = "{$this->dir}/uploads/landing";
+        mkdir($this->uploads, 0755, true);
+        // Las imágenes del documento de prueba
+        foreach (['ban-flor', 'ban-acc', 'ban-cem2', 'folleto'] as $nombre) {
+            touch("{$this->uploads}/{$nombre}.webp");
+        }
+
+        $this->contenido()->guardar(DocumentoDePrueba::valido());
+    }
+
+    protected function tearDown(): void
+    {
+        $_SESSION = [];
+        exec('rm -rf ' . escapeshellarg($this->dir));
+    }
+
+    public function testMuestraElFormularioConElContenidoPublicado(): void
+    {
+        [$status, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('<title>Contenido del sitio · Admin · DICAS</title>', $html);
+        $this->assertStringContainsString('Guardar publica al instante en dicas.uy.', $html);
+        $this->assertMatchesRegularExpression('#<form id="contenido" method="post" action="/admin/contenido" enctype="multipart/form-data"#', $html);
+        $this->assertMatchesRegularExpression('#<button[^>]*form="contenido"[^>]*>.*Guardar y publicar#s', $html);
+        $this->assertStringContainsString('name="feria[titulo]" value="Feria Navideña"', $html);
+        $this->assertStringContainsString('name="feria[dias][1][fecha]" value="2026-11-21"', $html);
+        $this->assertStringContainsString('name="cuadro_contacto[antetitulo_feria]" value="¿No podés venir a la feria?"', $html);
+        $this->assertMatchesRegularExpression('#<input type="radio" name="modo" value="auto" checked>#', $html);
+    }
+
+    public function testTieneUnIndiceConUnaTarjetaPorSeccion(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        preg_match_all('#<a href="\#([a-z-]+)" class="indice-item[^"]*"[^>]*>([^<]+)</a>#', $html, $m);
+        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Creaciones', 'Cuadro de contacto', 'Sitio (compartir)'], $m[2]);
+        foreach ($m[1] as $id) {
+            $this->assertMatchesRegularExpression('#<details id="' . $id . '" class="tarjeta-plegable"#', $html);
+        }
+    }
+
+    public function testLaVistaPreviaAbreLaLandingConYSinFeria(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertMatchesRegularExpression('#<a href="/\?modo=feria" target="_blank"[^>]*>Con Feria#', $html);
+        $this->assertMatchesRegularExpression('#<a href="/\?modo=sin-feria" target="_blank"[^>]*>Sin Feria#', $html);
+    }
+
+    public function testMuestraLoQueSeDerivaDeLosDias(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertStringContainsString('Se va a leer: «20 y 21 de noviembre» · menú: «Feria 2026»', $html);
+        $this->assertStringContainsString('Hoy se ve: ', $html);
+    }
+
+    public function testCambiarLasFechasSoloCambiaLosDias(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['feria']['dias'] = [
+            ['fecha' => '2026-12-12', 'abre' => '11:00', 'cierra' => '20:00'],
+            ['fecha' => '2026-12-13', 'abre' => '11:00', 'cierra' => '19:00'],
+        ];
+
+        [$status, , $headers] = $this->post($post);
+
+        $this->assertSame(302, $status);
+        $this->assertSame('/admin/contenido', $headers['Location'][0]);
+        $esperado = DocumentoDePrueba::valido();
+        $esperado['feria']['dias'] = $post['feria']['dias'];
+        $this->assertSame($esperado, require $this->snapshot);
+        $this->assertSame($esperado, json_decode($this->db->query('SELECT documento FROM landing_contenido')->fetchColumn(), true));
+
+        [, $html] = $this->get('/admin/contenido');
+        $this->assertStringContainsString('Se publicó el contenido del sitio.', $html);
+        $this->assertStringContainsString('Se va a leer: «12 y 13 de diciembre» · menú: «Feria 2026»', $html);
+    }
+
+    public function testUnDocumentoInvalidoNoSeGuardaYMuestraLosErroresJuntoACadaCampo(): void
+    {
+        $antes = file_get_contents($this->snapshot);
+        $post = DocumentoDePrueba::valido();
+        $post['portada_feria']['titulo'] = '   ';
+        $post['feria']['extras'] = array_fill(0, 5, ['icono' => 'gift', 'titulo' => 'Sorteo', 'texto' => 'Entre asistentes.']);
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertSame($antes, file_get_contents($this->snapshot));
+        $this->assertStringContainsString('<div class="mensaje error" role="alert">', $html);
+        $this->assertMatchesRegularExpression('#<div class="campo con-error">\s*<label for="portada_feria-titulo">Título</label>\s*<input[^>]*name="portada_feria\[titulo\]"[^>]*aria-invalid="true"#', $html);
+        $this->assertMatchesRegularExpression('#id="portada_feria-titulo-error" class="campo-error">Obligatorio\.#', $html);
+        $this->assertMatchesRegularExpression('#class="campo-error"[^>]*>Tiene que haber entre 1 y 4\.#', $html);
+        // Lo que se escribió no se pierde: vuelven los 5 extras
+        $this->assertStringContainsString('name="feria[extras][4][titulo]"', $html);
+        // Las tarjetas con errores quedan abiertas
+        $this->assertMatchesRegularExpression('#<details id="portada-feria" class="tarjeta-plegable" open#', $html);
+    }
+
+    public function testLosSaltosDeLineaSeGuardanComoLF(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['feria']['nota_a_mano'] = "Traé efectivo\r\no tarjeta";
+
+        $this->post($post);
+
+        $this->assertSame("Traé efectivo\no tarjeta", (require $this->snapshot)['feria']['nota_a_mano']);
+    }
+
+    public function testSubirElFolletoLoGuardaEnWebpYJpgYBorraElAnterior(): void
+    {
+        [$status] = $this->post(DocumentoDePrueba::valido(), ['feria.folleto' => $this->imagen()]);
+
+        $this->assertSame(302, $status);
+        $folleto = (require $this->snapshot)['feria']['folleto'];
+        $this->assertNotSame('folleto', $folleto);
+        $this->assertFileExists("{$this->uploads}/{$folleto}.webp");
+        $this->assertFileExists("{$this->uploads}/{$folleto}.jpg");
+        $this->assertFileDoesNotExist("{$this->uploads}/folleto.webp");
+    }
+
+    public function testUnaPolaroidNuevaVaSoloEnWebpYNoBorraUnaImagenQueSigueEnUso(): void
+    {
+        // ban-flor es la primera polaroid y también la foto para compartir
+        [$status] = $this->post(DocumentoDePrueba::valido(), ['portada_sin_feria.polaroids.0.foto' => $this->imagen()]);
+
+        $this->assertSame(302, $status);
+        $foto = (require $this->snapshot)['portada_sin_feria']['polaroids'][0]['foto'];
+        $this->assertFileExists("{$this->uploads}/{$foto}.webp");
+        $this->assertFileDoesNotExist("{$this->uploads}/{$foto}.jpg");
+        $this->assertFileExists("{$this->uploads}/ban-flor.webp");
+    }
+
+    public function testUnArchivoQueNoEsImagenSeMarcaEnSuCampoYNoSeGuarda(): void
+    {
+        $antes = file_get_contents($this->snapshot);
+
+        [$status, $html] = $this->post(DocumentoDePrueba::valido(), ['sitio.foto_compartir' => $this->archivo('no soy una imagen')]);
+
+        $this->assertSame(422, $status);
+        $this->assertSame($antes, file_get_contents($this->snapshot));
+        $this->assertMatchesRegularExpression('#id="sitio-foto_compartir-error" class="campo-error">No es una imagen\.#', $html);
+    }
+
+    public function testSoloAceptaImagenesQueExisten(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['feria']['folleto'] = '../../app/config';
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertMatchesRegularExpression('#id="feria-folleto-error" class="campo-error">Obligatorio\.#', $html);
+    }
+
+    public function testUnaImagenSubidaSeConservaSiElRestoTieneErrores(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['feria']['titulo'] = '';
+
+        [, $html] = $this->post($post, ['feria.folleto' => $this->imagen()]);
+
+        preg_match('#name="feria\[folleto\]" value="([0-9a-f]{16})"#', $html, $m);
+        $this->assertNotEmpty($m, 'el folleto nuevo vuelve en el formulario');
+        $this->assertFileExists("{$this->uploads}/{$m[1]}.webp");
+    }
+
+    public function testLasTarjetasDeCreacionesMuestranLaImagenDeSuCategoria(): void
+    {
+        $this->categorias = [['nombre' => 'Accesorios', 'slug' => 'accesorios', 'imagen' => 'acc52']];
+
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertStringContainsString('<img src="/uploads/categorias/acc52.webp"', $html);
+        // No se sube foto acá: la de la tarjeta viaja oculta hasta que la reemplace la de la Categoría (#40)
+        $this->assertStringContainsString('<input type="hidden" name="creaciones[categorias][0][foto]" value="ban-acc">', $html);
+        $this->assertStringNotContainsString('archivo[creaciones.categorias', $html);
+        $this->assertStringNotContainsString('Agregar Categoría', $html);
+    }
+
+    public function testUnaTarjetaSinCategoriaConImagenLlevaACategorias(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertMatchesRegularExpression('#Sin imagen.*?<a href="/admin/categorias"#s', $html);
+    }
+
+    public function testLasTarjetasDeCreacionesSePuedenReordenarYQuitar(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['creaciones']['categorias'] = [
+            '1' => ['nombre' => 'Flores', 'texto' => 'De tela.', 'foto' => 'ban-flor'],
+            '0' => ['nombre' => 'Accesorios', 'texto' => 'Collares y bolsos.', 'foto' => 'ban-acc'],
+        ];
+
+        $this->post($post);
+
+        $this->assertSame(['Flores', 'Accesorios'], array_column((require $this->snapshot)['creaciones']['categorias'], 'nombre'));
+    }
+
+    public function testLosExtrasEligenSuIconoDeLaListaCerrada(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        preg_match('#<select[^>]*name="feria\[extras\]\[0\]\[icono\]"[^>]*>(.*?)</select>#s', $html, $m);
+        preg_match_all('#<option value="([a-z-]+)"#', $m[1], $opciones);
+        $this->assertSame(['calendar', 'credit-card', 'gift', 'map-pin', 'palette', 'sparkles'], $opciones[1]);
+        $this->assertStringContainsString('<option value="gift" selected>', $m[1]);
+    }
+
+    private function contenido(): Contenido
+    {
+        return new Contenido(fn () => $this->db, $this->snapshot);
+    }
+
+    private function imagen(): UploadedFile
+    {
+        $gd = imagecreatetruecolor(40, 30);
+        ob_start();
+        imagepng($gd);
+
+        return $this->archivo(ob_get_clean());
+    }
+
+    private function archivo(string $bytes): UploadedFile
+    {
+        $ruta = tempnam($this->dir, 'subida-');
+        file_put_contents($ruta, $bytes);
+
+        return new UploadedFile($ruta, 'foto.png', 'image/png', strlen($bytes), UPLOAD_ERR_OK);
+    }
+
+    /** @return array{int, string, array<string, list<string>>} */
+    private function get(string $path): array
+    {
+        return $this->pedir((new ServerRequestFactory())->createServerRequest('GET', $path));
+    }
+
+    /**
+     * @param array<string, UploadedFile> $archivos por ruta del campo ("feria.folleto")
+     * @return array{int, string, array<string, list<string>>}
+     */
+    private function post(array $datos, array $archivos = []): array
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('POST', '/admin/contenido')
+            ->withParsedBody(['_csrf' => self::CSRF, ...$datos])
+            ->withUploadedFiles($archivos ? ['archivo' => $archivos] : []);
+
+        return $this->pedir($request);
+    }
+
+    /** @return array{int, string, array<string, list<string>>} */
+    private function pedir(ServerRequestInterface $request): array
+    {
+        $twig = Vistas::crear(SitioTest::sitio(), base: '', cache: false);
+        $container = new Container();
+        $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: '', migrateToken: ''));
+        $container->set(Twig::class, $twig);
+        $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => false));
+        $container->set(ContenidoController::class, new ContenidoController(
+            $twig,
+            $this->contenido(),
+            new ImageStore($this->uploads),
+            SitioTest::sitio(),
+            fn () => $this->categorias,
+        ));
+
+        AppFactory::setContainer($container);
+        $app = AppFactory::create();
+        $app->addRoutingMiddleware();
+        (require __DIR__ . '/../app/routes.php')($app);
+        $app->addErrorMiddleware(false, false, false);
+
+        $response = $app->handle($request);
+
+        return [$response->getStatusCode(), (string) $response->getBody(), $response->getHeaders()];
+    }
+}
