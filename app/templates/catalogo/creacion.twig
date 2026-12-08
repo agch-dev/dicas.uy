@@ -62,7 +62,7 @@
           </a>
           {# Sin los textos del Catálogo, sus anclas en /catalogo no existen: el texto va sin link #}
           <p data-campo="entrega" class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            {{ textos.entrega }}{% if textos_completos %} · <a href="{{ base }}/catalogo#como-comprar" class="hover:underline">Cómo comprar →</a>{% endif %}
+            {{ textos.entrega }}{% if textos_completos %} · <a href="{{ base }}/catalogo#como-comprar" class="whitespace-nowrap hover:underline">Cómo comprar →</a>{% endif %}
           </p>
         </div>
 
@@ -80,7 +80,7 @@
             </div>
           {% endif %}
           <p data-artesanal class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            Cada pieza es artesanal y puede variar{% if textos_completos %} · <a href="{{ base }}/catalogo#sobre" class="hover:underline">Sobre nuestras creaciones →</a>{% endif %}
+            Cada pieza es artesanal y puede variar{% if textos_completos %} · <a href="{{ base }}/catalogo#sobre" class="whitespace-nowrap hover:underline">Sobre nuestras creaciones →</a>{% endif %}
           </p>
         </div>
       </div>
