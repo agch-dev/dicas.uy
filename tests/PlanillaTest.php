@@ -304,14 +304,147 @@ final class PlanillaTest extends TestCase
     public function testLeeUnaPlanillaConColumnasDeclaradasDeMas(): void
     {
         $archivo = $this->planilla([$this->producto('ACC-001')], [$this->lugar('ACC-001')]);
-        $zip = new \ZipArchive();
-        $zip->open($archivo);
-        $zip->addFromString('content.xml', preg_replace(
-            '~(<table:table table:name="Productos"[^>]*>)~',
-            '$1<table:table-column table:number-columns-repeated="16384"/><table:table-column/>',
-            $zip->getFromName('content.xml'),
+        $this->agregarAlContenido($archivo, '<table:table-column table:number-columns-repeated="16384"/><table:table-column/>');
+
+        $this->assertSame(['ACC-001'], array_keys($this->leer($archivo)['creaciones']));
+    }
+
+    public function testNormalizaLosCodigosConEspaciosDurosYMinusculas(): void
+    {
+        $lectura = $this->leer($this->planilla(
+            [$this->producto("\u{00A0}ACC-001\u{00A0}")],
+            [$this->lugar(' acc-001'), $this->lugar("Acc-001\u{00A0}", 'OPORTUNIDADES', null, 'no')],
         ));
-        $zip->close();
+
+        $this->assertSame(['ACC-001'], array_keys($lectura['creaciones']));
+        $this->assertSame('ACC-001', $lectura['creaciones']['ACC-001']['codigo']);
+        $this->assertSame([
+            ['categoria' => 'accesorios', 'subcategoria' => 'bolsos-y-carteras'],
+            ['categoria' => 'oportunidades', 'subcategoria' => null],
+        ], $lectura['creaciones']['ACC-001']['clasificacion']);
+        $this->assertSame([], $lectura['errores']);
+    }
+
+    public function testUnCodigoRepetidoConOtraEscrituraTambienEstaRepetido(): void
+    {
+        $lectura = $this->leer($this->planilla(
+            [$this->producto('ACC-001'), $this->producto("acc-001\u{00A0}")],
+            [$this->lugar('ACC-001')],
+        ));
+
+        $this->assertSame([], $lectura['creaciones']);
+        $this->assertSame(['ACC-001' => ['El Código está repetido en Productos (2 filas).']], $lectura['errores']);
+    }
+
+    public function testLosTitulosYLosNombresSeComparanSinMayusculasNiEspaciosDuros(): void
+    {
+        $titulos = self::PRODUCTOS;
+        $titulos[7] = "PRECIO\u{00A0}(UYU)";
+        $titulos[3] = " nombre del producto\u{00A0}";
+
+        $lectura = $this->leer($this->planilla(
+            [$this->producto('ACC-001', precio: '$300')],
+            [$this->lugar('ACC-001', "accesorios\u{00A0}", "Bolsos\u{00A0}y carteras")],
+            $titulos,
+        ));
+
+        $this->assertSame('$300', $lectura['creaciones']['ACC-001']['precio']);
+        $this->assertSame(
+            [['categoria' => 'accesorios', 'subcategoria' => 'bolsos-y-carteras']],
+            $lectura['creaciones']['ACC-001']['clasificacion'],
+        );
+    }
+
+    public function testPrincipalAceptaSiConTildeYSinDistinguirMayusculas(): void
+    {
+        $lectura = $this->leer($this->planilla(
+            [$this->producto('ACC-001'), $this->producto('ACC-002')],
+            [
+                $this->lugar('ACC-001', 'OPORTUNIDADES', null, 'no'),
+                $this->lugar('ACC-001', 'ACCESORIOS', 'Prendedores', 'Sí'),
+                $this->lugar('ACC-002', 'OPORTUNIDADES', null, 'no'),
+                $this->lugar('ACC-002', 'ACCESORIOS', 'Prendedores', 'SÍ'),
+            ],
+        ));
+
+        foreach (['ACC-001', 'ACC-002'] as $codigo) {
+            $this->assertSame('prendedores', $lectura['creaciones'][$codigo]['clasificacion'][0]['subcategoria']);
+        }
+        $this->assertSame([], $lectura['avisos']);
+    }
+
+    public function testConMasDeUnaPrincipalQuedaLaPrimeraYAvisa(): void
+    {
+        $lectura = $this->leer($this->planilla(
+            [$this->producto('ACC-001')],
+            [
+                $this->lugar('ACC-001', 'OPORTUNIDADES', null, 'no'),
+                $this->lugar('ACC-001', 'ACCESORIOS', 'Prendedores', 'si'),
+                $this->lugar('ACC-001', 'ACCESORIOS', 'Otros', 'si'),
+            ],
+        ));
+
+        $this->assertSame(['prendedores', null, 'otros'], array_column($lectura['creaciones']['ACC-001']['clasificacion'], 'subcategoria'));
+        $this->assertSame(
+            ['ACC-001' => ['Tiene 2 filas principales: se toma la primera (Accesorios › Prendedores).']],
+            $lectura['avisos'],
+        );
+    }
+
+    public function testLeeElValorDeUnaFormulaYNoSuTexto(): void
+    {
+        $lectura = $this->leer($this->planilla(
+            [[1, null, 'MESA-001', '="Servilleteros"&" x6"', 'Corta.', 'Larga.', '10 cm', '="$"&(1000+500)', 'Disponible', 'visible', 'no', null]],
+            [$this->lugar('MESA-001', 'MESA', null)],
+        ));
+
+        $this->assertSame('Servilleteros x6', $lectura['creaciones']['MESA-001']['nombre']);
+        $this->assertSame('$1500', $lectura['creaciones']['MESA-001']['precio']);
+    }
+
+    public function testUnaFilaDeClasificacionRepetidaSeTomaUnaVezYAvisa(): void
+    {
+        $lectura = $this->leer($this->planilla(
+            [$this->producto('ACC-001')],
+            [
+                $this->lugar('ACC-001', 'ACCESORIOS', 'Prendedores', 'si'),
+                $this->lugar('ACC-001', 'MESA', null, 'no'),
+                $this->lugar('ACC-001', 'accesorios', 'prendedores', 'no'),
+            ],
+        ));
+
+        $this->assertSame([
+            ['categoria' => 'accesorios', 'subcategoria' => 'prendedores'],
+            ['categoria' => 'mesa', 'subcategoria' => null],
+        ], $lectura['creaciones']['ACC-001']['clasificacion']);
+        $this->assertSame(
+            ['ACC-001' => ['La Clasificación Accesorios › Prendedores está repetida: se toma una sola vez.']],
+            $lectura['avisos'],
+        );
+    }
+
+    public function testUnaFilaDeClasificacionSinCreacionEnProductosAvisa(): void
+    {
+        $lectura = $this->leer($this->planilla(
+            [$this->producto('ACC-001')],
+            [$this->lugar('ACC-001'), $this->lugar('ACC-099')],
+        ));
+
+        $this->assertSame(['ACC-001'], array_keys($lectura['creaciones']));
+        $this->assertSame(['ACC-099' => ['Está en Clasificación pero no en Productos: se ignora.']], $lectura['avisos']);
+    }
+
+    public function testUnArchivoQueNoExisteNoSePuedeLeer(): void
+    {
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('No se pudo leer el archivo.');
+        $this->leer(sys_get_temp_dir() . '/no-existe.ods');
+    }
+
+    public function testLeeUnaPlanillaConColumnasDeMasDeclaradasConEtiquetaDeCierre(): void
+    {
+        $archivo = $this->planilla([$this->producto('ACC-001')], [$this->lugar('ACC-001')]);
+        $this->agregarAlContenido($archivo, '<table:table-column table:number-columns-repeated="16384"></table:table-column><table:table-column></table:table-column>');
 
         $this->assertSame(['ACC-001'], array_keys($this->leer($archivo)['creaciones']));
     }
@@ -333,6 +466,19 @@ final class PlanillaTest extends TestCase
     private function lugar(string $codigo, string $categoria = 'ACCESORIOS', ?string $subcategoria = 'Bolsos y carteras', string $principal = 'si'): array
     {
         return [$codigo, "Creación {$codigo}", $categoria, $subcategoria, $principal];
+    }
+
+    /** Agrega XML al principio de la hoja Productos del .ods. */
+    private function agregarAlContenido(string $archivo, string $xml): void
+    {
+        $zip = new \ZipArchive();
+        $zip->open($archivo);
+        $zip->addFromString('content.xml', preg_replace(
+            '~(<table:table table:name="Productos"[^>]*>)~',
+            '$1' . $xml,
+            $zip->getFromName('content.xml'),
+        ));
+        $zip->close();
     }
 
     private function leer(string $archivo): array
