@@ -1,0 +1,31 @@
+{#
+  Aviso de Importación pendiente, arriba del listado de Creaciones (frames «Admin – Creaciones» y «Admin Mobile –
+  Creaciones»): uno por fuente. Sale de navegacion.importacionesPendientes (ver VistaPrevia::aviso), así cualquier
+  pantalla de Creaciones lo incluye sin pedir nada: {% include 'admin/importacion/aviso-pendiente.twig' %}
+  Un Takeout que el script todavía está subiendo se avisa, pero no se puede revisar hasta que termine.
+#}
+{% for aviso in navegacion.importacionesPendientes %}
+  {% set nombre = aviso.fuente == 'takeout' ? 'fotos (Takeout)' : aviso.archivo %}
+  {% set continuar = base ~ '/admin/creaciones/importacion?fuente=' ~ aviso.fuente %}
+  {% set seleccionadas = aviso.seleccionadas ~ (aviso.seleccionadas == 1 ? ' Creación seleccionada' : ' Creaciones seleccionadas') %}
+  {% set por_elegir = aviso.por_elegir == 0 ? 'ninguna Discrepancia por elegir' : aviso.por_elegir ~ (aviso.por_elegir == 1 ? ' Discrepancia por elegir' : ' Discrepancias por elegir') %}
+  <section class="aviso-pendiente" aria-label="Importación pendiente">
+    {{ icono('file-time') }}
+    <div class="aviso-pendiente-texto">
+      {% if aviso.cerrada %}
+        <p class="aviso-pendiente-titulo"><span class="hidden lg:inline">Hay una Importación pendiente de {{ nombre }}</span><span class="lg:hidden">Importación pendiente</span></p>
+        <p class="aviso-pendiente-detalle"><span class="hidden lg:inline">Subida {{ aviso.hace }} · {{ seleccionadas }}, {{ por_elegir }} · vence {{ aviso.vence }}</span><span class="lg:hidden">{{ nombre }} · {{ aviso.hace }}</span></p>
+      {% else %}
+        <p class="aviso-pendiente-titulo">Se están subiendo las fotos del Takeout</p>
+        <p class="aviso-pendiente-detalle"><span class="hidden lg:inline">Empezó {{ aviso.hace }} · cuando termine el script, la vas a poder revisar y aplicar · vence {{ aviso.vence }}</span><span class="lg:hidden">{{ nombre }} · {{ aviso.hace }}</span></p>
+      {% endif %}
+    </div>
+    <form method="post" action="{{ base }}/admin/creaciones/importacion/{{ aviso.id }}/descartar" class="hidden lg:block" onsubmit="return confirm('¿Descartar la Importación de {{ nombre|e('js') }}? No se escribe nada.')">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <input type="hidden" name="volver" value="creaciones">
+      <button class="aviso-pendiente-descartar">Descartar</button>
+    </form>
+    <a href="{{ continuar }}" class="boton boton-primario boton-chico hidden lg:inline-flex">Continuar{{ icono('arrow-right') }}</a>
+    <a href="{{ continuar }}" class="aviso-pendiente-continuar lg:hidden">Continuar ›</a>
+  </section>
+{% endfor %}

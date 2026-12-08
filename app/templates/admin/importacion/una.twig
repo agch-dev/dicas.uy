@@ -1,0 +1,58 @@
+{#
+  Una Importación anterior (ImportacionController::una): su resumen y, si se aplicó, las Creaciones que se saltearon
+  y por qué (también las que tenían errores en la fuente). Es lo que se ve después de aplicar.
+  Recibe `importacion` (Motor::importacion), `nombre`, `subida`, `salteadas` ({ codigo, nombre, motivo }) y `anteriores`.
+#}
+{% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+
+{% set titulo = 'Importación de ' ~ nombre %}
+{% set volver = { href: base ~ '/admin/creaciones/importacion/anteriores', texto: 'Importaciones anteriores' } %}
+{% set encabezado = false %}
+{% set estados = { aplicada: ['Aplicada', 'verde'], aplicando: ['Aplicándose', 'ambar'], descartada: ['Descartada', 'gris'], vencida: ['Vencida', 'gris'], pendiente: ['Vencida', 'gris'] } %}
+
+{% block content %}
+  {% include 'admin/importacion/arriba.twig' with { activa: 'Anteriores' } %}
+
+  <header class="flex flex-col gap-1">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <h1 class="font-titulos text-[26px] leading-tight font-medium lg:text-[30px]">{{ titulo }}</h1>
+      {{ ui.pill(estados[importacion.estado][0], estados[importacion.estado][1]) }}
+    </div>
+    <p class="text-[13px] text-tinta-suave">Subida el {{ subida }} · por {{ importacion.autor }}</p>
+  </header>
+
+  {% if importacion.estado in ['aplicada', 'aplicando'] %}
+    <div class="deslizable -mx-4 px-4 lg:mx-0 lg:px-0">
+      <div class="contadores">
+        {% for texto, c in { 'Creadas': [importacion.creadas, 'verde'], 'Actualizadas': [importacion.actualizadas, null], 'En Discrepancia': [importacion.en_discrepancia, null], 'Con errores': [importacion.con_errores, 'rojo'], 'Salteadas': [salteadas|length, 'suave'] } %}
+          <div class="contador{{ c[1] ? ' ' ~ c[1] }}"><span class="contador-cantidad">{{ c[0] }}</span><span class="contador-texto">{{ texto }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="tarjeta-titulo">Salteadas</h2>
+      {% if salteadas %}
+        <div class="tabla-contenedor">
+          <table class="tabla">
+            <thead><tr><th>Código</th><th>Nombre</th><th>Por qué</th></tr></thead>
+            <tbody>
+              {% for s in salteadas %}
+                <tr>
+                  <td class="font-mono text-tinta-suave">{{ s.codigo }}</td>
+                  <td class="font-semibold">{{ s.nombre ?? '—' }}</td>
+                  <td class="whitespace-normal! text-tinta-suave">{{ s.motivo }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="tarjeta text-sm text-tinta-suave">No se salteó ninguna Creación.</p>
+      {% endif %}
+    </section>
+  {% else %}
+    <p class="tarjeta text-sm text-tinta-suave">{{ importacion.estado == 'descartada' ? 'Se descartó' : 'Venció' }} sin aplicarse: no se escribió nada.</p>
+  {% endif %}
+{% endblock %}

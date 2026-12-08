@@ -9,6 +9,7 @@ use App\Admin\Navegacion;
 use App\Categorias;
 use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
+use App\Http\Controllers\CreacionesController;
 use App\Images\ImageStore;
 use App\Landing\Contenido;
 use App\Settings;
@@ -28,7 +29,8 @@ final class AdminTest extends TestCase
 {
     private int $totalCreaciones = 156;
 
-    private bool $importacionPendiente = false;
+    /** @var list<array> los avisos de las Importaciones pendientes (ver VistaPrevia::aviso) */
+    private array $importacionesPendientes = [];
 
     protected function setUp(): void
     {
@@ -84,7 +86,10 @@ final class AdminTest extends TestCase
 
     public function testConUnaImportacionPendienteCreacionesLoAvisaYElMenuLlevaUnPunto(): void
     {
-        $this->importacionPendiente = true;
+        $this->importacionesPendientes = [[
+            'id' => 1, 'fuente' => 'planilla', 'archivo' => 'catalogo.ods', 'seleccionadas' => 3, 'elegibles' => 3,
+            'por_elegir' => 0, 'hace' => 'hace 2 horas', 'vence' => 'en 22 horas', 'cerrada' => true,
+        ]];
 
         [, $html] = $this->get('/admin/creaciones');
 
@@ -264,7 +269,8 @@ final class AdminTest extends TestCase
         $container = new Container();
         $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: password_hash('admin', PASSWORD_DEFAULT), migrateToken: '', takeoutToken: ''));
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
-        $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionPendiente));
+        $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionesPendientes));
+        $container->set(CreacionesController::class, new CreacionesController($container->get(Twig::class), fn () => []));
         $container->set(ContenidoController::class, fn () => $this->contenidoController($container->get(Twig::class)));
         // Solo se pide la Categoría nueva, que no toca la base
         $container->set(CategoriasController::class, fn () => new CategoriasController(

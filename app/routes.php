@@ -7,7 +7,9 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
+use App\Http\Controllers\CreacionesController;
 use App\Http\Controllers\FeriaController;
+use App\Http\Controllers\ImportacionController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MigrateController;
 use App\Http\Controllers\TakeoutController;
@@ -38,7 +40,17 @@ return function (App $app): void {
 
         $admin->group('', function (RouteCollectorProxy $private) {
             $private->get('', [AdminController::class, 'index']);
-            $private->get('/creaciones', [AdminController::class, 'pantalla'])->setName('admin.creaciones');
+            $private->get('/creaciones', [CreacionesController::class, 'listado'])->setName('admin.creaciones');
+            $private->get('/creaciones/importacion', [ImportacionController::class, 'vistaPrevia'])->setName('admin.creaciones.importacion');
+            $private->get('/creaciones/importacion/subir', [ImportacionController::class, 'formulario'])->setName('admin.creaciones.importacion.subir');
+            $private->post('/creaciones/importacion/subir', [ImportacionController::class, 'subir'])->setName('admin.creaciones.importacion.subida');
+            $private->get('/creaciones/importacion/anteriores', [ImportacionController::class, 'anteriores'])->setName('admin.creaciones.importacion.anteriores');
+            $private->get('/creaciones/importacion/{id:[0-9]+}', [ImportacionController::class, 'una'])->setName('admin.creaciones.importacion.una');
+            $private->post('/creaciones/importacion/{id:[0-9]+}/seleccion', [ImportacionController::class, 'seleccion'])->setName('admin.creaciones.importacion.seleccion');
+            $private->post('/creaciones/importacion/{id:[0-9]+}/aplicar', [ImportacionController::class, 'aplicar'])->setName('admin.creaciones.importacion.aplicar');
+            $private->post('/creaciones/importacion/{id:[0-9]+}/descartar', [ImportacionController::class, 'descartar'])->setName('admin.creaciones.importacion.descartar');
+            // Las miniaturas de lo que subió el script del Takeout, que espera fuera de public/ hasta aplicarse
+            $private->get('/creaciones/importacion/{id:[0-9]+}/medios/{codigo}/{posicion:[0-9]+}', [ImportacionController::class, 'medio'])->setName('admin.creaciones.importacion.medio');
             $private->get('/categorias', [CategoriasController::class, 'listado'])->setName('admin.categorias');
             $private->post('/categorias/orden', [CategoriasController::class, 'ordenar'])->setName('admin.categorias.orden');
             $private->get('/categorias/nueva', [CategoriasController::class, 'nueva'])->setName('admin.categorias.nueva');

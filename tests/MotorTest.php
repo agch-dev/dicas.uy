@@ -646,22 +646,92 @@ final class MotorTest extends BaseDeDatosTestCase
         $this->assertSame(['Bolso', ['accesorios', 'con-corbatas']], [$plan['ACC-002']['nombre'], $plan['ACC-002']['clasificacion_principal']]);
     }
 
+    public function testLaSeleccionEmpiezaConTodoLoQueSePuedeAplicarYManteniendoLoActual(): void
+    {
+        $this->importar($this->lectura([
+            'ACC-001' => $this->creacion('ACC-001'),
+            'ACC-002' => $this->creacion('ACC-002'),
+            'ACC-003' => $this->creacion('ACC-003'),
+            'ACC-004' => $this->creacion('ACC-004'),
+        ]));
+        $this->editarEnElAdmin('ACC-002', ['precio' => '$ 1.300']);
+
+        $importacion = $this->motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([
+            'ACC-001' => $this->creacion('ACC-001', precio: '$ 1.400'),
+            'ACC-002' => $this->creacion('ACC-002', precio: '$ 1.500'),
+            'ACC-003' => $this->creacion('ACC-003'),
+            'ACC-009' => $this->creacion('ACC-009'),
+        ], ['ACC-010' => ['No tiene nombre.']]));
+
+        $this->assertSame(
+            ['elegidas' => ['ACC-001', 'ACC-002', 'ACC-009'], 'tomar_la_fuente' => [], 'decididas' => []],
+            $this->motor->importacion($importacion)['vista_previa']['seleccion'],
+        );
+    }
+
     public function testLaSeleccionSeGuardaEnLaImportacionPendiente(): void
     {
         $importacion = $this->motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([
             'ACC-001' => $this->creacion('ACC-001'),
         ]));
-        $this->assertSame(['elegidas' => [], 'tomar_la_fuente' => []], $this->motor->importacion($importacion)['vista_previa']['seleccion']);
 
-        $this->motor->guardarSeleccion($importacion, ['ACC-001', 'ACC-002'], ['ACC-002']);
+        $this->motor->guardarSeleccion($importacion, ['ACC-001', 'ACC-002'], ['ACC-002'], ['ACC-002', 'ACC-003']);
 
         $this->assertSame(
-            ['elegidas' => ['ACC-001', 'ACC-002'], 'tomar_la_fuente' => ['ACC-002']],
+            ['elegidas' => ['ACC-001', 'ACC-002'], 'tomar_la_fuente' => ['ACC-002'], 'decididas' => ['ACC-002', 'ACC-003']],
             $this->motor->importacion($importacion)['vista_previa']['seleccion'],
         );
         $this->motor->descartar($importacion);
         $this->expectException(DomainException::class);
         $this->motor->guardarSeleccion($importacion, [], []);
+    }
+
+    public function testUnTakeoutQueTodaviaSeEstaSubiendoNoSePuedeAplicar(): void
+    {
+        $importacion = $this->motor->abrir('takeout', null, 'Agustina');
+
+        try {
+            $this->motor->aplicar($importacion, []);
+            $this->fail('Un Takeout sin cerrar no se aplica.');
+        } catch (ImportacionNoPendiente $e) {
+            $this->assertStringContainsString('todavía se están subiendo', $e->getMessage());
+        }
+        $this->assertSame('pendiente', $this->motor->importacion($importacion)['estado']);
+    }
+
+    public function testLasPendientesSonLasDeCadaFuenteQueNoVencieron(): void
+    {
+        $planilla = $this->motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([]));
+        $takeout = $this->motor->abrir('takeout', null, 'Agustina');
+        $this->assertSame([$planilla, $takeout], array_column($this->motor->pendientes(), 'id'));
+
+        $this->hace25Horas($planilla);
+        $this->assertSame([$takeout], array_column($this->motor->pendientes(), 'id'));
+    }
+
+    public function testUnaImportacionSabeHaceCuantosMinutosSeSubio(): void
+    {
+        $importacion = $this->motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([]));
+        $this->db->exec("UPDATE importaciones SET created_at = NOW() - INTERVAL 90 MINUTE WHERE id = {$importacion}");
+
+        $this->assertSame(90, $this->motor->importacion($importacion)['minutos']);
+    }
+
+    public function testLasAnterioresSonLasQueYaNoEstanPendientesDeLaMasNuevaALaMasVieja(): void
+    {
+        $aplicada = $this->motor->abrir('planilla', 'uno.ods', 'Agustina', $this->lectura(['ACC-001' => $this->creacion('ACC-001')]));
+        $this->motor->aplicar($aplicada, ['ACC-001']);
+        $descartada = $this->motor->abrir('planilla', 'dos.ods', 'Agustina', $this->lectura([]));
+        $this->motor->descartar($descartada);
+        $this->motor->abrir('planilla', 'tres.ods', 'Agustina', $this->lectura([]));
+
+        $anteriores = $this->motor->anteriores();
+
+        $this->assertSame([$descartada, $aplicada], array_column($anteriores, 'id'));
+        $this->assertSame(['descartada', 'aplicada'], array_column($anteriores, 'estado'));
+        $this->assertSame(1, $anteriores[1]['creadas']);
+        $this->assertSame('uno.ods', $anteriores[1]['archivo']);
+        $this->assertArrayNotHasKey('vista_previa', $anteriores[1]);
     }
 
     public function testUnCambioEnUnValorQueLaFuenteNoTraeNoSalteaLaCreacionAlAplicar(): void

@@ -6,6 +6,10 @@
              y «‹ Volver» en la barra del celular, que deja de mostrar el menú
     accion   (opcional, pantallas de edición) { texto, form } o { texto, href }: la acción principal
              a la derecha de la barra del celular (Guardar envía el formulario con ese id)
+    acciones_solo_en_computadora (opcional) true si los botones de `acciones` no se ven en el celular: así el
+             encabezado no queda vacío ahí (Creaciones, que en el celular importa desde el «⋯»)
+    encabezado (opcional) false si la pantalla dibuja su propio encabezado en `content`, con su h1
+             (la Importación, que lleva cosas entre «← volver» y el título)
   y los bloques:
     acciones           botones del encabezado: a la derecha del título en computadora, debajo en el celular
     encabezado_inicio  antes del título (p. ej. la Portada de la Creación)
@@ -19,7 +23,7 @@
 {% set encabezado_extra %}{% block encabezado_extra %}{% endblock %}{% endset %}
 {% set modo_edicion = volver ?? false %}
 {# En el celular el título va en la barra; el encabezado se muestra si tiene algo más (o si es de edición, que no lleva título en la barra) #}
-{% set encabezado_en_celular = modo_edicion or (bajada ?? false) or acciones|trim or encabezado_inicio|trim or encabezado_extra|trim %}
+{% set encabezado_en_celular = modo_edicion or (bajada ?? false) or (acciones|trim and not (acciones_solo_en_computadora ?? false)) or encabezado_inicio|trim or encabezado_extra|trim %}
 <!doctype html>
 <html lang="es-UY">
 <head>
@@ -65,6 +69,7 @@
     <main class="flex flex-col gap-5 px-4 pt-3.5 pb-8 lg:ml-62 lg:px-10 lg:pt-8">
       {% include 'admin/marco/mensajes.twig' %}
 
+      {% if encabezado ?? true %}
       <header class="encabezado {{ encabezado_en_celular ? 'flex' : 'hidden lg:flex' }} flex-col gap-4">
         {% if modo_edicion %}
           <a href="{{ volver.href }}" class="hidden w-fit items-center gap-1.5 text-[13px] text-tinta-suave hover:text-tinta lg:flex">{{ icono('arrow-left') }}{{ volver.texto }}</a>
@@ -85,6 +90,7 @@
           {% endif %}
         </div>
       </header>
+      {% endif %}
 
       {% block content %}{% endblock %}
     </main>

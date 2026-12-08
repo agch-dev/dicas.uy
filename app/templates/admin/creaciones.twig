@@ -1,7 +1,47 @@
+{#
+  Creaciones (CreacionesController::listado). Por ahora: el aviso de la Importación pendiente, la entrada a la
+  Importación («Importar…» en computadora; en el celular, el «⋯» de la barra abre una hoja con «Importar…» e
+  «Importaciones anteriores», frame «Admin Mobile – Creaciones (⋯)») y un lugar para el listado (#34).
+  Recibe `importaciones_aplicadas`: { cantidad, ultima }.
+#}
 {% extends 'layouts/admin.twig' %}
 {% set titulo = 'Creaciones' %}
+{% set acciones_solo_en_computadora = true %}
 
-{# Provisoria: la reemplaza el listado de Creaciones (#34) #}
+{% block acciones %}
+  <a href="{{ base }}/admin/creaciones/importacion" class="boton boton-secundario hidden lg:inline-flex">{{ icono('file-upload') }}Importar…</a>
+{% endblock %}
+
+{% block acciones_barra %}
+  <button popovertarget="mas-creaciones" class="cursor-pointer" aria-label="Más acciones">{{ icono('dots') }}</button>
+{% endblock %}
+
 {% block content %}
+  {% include 'admin/importacion/aviso-pendiente.twig' %}
+
+  {# Provisorio: lo reemplaza el listado de Creaciones (#34) #}
   <p class="tarjeta text-tinta-suave">Acá va a estar el listado de Creaciones.</p>
+
+  <div id="mas-creaciones" popover class="hoja" aria-label="Más acciones">
+    <span class="hoja-agarre" aria-hidden="true"></span>
+    <a href="{{ base }}/admin/creaciones/importacion" class="hoja-opcion" autofocus>
+      {{ icono('file-upload') }}
+      <span class="hoja-opcion-texto"><span class="hoja-opcion-titulo">Importar…</span><span class="hoja-opcion-detalle">Planilla (.ods) o fotos del Takeout</span></span>
+      {{ icono('chevron-right') }}
+    </a>
+    <a href="{{ base }}/admin/creaciones/importacion/anteriores" class="hoja-opcion">
+      {{ icono('history') }}
+      <span class="hoja-opcion-texto">
+        <span class="hoja-opcion-titulo">Importaciones anteriores</span>
+        <span class="hoja-opcion-detalle">
+          {%- if importaciones_aplicadas.cantidad -%}
+            {{ importaciones_aplicadas.cantidad }} {{ importaciones_aplicadas.cantidad == 1 ? 'aplicada' : 'aplicadas' }} · la última el {{ importaciones_aplicadas.ultima }}
+          {%- else -%}
+            Ninguna aplicada todavía
+          {%- endif -%}
+        </span>
+      </span>
+      {{ icono('chevron-right') }}
+    </a>
+  </div>
 {% endblock %}

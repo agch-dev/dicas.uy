@@ -49,7 +49,7 @@ final class NavegacionTest extends TestCase
     public function testElTotalSePideUnaSolaVez(): void
     {
         $pedidos = 0;
-        $navegacion = (new Navegacion(function () use (&$pedidos) { $pedidos++; return 7; }, fn () => false))->enRuta($this->rutas, null);
+        $navegacion = (new Navegacion(function () use (&$pedidos) { $pedidos++; return 7; }, fn () => []))->enRuta($this->rutas, null);
 
         $navegacion->items();
         $navegacion->items();
@@ -60,6 +60,6 @@ final class NavegacionTest extends TestCase
 
     private function navegacion(): Navegacion
     {
-        return new Navegacion(fn () => 0, fn () => false);
+        return new Navegacion(fn () => 0, fn () => []);
     }
 }

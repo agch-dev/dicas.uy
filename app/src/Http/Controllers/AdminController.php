@@ -21,7 +21,7 @@ final class AdminController
         return Redirect::to($request, '/admin/creaciones');
     }
 
-    /** Una pantalla sin datos propios: la ruta 'admin.creaciones' dibuja admin/creaciones.twig. */
+    /** Una pantalla sin datos propios: la ruta 'admin.algo' dibuja admin/algo.twig. */
     public function pantalla(Request $request, Response $response): Response
     {
         $nombre = RouteContext::fromRequest($request)->getRoute()->getName();

@@ -1,0 +1,42 @@
+{#
+  Importaciones anteriores (ImportacionController::anteriores): aplicadas, descartadas y vencidas, con su resumen.
+  No están dibujadas: usan la tabla del marco. Recibe `importaciones` (Motor::anteriores, con `subida`).
+#}
+{% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+
+{% set titulo = 'Importaciones anteriores' %}
+{% set volver = { href: base ~ '/admin/creaciones', texto: 'Creaciones' } %}
+{% set encabezado = false %}
+{% set estados = { aplicada: ['Aplicada', 'verde'], aplicando: ['Aplicándose', 'ambar'], descartada: ['Descartada', 'gris'], vencida: ['Vencida', 'gris'], pendiente: ['Vencida', 'gris'] } %}
+
+{% block content %}
+  {% include 'admin/importacion/arriba.twig' with { activa: 'Anteriores', anteriores: importaciones|length } %}
+  <h1 class="font-titulos text-[26px] leading-tight font-medium lg:text-[30px]">{{ titulo }}</h1>
+
+  {% if importaciones %}
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead>
+          <tr><th>Importación</th><th>Subida</th><th>Estado</th><th>Creadas</th><th>Actualizadas</th><th>En Discrepancia</th><th>Con errores</th><th>Salteadas</th></tr>
+        </thead>
+        <tbody>
+          {% for i in importaciones %}
+            <tr>
+              <td class="font-semibold"><a href="{{ base }}/admin/creaciones/importacion/{{ i.id }}">{{ i.fuente == 'takeout' ? 'Fotos (Takeout)' : i.archivo }}</a></td>
+              <td class="text-tinta-suave">{{ i.subida }}</td>
+              <td>{{ ui.pill(estados[i.estado][0], estados[i.estado][1]) }}</td>
+              <td>{{ i.creadas }}</td>
+              <td>{{ i.actualizadas }}</td>
+              <td>{{ i.en_discrepancia }}</td>
+              <td>{{ i.con_errores }}</td>
+              <td>{{ i.salteadas }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="tarjeta text-sm text-tinta-suave">Todavía no hay Importaciones anteriores.</p>
+  {% endif %}
+{% endblock %}

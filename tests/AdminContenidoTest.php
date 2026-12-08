@@ -514,7 +514,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $container = new Container();
         $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: '', migrateToken: '', takeoutToken: ''));
         $container->set(Twig::class, $twig);
-        $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => false));
+        $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => []));
         $container->set(Contenido::class, $this->contenido());
         $container->set(Sitio::class, SitioTest::sitio());
         $container->set(\PDO::class, $this->db);

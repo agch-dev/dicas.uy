@@ -428,6 +428,21 @@ final class TakeoutTest extends BaseDeDatosTestCase
         $this->assertFileDoesNotExist("{$this->dir}/uploads/{$reel}-poster.webp");
     }
 
+    public function testLaMiniaturaDeCadaMedioSaleDeLoSubidoYNoDeUnaRutaCualquiera(): void
+    {
+        $this->importar(['ACC-001' => [$this->foto('a1')]]);
+        $id = $this->abrir();
+        $this->subir($id, 'ACC-001', [$this->foto('a1', conArchivos: false), $this->foto('a2'), $this->reel('a3')]);
+
+        $this->assertMatchesRegularExpression('#^' . preg_quote($this->dir) . '/uploads/[0-9a-f]+-thumb\.webp$#', $this->takeout->miniatura($id, 'ACC-001', 0));
+        $this->assertMatchesRegularExpression('#^' . preg_quote($this->dir) . "/temporal/{$id}/[0-9a-f]+-thumb\\.webp$#", $this->takeout->miniatura($id, 'ACC-001', 1));
+        $this->assertMatchesRegularExpression('#/temporal/' . $id . '/[0-9a-f]+-poster\.webp$#', $this->takeout->miniatura($id, 'ACC-001', 2));
+        $this->assertNull($this->takeout->miniatura($id, 'ACC-001', 3));
+        $this->assertNull($this->takeout->miniatura($id, 'ACC-002', 0));
+        $this->assertNull($this->takeout->miniatura($id, '../ACC-001', 0));
+        $this->assertNull($this->takeout->miniatura($id + 1, 'ACC-001', 1));
+    }
+
     /** Abre, sube, cierra y aplica una Importación del Takeout con todas sus Creaciones. */
     private function importar(array $creaciones): void
     {

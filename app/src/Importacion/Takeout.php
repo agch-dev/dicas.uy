@@ -186,6 +186,26 @@ final class Takeout implements Gancho
     }
 
     /**
+     * La miniatura de un medio del conjunto que se subió para un Código, para la vista previa del admin: la del área
+     * temporal si es nuevo o la de uploads/ si la Creación ya lo tenía (de un Reel, su póster). Solo sale de lo que
+     * está anotado en la Importación, nunca de una ruta que llega en el pedido.
+     *
+     * @param int $posicion en el conjunto, empezando por 0
+     * @return ?string la ruta del archivo; null si no hay ese medio o su archivo no está
+     */
+    public function miniatura(int $importacion, string $codigo, int $posicion): ?string
+    {
+        $medio = $this->subidos($importacion, $codigo)[$posicion] ?? null;
+        if ($medio === null || $medio['archivo'] === null || !preg_match('/^[A-Za-z0-9_-]+$/', $medio['archivo'])) {
+            return null;
+        }
+        $sufijo = $medio['tipo'] === 'reel' ? self::ARCHIVOS['reel']['poster'] : self::ARCHIVOS['foto']['miniatura'];
+        $ruta = ($medio['nuevo'] ? "{$this->temporal}/{$importacion}" : $this->uploads) . "/{$medio['archivo']}{$sufijo}";
+
+        return is_file($ruta) ? $ruta : null;
+    }
+
+    /**
      * Pasa a uploads/ los archivos nuevos de la Creación, antes de que se escriba y los use. Si alguno no se puede
      * mover, la Creación se saltea; lo que ya se movió lo borra alAplicar, porque no queda en uso.
      */
