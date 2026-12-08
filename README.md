@@ -47,14 +47,59 @@ public/            → raíz web: index.php, .htaccess, logo, favicon, assets/ (
 app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
   routes.php       → todas las URLs de la app
   sitio.php        → identidad y contacto de DICAS (menú y pie del sitio público)
-  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), Importacion (motor de la Importación y lector de la planilla), procesado de fotos
+  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), Importacion (motor de la Importación
+                     y lector de la planilla), Admin/ (navegación y mensajes del admin), procesado de fotos
   templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
-                     components/ = piezas reutilizables; iconos/ = SVG de Tabler para icono())
+                     layouts/admin.twig + admin/marco/ = sidebar, barra y panel del admin;
+                     admin/componentes.twig = componentes del admin; iconos/ = SVG de Tabler para icono())
   migrations/      → SQL versionado
   var/             → archivos que genera la app (snapshot de la landing; no van a git)
 resources/css/     → entrada de Tailwind (tokens de colores y tipografía en @theme)
 tests/             → PHPUnit, contra MariaDB
 ```
+
+## Admin: cómo se arma una pantalla
+
+Una pantalla nueva son dos cosas: **la ruta con nombre** y **la plantilla**.
+
+1. En `app/routes.php`, dentro del grupo privado (pide login y CSRF), con nombre `admin.<algo>`:
+
+   ```php
+   // Sin datos propios: AdminController::pantalla dibuja admin/<algo>.twig (los puntos del nombre son carpetas)
+   $private->get('/contenido', [AdminController::class, 'pantalla'])->setName('admin.contenido');
+   // Con datos: su propio controller
+   $private->get('/creaciones/{id:[0-9]+}', [CreacionesController::class, 'editar'])->setName('admin.creaciones.editar');
+   ```
+
+   El nombre decide el ítem activo de la navegación: `admin.creaciones` y todo lo que cuelga de él (`admin.creaciones.editar`) marca Creaciones. Los ítems de la sidebar están en `App\Admin\Navegacion` y sus links salen de las rutas: solo se toca ahí para agregar un ítem nuevo.
+
+2. La plantilla extiende `layouts/admin.twig`, que pone la sidebar (computadora, `lg` = 992 px o más), la barra superior con el menú (celular), el encabezado y los mensajes:
+
+   ```twig
+   {% extends 'layouts/admin.twig' %}
+   {% import 'admin/componentes.twig' as ui %}
+
+   {% set titulo = 'Creaciones' %}             {# <title>, encabezado y barra del celular #}
+   {% set bajada = '156 en total' %}           {# opcional #}
+
+   {% block acciones %}                        {# a la derecha del título en computadora, debajo en el celular #}
+     <a href="…" class="boton boton-secundario">{{ icono('file-upload') }}Importar…</a>
+     <a href="…" class="boton boton-primario">{{ icono('plus') }}Nueva Creación</a>
+   {% endblock %}
+
+   {% block content %}
+     {{ ui.chip({ texto: 'Ocultas', cantidad: 14, href: '?filtro=ocultas' }) }}
+     <div class="tabla-contenedor"><table class="tabla">…</table></div>
+   {% endblock %}
+   ```
+
+- **Pantallas de edición:** `{% set volver = { href: base ~ '/admin/creaciones', texto: 'Creaciones' } %}` y `{% set accion = { texto: 'Guardar', form: 'creacion' } %}` (o `{ texto: 'Listo', href: … }`). En el celular la barra pasa a «‹ Volver» + la acción y el título baja al encabezado; en computadora aparece «← Creaciones» arriba del título.
+- **Junto al título:** el bloque `encabezado_inicio` va antes (la Portada) y `encabezado_extra` debajo (Código, Estado, último Cambio).
+- **Íconos extra en la barra del celular** (el «⋯» de Creaciones): bloque `acciones_barra`.
+- **Componentes** (`admin/componentes.twig`): `ui.campo()` (label y error; `error: null` = sin error), `ui.segmentado()`, `ui.pill()` (el tono sale del estado), `ui.chip()` (filtro con contador), `ui.contadores()` (los contadores-filtro de la Importación) y `ui.pestanas()`. Los que son solo estilo van como clases: `.boton` + `.boton-primario`/`.boton-secundario`, `.tarjeta` + `.tarjeta-titulo`, `.tabla` dentro de `.tabla-contenedor`. Los colores salen de los tokens de `@theme` (`exito`, `error`, `aviso`, `blanco`…).
+- **Muestrario:** `/admin/muestrario` (y `?edicion`) es una ayuda de desarrollo con todos los componentes y datos de ejemplo. No está en la navegación.
+- **Mensajes:** después de guardar, `Mensajes::exito('Se guardó «…».')` o `Mensajes::error('…')` y redirigir; el marco los muestra una vez, arriba del contenido. Si la pantalla se vuelve a mostrar sin redirigir, pasarle `error` a la vista.
+- **Lo del admin no llega al sitio público:** `navegacion` y `mensajes()` los agrega el middleware `MarcoAdmin` del grupo `/admin`. Mientras no exista la Importación (#33), nunca hay una pendiente (`bootstrap.php`).
 
 ## Deploy
 

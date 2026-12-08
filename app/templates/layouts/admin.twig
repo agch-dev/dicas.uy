@@ -1,0 +1,93 @@
+{#
+  Marco de todas las pantallas del admin (receta completa en README → Admin). Cada pantalla lo extiende y define:
+    titulo   el de la pestaña del navegador, el encabezado y la barra del celular
+    bajada   (opcional) el texto chico bajo el título
+    volver   (opcional, pantallas de edición) { href, texto }: «← texto» arriba del título en computadora
+             y «‹ Volver» en la barra del celular, que deja de mostrar el menú
+    accion   (opcional, pantallas de edición) { texto, form } o { texto, href }: la acción principal
+             a la derecha de la barra del celular (Guardar envía el formulario con ese id)
+  y los bloques:
+    acciones           botones del encabezado: a la derecha del título en computadora, debajo en el celular
+    encabezado_inicio  antes del título (p. ej. la Portada de la Creación)
+    encabezado_extra   debajo del título (p. ej. Código, Estado y último Cambio)
+    acciones_barra     íconos extra en la barra del celular (p. ej. «⋯»)
+    content
+  El ítem activo de la navegación sale del nombre de la ruta (ver App\Admin\Navegacion).
+#}
+{% set acciones %}{% block acciones %}{% endblock %}{% endset %}
+{% set encabezado_inicio %}{% block encabezado_inicio %}{% endblock %}{% endset %}
+{% set encabezado_extra %}{% block encabezado_extra %}{% endblock %}{% endset %}
+{% set modo_edicion = volver ?? false %}
+{# En el celular el título va en la barra; el encabezado se muestra si tiene algo más (o si es de edición, que no lleva título en la barra) #}
+{% set encabezado_en_celular = modo_edicion or (bajada ?? false) or acciones|trim or encabezado_inicio|trim or encabezado_extra|trim %}
+<!doctype html>
+<html lang="es-UY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ titulo }} · Admin · {{ sitio.nombre }}</title>
+  <link rel="icon" href="{{ base }}/favicon.ico">
+  <meta name="theme-color" content="#2A2119">
+  <link rel="stylesheet" href="{{ base }}/assets/app.css">
+  {# Alpine solo en las pantallas que lo usan: el marco no necesita JS #}
+  {% block scripts %}{% endblock %}
+</head>
+<body class="admin min-h-screen bg-admin-fondo font-texto text-tinta antialiased">
+  {% block cuerpo %}
+    {% include 'admin/marco/sidebar.twig' %}
+
+    {# Celular y tablet: barra superior; en las pantallas de edición, «‹ Volver» y la acción principal #}
+    <header class="barra sticky top-0 z-10 flex items-center gap-3.5 bg-espresso px-4 py-3.5 text-crema lg:hidden">
+      {% if modo_edicion %}
+        <a href="{{ volver.href }}" class="-ml-1 flex items-center gap-2.5 text-sm text-crema/70">{{ icono('chevron-left') }}Volver</a>
+        <span class="flex-1"></span>
+        {% if accion ?? false %}
+          {% if accion.form is defined %}
+            <button form="{{ accion.form }}" class="barra-accion">{{ accion.texto }}</button>
+          {% else %}
+            <a href="{{ accion.href }}" class="barra-accion">{{ accion.texto }}</a>
+          {% endif %}
+        {% endif %}
+      {% else %}
+        {% include 'admin/marco/marca.twig' with { tamano: 28, nombre: false } %}
+        <h1 class="barra-titulo">{{ titulo }}</h1>
+        <span class="flex-1"></span>
+        {% block acciones_barra %}{% endblock %}
+        <button popovertarget="menu-admin" class="relative cursor-pointer" aria-label="Menú{{ navegacion.importacionPendiente ? ' (hay una Importación pendiente)' }}">
+          {{ icono('menu-2') }}
+          {% if navegacion.importacionPendiente %}<span class="punto-pendiente"></span>{% endif %}
+        </button>
+      {% endif %}
+    </header>
+    {% include 'admin/marco/panel.twig' %}
+
+    <main class="flex flex-col gap-5 px-4 pt-3.5 pb-8 lg:ml-62 lg:px-10 lg:pt-8">
+      {% include 'admin/marco/mensajes.twig' %}
+
+      <header class="encabezado {{ encabezado_en_celular ? 'flex' : 'hidden lg:flex' }} flex-col gap-4">
+        {% if modo_edicion %}
+          <a href="{{ volver.href }}" class="hidden w-fit items-center gap-1.5 text-[13px] text-tinta-suave hover:text-tinta lg:flex">{{ icono('arrow-left') }}{{ volver.texto }}</a>
+        {% endif %}
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
+          <div class="flex flex-1 items-center gap-4">
+            {{ encabezado_inicio }}
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              <h1 class="{{ modo_edicion ? '' : 'hidden lg:block ' }}font-titulos text-[26px] leading-tight font-medium lg:text-[32px]">{{ titulo }}</h1>
+              {% if bajada ?? false %}<p class="text-sm text-tinta-suave">{{ bajada }}</p>{% endif %}
+              {{ encabezado_extra }}
+            </div>
+          </div>
+          {% if acciones|trim %}
+            <div class="acciones flex flex-wrap gap-2 lg:flex-nowrap lg:gap-3">
+              {{ acciones }}
+            </div>
+          {% endif %}
+        </div>
+      </header>
+
+      {% block content %}{% endblock %}
+    </main>
+  {% endblock %}
+</body>
+</html>

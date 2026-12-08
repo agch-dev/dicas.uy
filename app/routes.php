@@ -8,6 +8,7 @@ use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\FeriaController;
 use App\Http\Controllers\MigrateController;
 use App\Http\Middleware\CsrfMiddleware;
+use App\Http\Middleware\MarcoAdmin;
 use App\Http\Middleware\RequireAdmin;
 use App\Http\Middleware\SessionMiddleware;
 use Slim\App;
@@ -20,7 +21,9 @@ return function (App $app): void {
     $app->get('/catalogo/{categoria:(?!producto(?:/|$))[a-z0-9-]+}[/{subcategoria:[a-z0-9-]+}]', [CatalogoController::class, 'categoria']);
     $app->get('/feria.ics', [FeriaController::class, 'calendario']);
 
-    // Admin (los middleware corren de abajo hacia arriba: sesión → CSRF → login)
+    // Admin (los middleware corren de abajo hacia arriba: sesión → CSRF → marco → login).
+    // Cada pantalla tiene nombre 'admin.<algo>': la navegación lo usa para el link y el ítem activo.
+    // Las pantallas sin datos propios usan AdminController::pantalla, que dibuja admin/<algo>.twig.
     $app->group('/admin', function (RouteCollectorProxy $admin) {
         $admin->get('/login', [AuthController::class, 'showLogin']);
         $admin->post('/login', [AuthController::class, 'login']);
@@ -28,8 +31,12 @@ return function (App $app): void {
 
         $admin->group('', function (RouteCollectorProxy $private) {
             $private->get('', [AdminController::class, 'index']);
+            $private->get('/creaciones', [AdminController::class, 'pantalla'])->setName('admin.creaciones');
+            $private->get('/categorias', [AdminController::class, 'pantalla'])->setName('admin.categorias');
+            $private->get('/contenido', [AdminController::class, 'pantalla'])->setName('admin.contenido');
+            $private->get('/muestrario', [AdminController::class, 'muestrario'])->setName('admin.muestrario');
         })->add(RequireAdmin::class);
-    })->add(CsrfMiddleware::class)->add(SessionMiddleware::class);
+    })->add(MarcoAdmin::class)->add(CsrfMiddleware::class)->add(SessionMiddleware::class);
 
     // Lo llama el workflow de deploy después de subir los archivos
     $app->post('/_migrate', [MigrateController::class, 'run']);

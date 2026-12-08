@@ -53,6 +53,16 @@ final class CatalogoTest extends BaseDeDatosTestCase
         $this->assertSame(0, $cantidades['flores']);
     }
 
+    public function testElTotalCuentaTodasLasCreacionesTambienLasOcultas(): void
+    {
+        $this->assertSame(0, $this->catalogo->total());
+
+        $this->crear('ACC-001', 'Cartera de corbatas', [['accesorios', 'con-corbatas'], ['accesorios', 'bolsos-y-carteras']]);
+        $this->crear('OPO-030', 'Portavelas oculto', [['oportunidades', null]], ['estado' => 'oculta']);
+
+        $this->assertSame(2, $this->catalogo->total());
+    }
+
     public function testUnaCategoriaSinImagenNoTieneImagen(): void
     {
         $this->db->exec("UPDATE categorias SET imagen = 'a1b2c3' WHERE slug = 'flores'");

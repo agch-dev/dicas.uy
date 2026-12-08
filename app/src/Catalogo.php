@@ -47,6 +47,12 @@ final class Catalogo
     {
     }
 
+    /** Cuántas Creaciones hay, Publicadas y Ocultas. */
+    public function total(): int
+    {
+        return (int) $this->db->query('SELECT COUNT(*) FROM creaciones')->fetchColumn();
+    }
+
     /** Las Categorías en orden, con `cantidad` = Creaciones Publicadas e `imagen` (null = placeholder). */
     public function categorias(): array
     {

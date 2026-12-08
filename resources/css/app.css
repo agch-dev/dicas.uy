@@ -14,7 +14,18 @@
   --color-acento-hover: #8F3523;
   --color-polaroid: #FFFDF8;
   --color-linea: color-mix(in srgb, var(--color-tinta) 12%, transparent);
-  --color-espresso: #2A2119;      /* admin */
+  --color-espresso: #2A2119;      /* admin: sidebar y barra */
+  --color-admin-fondo: #F6F4F1;   /* admin: fondo neutro detrás de tarjetas y tablas */
+  --color-admin-gris: #FAF8F5;    /* admin: cabecera de tablas, filas resaltadas */
+  --color-blanco: #FFFFFF;        /* admin: tarjetas, tablas, campos, texto sobre acento */
+  --color-exito: #2E6B3A;         /* admin: Publicada, Nueva, mensaje de guardado */
+  --color-exito-fondo: #E3EFE3;
+  --color-error: var(--color-acento); /* admin: Sin stock, Discrepancia, Error, mensaje de error */
+  --color-error-fondo: #F6E2DC;
+  --color-aviso: #8A6420;         /* admin: Por encargo, Importación pendiente */
+  --color-aviso-fondo: #F6EEDB;
+  --color-gris-fondo: #ECE8E3;    /* admin: Oculta */
+  --color-neutro-fondo: #EFE9E0;  /* admin: pill sin estado propio */
 
   --font-titulos: "Fraunces", Georgia, serif;
   --font-texto: "DM Sans", "Helvetica Neue", Arial, sans-serif;
@@ -152,6 +163,426 @@
   /* Lugar de una imagen que falta (Categoría sin imagen, Creación sin Portada) */
   .fondo-placeholder {
     background: var(--arpillera);
+  }
+}
+
+/* Admin (layouts/admin.twig): marco y componentes. Valores de los frames «Admin – …» de dicas.pen */
+@layer components {
+  .etiqueta-admin {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    line-height: 1.2;
+    color: var(--color-dorado);
+  }
+
+  /* Botones: sirven en <a> y en <button>. Primario = la acción principal de la pantalla */
+  .boton {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+
+    .icono {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .boton-primario {
+    background: var(--color-acento);
+    color: var(--color-blanco);
+
+    &:hover {
+      background: var(--color-acento-hover);
+    }
+  }
+
+  .boton-secundario {
+    background: var(--color-blanco);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+    color: var(--color-tinta);
+
+    &:hover {
+      background: var(--color-admin-gris);
+    }
+  }
+
+  .tarjeta {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 20px;
+    border: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
+    border-radius: 10px;
+    background: var(--color-blanco);
+  }
+
+  .tarjeta-titulo {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  /* Tabla: <table class="tabla"> con <thead> y <tbody>; en celular se desplaza a lo ancho dentro de un .tabla-contenedor */
+  .tabla-contenedor {
+    overflow-x: auto;
+    border: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
+    border-radius: 10px;
+    background: var(--color-blanco);
+  }
+
+  .tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+
+    th {
+      padding: 10px 16px;
+      background: var(--color-admin-gris);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--color-tinta-suave);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 16px;
+      border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+  }
+
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+
+    > label,
+    > legend {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-tinta-suave);
+    }
+
+    > legend {
+      margin-bottom: 6px;
+    }
+
+    > input,
+    > textarea,
+    > select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid color-mix(in srgb, var(--color-tinta) 15%, transparent);
+      border-radius: 6px;
+      background: var(--color-blanco);
+      font-size: 14px;
+      color: var(--color-tinta);
+
+      &:focus {
+        outline: 2px solid var(--color-acento);
+        outline-offset: -1px;
+      }
+    }
+
+    &.con-error > :is(input, textarea, select) {
+      border-color: var(--color-acento);
+    }
+  }
+
+  .campo-ayuda {
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+  }
+
+  .campo-error {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-acento);
+  }
+
+  .segmentado {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 6px;
+    background: var(--color-papel);
+
+    label {
+      flex: 1;
+      cursor: pointer;
+    }
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+
+    span {
+      display: block;
+      padding: 7px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    input:checked + span {
+      background: var(--color-blanco);
+      font-weight: 600;
+    }
+
+    input:focus-visible + span {
+      outline: 2px solid var(--color-acento);
+    }
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+
+    &.verde { background: var(--color-exito-fondo); color: var(--color-exito); }
+    &.gris { background: var(--color-gris-fondo); color: var(--color-tinta-suave); }
+    &.ambar { background: var(--color-aviso-fondo); color: var(--color-aviso); }
+    &.rojo { background: var(--color-error-fondo); color: var(--color-error); }
+    &.neutra { background: var(--color-neutro-fondo); color: var(--color-tinta); }
+  }
+
+  .chip {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--color-blanco);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+    font-size: 13px;
+    white-space: nowrap;
+
+    &[aria-current="true"] {
+      background: var(--color-tinta);
+      box-shadow: none;
+      color: var(--color-crema);
+    }
+
+    @variant max-lg {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+  }
+
+  /* Contadores que son filtros: una tarjeta con la cantidad grande y el rótulo abajo */
+  .contadores {
+    display: flex;
+    min-width: max-content;
+    padding: 14px 20px;
+    border: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
+    border-radius: 10px;
+    background: var(--color-blanco);
+  }
+
+  .contador {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 14px;
+    white-space: nowrap;
+
+    & + & {
+      border-left: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+    }
+
+    &[aria-current="true"] {
+      box-shadow: inset 0 -2px var(--color-acento);
+    }
+
+    &.verde .contador-cantidad { color: var(--color-exito); }
+    &.rojo .contador-cantidad { color: var(--color-error); }
+    &.suave .contador-cantidad { color: var(--color-tinta-suave); }
+  }
+
+  .contador-cantidad {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .contador-texto {
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+  }
+
+  .pestanas {
+    display: flex;
+    gap: 24px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
+  }
+
+  .pestana {
+    padding-bottom: 10px;
+    border-bottom: 2px solid transparent;
+    font-size: 14px;
+    color: var(--color-tinta-suave);
+
+    &[aria-current="page"] {
+      border-color: var(--color-acento);
+      font-weight: 600;
+      color: var(--color-tinta);
+    }
+  }
+
+  /* Mensajes de guardado y de error, arriba del contenido */
+  .mensajes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .mensaje {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+
+    &.exito { background: var(--color-exito-fondo); color: var(--color-exito); }
+    &.error { background: var(--color-error-fondo); color: var(--color-error); }
+  }
+
+  /* Ítem de la navegación: sidebar y panel del celular */
+  .item-nav {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: color-mix(in srgb, var(--color-crema) 70%, transparent);
+
+    .icono {
+      color: color-mix(in srgb, var(--color-crema) 60%, transparent);
+    }
+
+    &:hover {
+      color: var(--color-crema);
+    }
+
+    &[aria-current="page"] {
+      background: color-mix(in srgb, var(--color-crema) 8%, transparent);
+      color: var(--color-crema);
+      font-weight: 600;
+
+      .icono {
+        color: var(--color-dorado);
+      }
+    }
+
+    .panel-nav & {
+      padding: 12px;
+      font-size: 15px;
+    }
+  }
+
+  .texto-nav {
+    flex: 1;
+  }
+
+  .nota-nav {
+    font-size: 11px;
+    font-weight: 400;
+    color: color-mix(in srgb, var(--color-crema) 50%, transparent);
+
+    &.aviso {
+      color: var(--color-dorado);
+    }
+  }
+
+  .barra-titulo {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .usuario-admin {
+    color: color-mix(in srgb, var(--color-crema) 70%, transparent);
+  }
+
+  .barra-accion {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-dorado);
+  }
+
+  .barra .icono {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Punto dorado sobre el ícono del menú cuando hay una Importación pendiente */
+  .punto-pendiente {
+    position: absolute;
+    top: -2px;
+    left: 14px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-dorado);
+    box-shadow: 0 0 0 1.5px var(--color-espresso);
+  }
+
+  /* Panel de navegación del celular (popover), a la derecha */
+  .panel-nav {
+    inset: 0 0 0 auto;
+    width: min(300px, 85vw);
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 20px 16px;
+    border: 0;
+    background: var(--color-espresso);
+    color: var(--color-crema);
+
+    &:popover-open {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    &::backdrop {
+      background: color-mix(in srgb, var(--color-espresso) 60%, transparent);
+    }
+
+    .icono {
+      width: 20px;
+      height: 20px;
+    }
+
+    .item-nav .icono {
+      width: 18px;
+      height: 18px;
+    }
   }
 }
 

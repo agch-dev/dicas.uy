@@ -1,0 +1,84 @@
+{#
+  Componentes del admin. En una pantalla: {% import 'admin/componentes.twig' as ui %} y {{ ui.campo({...}) }}.
+  Los que solo son estilo van como clases (en resources/css/app.css): .boton .boton-primario / .boton-secundario,
+  .tarjeta + .tarjeta-titulo y .tabla. Todos están a la vista en /admin/muestrario (ayuda de desarrollo).
+#}
+
+{#
+  Campo con su label y su error.
+    nombre, etiqueta     obligatorios
+    valor, tipo          ('text' por defecto; 'textarea' para texto largo)
+    error                texto del error: marca el campo y lo anuncia (null o '' = sin error)
+    ayuda, requerido, autofocus, filas (textarea)
+#}
+{% macro campo(c) %}
+  {% set id = c.id ?? 'campo-' ~ c.nombre %}
+  {% set error = c.error ?? null %}
+  {% set describe = [c.ayuda is defined ? id ~ '-ayuda', error ? id ~ '-error']|filter(v => v) %}
+  <div class="campo{{ error ? ' con-error' }}">
+    <label for="{{ id }}">{{ c.etiqueta }}</label>
+    {% set atributos %} id="{{ id }}" name="{{ c.nombre }}"{% if c.requerido ?? false %} required{% endif %}{% if c.autofocus ?? false %} autofocus{% endif %}{% if error %} aria-invalid="true"{% endif %}{% if describe %} aria-describedby="{{ describe|join(' ') }}"{% endif %}{% endset %}
+    {% if (c.tipo ?? 'text') == 'textarea' %}
+      <textarea{{ atributos }} rows="{{ c.filas ?? 4 }}">{{ c.valor ?? '' }}</textarea>
+    {% else %}
+      <input type="{{ c.tipo ?? 'text' }}"{{ atributos }} value="{{ c.valor ?? '' }}">
+    {% endif %}
+    {% if c.ayuda is defined %}<p id="{{ id }}-ayuda" class="campo-ayuda">{{ c.ayuda }}</p>{% endif %}
+    {% if error %}<p id="{{ id }}-error" class="campo-error">{{ error }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+{#
+  Pill de estado. El tono sale del texto (Publicada, Oculta, Por encargo, Sin stock, Nueva, Discrepancia, Error);
+  cualquier otro texto va neutro, salvo que se pase `tono`: verde, gris, ambar, rojo o neutra.
+#}
+{% macro pill(texto, tono = null) %}
+  {% set tonos = {
+    'Publicada': 'verde', 'Nueva': 'verde',
+    'Oculta': 'gris',
+    'Por encargo': 'ambar',
+    'Sin stock': 'rojo', 'Discrepancia': 'rojo', 'Error': 'rojo',
+  } %}
+  <span class="pill {{ tono ?? tonos[texto] ?? 'neutra' }}">{{ texto }}</span>
+{% endmacro %}
+
+{# Chip de filtro con su contador, en una fila de filtros (Creaciones): { texto, cantidad, href, activo } #}
+{% macro chip(c) %}
+  <a href="{{ c.href }}" class="chip"{% if c.activo ?? false %} aria-current="true"{% endif %}>{{ c.texto }} <span class="chip-cantidad">{{ c.cantidad }}</span></a>
+{% endmacro %}
+
+{#
+  Contadores que son filtros, en una tarjeta («Admin – Importación (vista previa)»): Todas, Nuevas, Con cambios…
+  Lista de { texto, cantidad, href, activo, tono }. `tono` pinta la cantidad: verde, rojo o suave (sin tono, tinta).
+#}
+{% macro contadores(lista) %}
+  <nav class="contadores" aria-label="Filtros">
+    {% for c in lista %}
+      <a href="{{ c.href }}" class="contador{{ c.tono ?? false ? ' ' ~ c.tono }}"{% if c.activo ?? false %} aria-current="true"{% endif %}><span class="contador-cantidad">{{ c.cantidad }}</span><span class="contador-texto">{{ c.texto }}</span></a>
+    {% endfor %}
+  </nav>
+{% endmacro %}
+
+{#
+  Control segmentado: una opción entre pocas (Estado, Disponibilidad).
+    nombre, etiqueta, opciones ({ valor: 'Texto' }), valor (el elegido)
+#}
+{% macro segmentado(c) %}
+  <fieldset class="campo">
+    <legend>{{ c.etiqueta }}</legend>
+    <div class="segmentado">
+      {% for valor, texto in c.opciones %}
+        <label><input type="radio" name="{{ c.nombre }}" value="{{ valor }}"{% if valor == c.valor %} checked{% endif %}><span>{{ texto }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
+{# Pestañas de una pantalla: lista de { texto, href } y el texto de la activa #}
+{% macro pestanas(pestanas, activa) %}
+  <nav class="pestanas" aria-label="Pestañas">
+    {% for p in pestanas %}
+      <a href="{{ p.href }}" class="pestana"{% if p.texto == activa %} aria-current="page"{% endif %}>{{ p.texto }}</a>
+    {% endfor %}
+  </nav>
+{% endmacro %}

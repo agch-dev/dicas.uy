@@ -1,0 +1,13 @@
+{#
+  Mensajes de guardado y de error, siempre arriba del contenido. Salen de Mensajes::exito()/error()
+  (después de redirigir) y de la variable `error` (cuando la pantalla se vuelve a mostrar sin redirigir).
+#}
+{% set lista = mensajes()|merge(error is defined ? [{ tipo: 'error', texto: error }] : []) %}
+<div class="mensajes" aria-live="polite">
+  {% for mensaje in lista %}
+    <div class="mensaje {{ mensaje.tipo }}" role="{{ mensaje.tipo == 'error' ? 'alert' : 'status' }}">
+      {{ icono(mensaje.tipo == 'error' ? 'alert-circle' : 'circle-check') }}
+      <p>{{ mensaje.texto }}</p>
+    </div>
+  {% endfor %}
+</div>

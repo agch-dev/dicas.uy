@@ -1,0 +1,16 @@
+{#
+  «Ver dicas.uy» y el usuario con «Salir», al pie de la sidebar y del panel del celular.
+  No hay usuarios (el admin tiene una sola clave): el rótulo es fijo.
+#}
+<div class="flex flex-col gap-3 px-3">
+  <a href="{{ base }}/" target="_blank" rel="noopener" class="flex w-fit items-center gap-2 text-[13px] text-crema/70 hover:text-crema">
+    {{ icono('external-link') }}Ver {{ sitio.url|replace({'https://': ''}) }}
+  </a>
+  <div class="flex items-center gap-2 text-xs">
+    <span class="usuario-admin">Admin</span>
+    <form method="post" action="{{ base }}/admin/logout" class="contents">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button class="cursor-pointer text-crema/50 underline-offset-2 hover:text-crema hover:underline">Salir</button>
+    </form>
+  </div>
+</div>

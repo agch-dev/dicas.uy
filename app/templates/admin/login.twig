@@ -1,22 +1,23 @@
-{% extends 'layout.twig' %}
+{% extends 'layouts/admin.twig' %}
+{% set titulo = 'Entrar' %}
 
-{% block title %}Entrar · Admin{% endblock %}
+{# El login no está dibujado en dicas.pen: usa el fondo y la tarjeta del marco, con el logo y «ADMIN» #}
+{% block cuerpo %}
+  <main class="flex min-h-screen flex-col items-center justify-center gap-5 px-4 py-8">
+    <div class="w-full max-w-sm">{% include 'admin/marco/mensajes.twig' %}</div>
 
-{% block content %}
-  <form method="post" action="{{ base }}/admin/login" class="mx-auto max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
-    <input type="hidden" name="_csrf" value="{{ csrf }}">
-    <h1 class="text-xl font-semibold">Entrar al admin</h1>
+    <form method="post" action="{{ base }}/admin/login" class="tarjeta w-full max-w-sm overflow-hidden p-0">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <div class="flex justify-center bg-espresso px-5 py-6">
+        {% include 'admin/marco/marca.twig' with { tamano: 48, nombre: true } %}
+      </div>
 
-    {% if error is defined %}
-      <p class="rounded-lg bg-red-50 p-3 text-red-700">{{ error }}</p>
-    {% endif %}
-
-    <label class="block">
-      <span class="mb-1 block font-medium">Clave</span>
-      <input type="password" name="password" required autofocus
-             class="w-full rounded-lg border border-stone-300 px-3 py-2 text-lg">
-    </label>
-
-    <button class="w-full rounded-lg bg-acento px-4 py-3 text-lg font-medium text-white hover:bg-acento-hover">Entrar</button>
-  </form>
+      <div class="flex flex-col gap-4 px-5 pt-2 pb-5">
+        <h1 class="tarjeta-titulo">Entrar al admin</h1>
+        {% import 'admin/componentes.twig' as ui %}
+        {{ ui.campo({ nombre: 'password', etiqueta: 'Clave', tipo: 'password', requerido: true, autofocus: true }) }}
+        <button class="boton boton-primario justify-center">Entrar</button>
+      </div>
+    </form>
+  </main>
 {% endblock %}

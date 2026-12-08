@@ -1,0 +1,6 @@
+{# Computadora: sidebar fija a la izquierda #}
+<aside class="sidebar fixed inset-y-0 left-0 hidden w-62 flex-col gap-7 bg-espresso px-4 py-6 lg:flex">
+  <div class="px-2">{% include 'admin/marco/marca.twig' with { tamano: 36, nombre: true } %}</div>
+  <nav aria-label="Navegación del admin">{% include 'admin/marco/navegacion.twig' %}</nav>
+  <div class="mt-auto">{% include 'admin/marco/pie.twig' %}</div>
+</aside>

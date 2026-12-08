@@ -9,7 +9,7 @@ use Slim\Views\Twig;
 use Twig\Extension\CoreExtension;
 use Twig\TwigFunction;
 
-/** Twig con lo que comparten todas las páginas: `base`, `sitio` e `icono()`. */
+/** Twig con lo que comparten todas las páginas: `base`, `sitio` e `icono()`. Lo del admin lo agrega MarcoAdmin. */
 final class Vistas
 {
     /** @param string $base URL donde vive el sitio: '' en la raíz del dominio, '/galeria' si está en una subcarpeta */
