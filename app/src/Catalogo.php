@@ -105,16 +105,27 @@ final class Catalogo
         return $stmt->fetchAll();
     }
 
-    /** Hasta `$cuantas` Creaciones Publicadas al azar (distintas en cada llamada) de una Clasificación, sin `$excepto`. */
-    public function alAzar(string $categoria, ?string $subcategoria, int $cuantas, int $excepto): array
+    /**
+     * Hasta `$cuantas` Creaciones Publicadas al azar (distintas en cada llamada) de una Clasificación,
+     * sin las de `$excepto` (por ejemplo, la actual y las que ya se mostraron).
+     *
+     * @param list<int> $excepto ids de Creaciones
+     */
+    public function alAzar(string $categoria, ?string $subcategoria, int $cuantas, array $excepto): array
     {
+        if ($cuantas <= 0) {
+            return [];
+        }
+
+        $excepto = array_values(array_map('intval', $excepto));
+        $sinExcepto = $excepto ? 'AND c.id NOT IN (' . implode(', ', array_fill(0, count($excepto), '?')) . ')' : '';
         $stmt = $this->db->prepare(
             self::LISTADO . self::EN_CLASIFICACION . "
-             WHERE c.estado = 'publicada' AND c.id <> ?
+             WHERE c.estado = 'publicada' {$sinExcepto}
              ORDER BY RAND()
              LIMIT {$cuantas}"
         );
-        $stmt->execute([$categoria, $subcategoria, $subcategoria, $excepto]);
+        $stmt->execute([$categoria, $subcategoria, $subcategoria, ...$excepto]);
 
         return $stmt->fetchAll();
     }
@@ -143,6 +154,12 @@ final class Catalogo
     public function crear(array $datos, array $clasificacion): int
     {
         $datos = array_intersect_key($datos, array_flip(self::CAMPOS));
+        if (trim((string) ($datos['nombre'] ?? '')) === '') {
+            throw new DomainException('La Creación necesita un nombre.');
+        }
+        if ($clasificacion === []) {
+            throw new DomainException("La Creación «{$datos['nombre']}» necesita al menos una Clasificación.");
+        }
         $datos['slug'] = $this->slugLibre($datos['nombre']);
 
         $this->db->beginTransaction();
@@ -156,7 +173,7 @@ final class Catalogo
             $insertar = $this->db->prepare(
                 'INSERT INTO clasificaciones (creacion_id, categoria_id, subcategoria_id, posicion) VALUES (?, ?, ?, ?)'
             );
-            foreach ($clasificacion as $posicion => $lugar) {
+            foreach (array_values($clasificacion) as $posicion => $lugar) {
                 [$categoriaId, $subcategoriaId] = $this->idsDe($lugar['categoria'], $lugar['subcategoria'] ?? null);
                 $insertar->execute([$id, $categoriaId, $subcategoriaId, $posicion]);
             }

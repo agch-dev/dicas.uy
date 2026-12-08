@@ -28,7 +28,7 @@ final class CatalogoTest extends BaseDeDatosTestCase
     {
         $this->crear('ACC-001', 'Cartera de corbatas', [['accesorios', 'con-corbatas'], ['accesorios', 'bolsos-y-carteras']]);
         $this->crear('MESA-006', 'Servilleteros', [['mesa', null], ['oportunidades', null]]);
-        $this->crear('OPO-030', 'Borrador', [['oportunidades', null]], ['estado' => 'oculta']);
+        $this->crear('OPO-030', 'Portavelas oculto', [['oportunidades', null]], ['estado' => 'oculta']);
 
         $cantidades = array_column($this->catalogo->categorias(), 'cantidad', 'slug');
 
@@ -148,9 +148,9 @@ final class CatalogoTest extends BaseDeDatosTestCase
 
     public function testUnaCreacionPorCodigoIncluyeLasOcultas(): void
     {
-        $this->crear('OPO-030', 'Borrador', [['oportunidades', null]], ['estado' => 'oculta']);
+        $this->crear('OPO-030', 'Portavelas oculto', [['oportunidades', null]], ['estado' => 'oculta']);
 
-        $this->assertSame('borrador', $this->catalogo->porCodigo('OPO-030')['slug']);
+        $this->assertSame('portavelas-oculto', $this->catalogo->porCodigo('OPO-030')['slug']);
         $this->assertNull($this->catalogo->porCodigo('OPO-999'));
     }
 
@@ -173,7 +173,7 @@ final class CatalogoTest extends BaseDeDatosTestCase
 
         $vistas = [];
         foreach (range(1, 20) as $_) {
-            $codigos = array_column($this->catalogo->alAzar('flores', 'tela', 4, $actual), 'codigo');
+            $codigos = array_column($this->catalogo->alAzar('flores', 'tela', 4, [$actual]), 'codigo');
             $this->assertCount(4, $codigos);
             $this->assertEmpty(array_intersect($codigos, ['FLOR-001', 'FLOR-008', 'FLOR-009']));
             $vistas[implode(',', $codigos)] = true;
@@ -186,7 +186,51 @@ final class CatalogoTest extends BaseDeDatosTestCase
         $actual = $this->crear('MESA-001', 'Individual', [['mesa', null]]);
         $this->crear('MESA-002', 'Servilletero', [['mesa', null]]);
 
-        $this->assertSame(['MESA-002'], array_column($this->catalogo->alAzar('mesa', null, 4, $actual), 'codigo'));
+        $this->assertSame(['MESA-002'], array_column($this->catalogo->alAzar('mesa', null, 4, [$actual]), 'codigo'));
+    }
+
+    public function testAlAzarExcluyeVariasCreaciones(): void
+    {
+        $actual = $this->crear('MESA-001', 'Individual', [['mesa', null]]);
+        $yaSalio = $this->crear('MESA-002', 'Servilletero', [['mesa', null]]);
+        $this->crear('MESA-003', 'Posavasos', [['mesa', null]]);
+
+        $this->assertSame(['MESA-003'], array_column($this->catalogo->alAzar('mesa', null, 4, [$actual, $yaSalio]), 'codigo'));
+    }
+
+    public function testAlAzarSinExcluirNiPedirNada(): void
+    {
+        $this->crear('MESA-001', 'Individual', [['mesa', null]]);
+
+        $this->assertSame(['MESA-001'], array_column($this->catalogo->alAzar('mesa', null, 4, []), 'codigo'));
+        $this->assertSame([], $this->catalogo->alAzar('mesa', null, 0, []));
+    }
+
+    public function testUnaClasificacionQueNoEsListaIgualTieneSuPrincipal(): void
+    {
+        $this->catalogo->crear(
+            ['codigo' => 'MESA-006', 'nombre' => 'Servilletero', 'estado' => 'publicada'],
+            [2 => ['categoria' => 'mesa', 'subcategoria' => null], 5 => ['categoria' => 'oportunidades', 'subcategoria' => null]],
+        );
+
+        $this->assertSame(['MESA-006'], array_column($this->catalogo->creaciones('mesa'), 'codigo'));
+        $this->assertSame(['Mesa', 'Oportunidades'], array_column($this->catalogo->porCodigo('MESA-006')['clasificacion'], 'categoria'));
+    }
+
+    public function testUnaCreacionSinClasificacionNoSeCrea(): void
+    {
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('Clasificación');
+
+        $this->catalogo->crear(['codigo' => 'MESA-007', 'nombre' => 'Mantel'], []);
+    }
+
+    public function testUnaCreacionSinNombreNoSeCrea(): void
+    {
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('nombre');
+
+        $this->catalogo->crear(['codigo' => 'MESA-008'], [['categoria' => 'mesa', 'subcategoria' => null]]);
     }
 
     /** @param list<array{0: string, 1: ?string}> $clasificacion pares de slugs Categoría, Subcategoría */
