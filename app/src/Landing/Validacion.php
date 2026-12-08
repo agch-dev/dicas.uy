@@ -22,9 +22,10 @@ final class Validacion
     public const MODOS = ['auto', 'feria', 'sin feria'];
 
     /**
-     * Cada campo es un tipo ('texto', 'opcional', 'imagen', 'icono', 'fecha', 'hora', 'modo') o una lista:
+     * Cada campo es un tipo ('texto', 'opcional', 'imagen', 'icono', 'fecha', 'hora', 'modo', 'plantilla') o una lista:
      * ['lista' => [mínimo, máximo o null], 'de' => campos de cada elemento].
-     * Una imagen es el nombre base que devuelve ImageStore::storeLarge. Formulario arma el documento con este mismo esquema.
+     * Una imagen es el nombre base que devuelve ImageStore::storeLarge. Una plantilla es un texto obligatorio con los
+     * marcadores de TextosDelCatalogo. Formulario arma el documento con este mismo esquema.
      */
     public const ESQUEMA = [
         'modo' => 'modo',
@@ -69,12 +70,23 @@ final class Validacion
             'antetitulo_feria' => 'texto',
             'antetitulo_sin_feria' => 'texto',
         ],
+        'catalogo' => [
+            'sobre' => 'texto',
+            'como_comprar' => 'texto',
+            'entrega' => 'texto',
+            'whatsapp_creacion' => 'plantilla',
+            'whatsapp_sin_stock' => 'plantilla',
+        ],
     ];
 
-    /** @return array<string, string> mensaje por campo con error ("feria.extras.0.titulo" => "Obligatorio."); vacío si es válido */
-    public static function errores(array $documento): array
+    /**
+     * @param list<string> $opcionales rutas de campos obligatorios que esta vez pueden quedar vacíos
+     *        (la carga inicial: CargaInicial::VACIOS)
+     * @return array<string, string> mensaje por campo con error ("feria.extras.0.titulo" => "Obligatorio."); vacío si es válido
+     */
+    public static function errores(array $documento, array $opcionales = []): array
     {
-        $errores = self::validarCampos(self::ESQUEMA, $documento, '');
+        $errores = self::validarCampos(self::ESQUEMA, $documento, '', $opcionales);
 
         // Las derivaciones de la Feria cuentan con días ordenados y sin repetir
         $dias = $documento['feria']['dias'] ?? [];
@@ -90,32 +102,65 @@ final class Validacion
         return $errores;
     }
 
-    private static function validarCampos(array $campos, array $valores, string $prefijo): array
+    /**
+     * Lo que conviene revisar pero no impide guardar: una plantilla que usa un marcador que no existe.
+     * Las plantillas son campos de una sección (como `catalogo`): no se buscan dentro de listas ni más abajo.
+     * @return array<string, string> mensaje por campo, como errores()
+     */
+    public static function avisos(array $documento): array
+    {
+        $avisos = [];
+        foreach (self::ESQUEMA as $seccion => $campos) {
+            foreach (is_array($campos) && !isset($campos['lista']) ? $campos : [] as $nombre => $regla) {
+                $valor = $documento[$seccion][$nombre] ?? null;
+                $desconocidos = $regla === 'plantilla' && is_string($valor) ? TextosDelCatalogo::marcadoresDesconocidos($valor) : [];
+                if ($desconocidos) {
+                    $avisos["{$seccion}.{$nombre}"] = self::avisoDeMarcadores($desconocidos);
+                }
+            }
+        }
+
+        return $avisos;
+    }
+
+    /** @param non-empty-list<string> $desconocidos */
+    private static function avisoDeMarcadores(array $desconocidos): string
+    {
+        $marcadores = array_map(fn (string $marcador) => '{' . $marcador . '}', $desconocidos);
+        $ultimo = array_pop($marcadores);
+        $lista = $marcadores ? implode(', ', $marcadores) . " y {$ultimo}" : $ultimo;
+        $existen = array_map(fn (string $marcador) => '{' . $marcador . '}', TextosDelCatalogo::MARCADORES);
+
+        return $lista . ($marcadores ? ' no existen y van' : ' no existe y va') . ' a quedar así en el mensaje. Se pueden usar '
+            . implode(', ', array_slice($existen, 0, -1)) . ' y ' . end($existen) . '.';
+    }
+
+    private static function validarCampos(array $campos, array $valores, string $prefijo, array $opcionales): array
     {
         $errores = [];
         foreach ($campos as $nombre => $regla) {
-            $errores += self::validar($regla, $valores[$nombre] ?? null, $prefijo . $nombre);
+            $errores += self::validar($regla, $valores[$nombre] ?? null, $prefijo . $nombre, $opcionales);
         }
 
         return $errores;
     }
 
-    private static function validar(string|array $regla, mixed $valor, string $ruta): array
+    private static function validar(string|array $regla, mixed $valor, string $ruta, array $opcionales): array
     {
         if (is_string($regla)) {
-            $error = self::errorDeValor($regla, $valor);
+            $error = self::errorDeValor(in_array($ruta, $opcionales, true) ? 'opcional' : $regla, $valor);
 
             return $error === null ? [] : [$ruta => $error];
         }
 
         if (!isset($regla['lista'])) {
-            return self::validarCampos($regla, is_array($valor) ? $valor : [], "{$ruta}.");
+            return self::validarCampos($regla, is_array($valor) ? $valor : [], "{$ruta}.", $opcionales);
         }
 
-        return self::validarLista($regla['lista'], $regla['de'], $valor, $ruta);
+        return self::validarLista($regla['lista'], $regla['de'], $valor, $ruta, $opcionales);
     }
 
-    private static function validarLista(array $cantidad, array $campos, mixed $valor, string $ruta): array
+    private static function validarLista(array $cantidad, array $campos, mixed $valor, string $ruta, array $opcionales): array
     {
         $elementos = is_array($valor) && array_is_list($valor) ? $valor : [];
         [$minimo, $maximo] = $cantidad;
@@ -130,7 +175,7 @@ final class Validacion
 
         $errores = [];
         foreach ($elementos as $i => $elemento) {
-            $errores += self::validarCampos($campos, is_array($elemento) ? $elemento : [], "{$ruta}.{$i}.");
+            $errores += self::validarCampos($campos, is_array($elemento) ? $elemento : [], "{$ruta}.{$i}.", $opcionales);
         }
 
         return $errores;

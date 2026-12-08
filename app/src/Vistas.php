@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App;
 
 use App\Landing\Imagen;
+use App\Landing\TextosDelCatalogo;
 use App\Twig\Iconos;
 use App\Twig\Instagram;
 use Slim\Views\Twig;
@@ -12,7 +13,7 @@ use Twig\Extension\CoreExtension;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
 
-/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `disponibilidades`, `icono()`, `imagen_categoria()`, `imagen_landing()` y `con_instagram`. Lo del admin lo agrega MarcoAdmin. */
+/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `disponibilidades`, `icono()`, `imagen_categoria()`, `imagen_landing()`, `con_instagram` y `parrafos`. Lo del admin lo agrega MarcoAdmin. */
 final class Vistas
 {
     /**
@@ -45,6 +46,8 @@ final class Vistas
         $env->addFunction(new TwigFunction('imagen_categoria', fn (string $nombre) => "{$base}/uploads/categorias/{$nombre}.webp"));
         $env->addFunction(new TwigFunction('imagen_landing', fn (string $nombre, string $formato = 'webp') => $base . Imagen::ruta($nombre, $formato)));
         $env->addFilter(new TwigFilter('con_instagram', Instagram::conLinks(...), ['is_safe' => ['html']]));
+        // Texto plano en párrafos (los separa una línea en blanco); cada uno se escapa al mostrarlo
+        $env->addFilter(new TwigFilter('parrafos', TextosDelCatalogo::parrafos(...)));
 
         return $twig;
     }

@@ -21,7 +21,57 @@ final class Contenido
     {
     }
 
+    /** @throws SinContenido si todavía no se cargó (ni fila en la base ni snapshot) */
     public function documento(): array
+    {
+        return self::completar($this->guardado());
+    }
+
+    /**
+     * Los textos del Catálogo. El Catálogo no depende de que la landing ya esté cargada: sin documento, son los
+     * valores por defecto (sin «Sobre nuestras creaciones» ni «Cómo comprar», así que no se muestran).
+     */
+    public function textosDelCatalogo(): array
+    {
+        try {
+            return $this->documento()['catalogo'];
+        } catch (SinContenido) {
+            return TextosDelCatalogo::POR_DEFECTO;
+        }
+    }
+
+    /**
+     * Guardar es publicar: valida, guarda en la base y reescribe el snapshot.
+     * @param list<string> $vacios rutas obligatorias que se aceptan vacías: solo para la carga inicial (CargaInicial::VACIOS)
+     * @throws DocumentoInvalido sin tocar la base ni el snapshot
+     */
+    public function guardar(array $documento, array $vacios = []): void
+    {
+        $errores = Validacion::errores($documento, opcionales: $vacios);
+        if ($errores) {
+            throw new DocumentoInvalido($errores);
+        }
+
+        $this->conLock(function () use ($documento): void {
+            ($this->db)()->prepare(
+                'INSERT INTO landing_contenido (id, documento) VALUES (?, ?)
+                 ON DUPLICATE KEY UPDATE documento = VALUES(documento)'
+            )->execute([self::ID, json_encode($documento, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+
+            $this->publicar($documento);
+        });
+    }
+
+    /** Un documento guardado antes de que existieran los textos del Catálogo los toma por defecto */
+    private static function completar(array $documento): array
+    {
+        $documento['catalogo'] = ($documento['catalogo'] ?? []) + TextosDelCatalogo::POR_DEFECTO;
+
+        return $documento;
+    }
+
+    /** El documento tal como está publicado; si falta el snapshot, lo regenera desde la base */
+    private function guardado(): array
     {
         if (is_file($this->snapshot)) {
             return require $this->snapshot;
@@ -36,34 +86,13 @@ final class Contenido
 
             $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
             if ($json === false) {
-                throw new \RuntimeException('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
+                throw new SinContenido('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
             }
 
             $documento = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
             $this->publicar($documento);
 
             return $documento;
-        });
-    }
-
-    /**
-     * Guardar es publicar: valida, guarda en la base y reescribe el snapshot.
-     * @throws DocumentoInvalido sin tocar la base ni el snapshot
-     */
-    public function guardar(array $documento): void
-    {
-        $errores = Validacion::errores($documento);
-        if ($errores) {
-            throw new DocumentoInvalido($errores);
-        }
-
-        $this->conLock(function () use ($documento): void {
-            ($this->db)()->prepare(
-                'INSERT INTO landing_contenido (id, documento) VALUES (?, ?)
-                 ON DUPLICATE KEY UPDATE documento = VALUES(documento)'
-            )->execute([self::ID, json_encode($documento, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
-
-            $this->publicar($documento);
         });
     }
 

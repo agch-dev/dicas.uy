@@ -55,7 +55,7 @@ $documento = CargaInicial::convertir($viejo, function (string $ruta, bool $conJp
 
 $contenido = new Contenido(fn () => Database::connect($settings->db), dirname(__DIR__) . '/var/landing.php');
 try {
-    $contenido->guardar($documento);
+    $contenido->guardar($documento, vacios: CargaInicial::VACIOS);
 } catch (DocumentoInvalido $e) {
     fwrite(STDERR, "El contenido convertido no es válido:\n");
     foreach ($e->errores as $campo => $error) {
@@ -65,3 +65,4 @@ try {
 }
 
 echo "Contenido guardado y snapshot publicado en app/var/landing.php\n";
+echo "Faltan «Sobre nuestras creaciones» y «Cómo comprar»: hasta que se carguen, /catalogo no los muestra.\n";
