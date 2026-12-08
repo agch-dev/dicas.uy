@@ -11,7 +11,7 @@ docker compose exec php composer install
 docker compose exec php php app/bin/migrate.php
 ```
 
-- Sitio: http://localhost:8080
+- Catálogo: http://localhost:8080/catalogo (`/` queda libre para la landing)
 - Admin: http://localhost:8080/admin (clave `admin`)
 - MariaDB desde tu máquina: `localhost:3307`, usuario/clave `galeria`/`galeria`
 - El CSS se regenera solo al editar templates (contenedor `tailwind`).
@@ -33,11 +33,13 @@ Cambios de base de datos: agregar `app/migrations/NNN_descripcion.sql` y correr 
 ## Estructura
 
 ```
-public/            → raíz web: index.php, .htaccess, assets/, uploads/ (fotos, no van a git)
+public/            → raíz web: index.php, .htaccess, logo, favicon, assets/ (fuentes, arpillera), uploads/ (fotos, no van a git)
 app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
   routes.php       → todas las URLs de la app
+  sitio.php        → identidad y contacto de DICAS (menú y pie del sitio público)
   src/             → controllers, middleware, Catalogo (Creaciones y Categorías), procesado de fotos
-  templates/       → Twig (components/ = piezas reutilizables)
+  templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
+                     components/ = piezas reutilizables; iconos/ = SVG de Tabler para icono())
   migrations/      → SQL versionado
 resources/css/     → entrada de Tailwind (tokens de colores y tipografía en @theme)
 tests/             → PHPUnit, contra MariaDB

@@ -1,0 +1,14 @@
+<footer class="bg-dorado px-5 pt-10 pb-8 lg:px-(--margen) lg:pt-14 lg:pb-10">
+  <div class="flex flex-col gap-6 border-b border-tinta/15 pb-7 lg:mx-auto lg:max-w-sitio lg:flex-row lg:items-center lg:justify-between lg:pb-10">
+    <div class="flex items-center gap-3.5 text-[15px] text-tinta/70 lg:gap-4">
+      <img src="{{ base }}/LogoDicas_blanco.png" alt="DICAS" width="72" height="72" loading="lazy" class="size-15 rounded-full shadow-[0_0_0_1px_var(--color-tinta)] lg:size-18">
+      <p><strong class="mb-1 block font-titulos text-[22px] font-medium text-tinta">Accesorios, flores y más.</strong>Montevideo, Uruguay</p>
+    </div>
+    <ul class="flex flex-col gap-3.5 text-[15px] lg:flex-row lg:gap-8">
+      <li><a href="{{ sitio.instagramUrl }}" target="_blank" rel="noopener" class="flex items-center gap-2 lg:hover:underline">{{ icono('brand-instagram') }}@{{ sitio.instagram }}</a></li>
+      <li><a href="{{ sitio.whatsappUrl }}" target="_blank" rel="noopener" class="flex items-center gap-2 lg:hover:underline">{{ icono('brand-whatsapp') }}{{ sitio.telefonoVisible }}</a></li>
+      <li class="flex items-center gap-2">{{ icono('map-pin') }}{{ sitio.zona }}</li>
+    </ul>
+  </div>
+  <p class="pt-7 text-[13px] leading-5 text-tinta/70 lg:mx-auto lg:max-w-sitio lg:pt-10">© {{ 'now'|date('Y') }} DICAS · Creaciones artesanales con identidad propia</p>
+</footer>

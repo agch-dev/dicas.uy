@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Sitio;
+use App\Vistas;
+use DI\Container;
+use PHPUnit\Framework\TestCase;
+use Slim\App;
+use Slim\Factory\AppFactory;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Views\Twig;
+
+/** El sitio público de punta a punta: rutas, layout, menú y pie. */
+final class SitioPublicoTest extends TestCase
+{
+    private App $app;
+
+    protected function setUp(): void
+    {
+        $container = new Container();
+        $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
+
+        AppFactory::setContainer($container);
+        $this->app = AppFactory::create();
+        $this->app->addRoutingMiddleware();
+        (require __DIR__ . '/../app/routes.php')($this->app);
+        $this->app->addErrorMiddleware(false, false, false);
+    }
+
+    public function testElCatalogoUsaElLayoutDelSitio(): void
+    {
+        [$status, $html] = $this->get('/catalogo');
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('<html lang="es-UY">', $html);
+        $this->assertStringContainsString('<meta name="theme-color" content="#D6B36F">', $html);
+        $this->assertStringContainsString('<link rel="icon" href="/favicon.ico">', $html);
+        $this->assertStringContainsString('<h1 class="mb-6 text-4xl">Catálogo</h1>', $html);
+        $this->assertStringContainsString('El Catálogo todavía no está listo.', $html);
+    }
+
+    public function testElMenuYElPieTomanLosDatosDeLaConfiguracionDelSitio(): void
+    {
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertStringContainsString('href="https://www.instagram.com/dicas.uy/"', $html);
+        $this->assertStringContainsString('href="https://wa.me/59898796918?text=%C2%A1Hola%21%20Quer%C3%ADa%20consultarte%20por%20"', $html);
+        $this->assertStringContainsString('@dicas.uy', $html);
+        $this->assertStringContainsString('098 796918', $html);
+        $this->assertStringContainsString('Malvín, Montevideo', $html);
+        $this->assertStringContainsString('© ' . date('Y') . ' DICAS · Creaciones artesanales con identidad propia', $html);
+        $this->assertSame(2, substr_count($html, 'class="tira-arpillera"'));
+    }
+
+    public function testLosIconosVanInline(): void
+    {
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertStringContainsString('<svg class="icono" aria-hidden="true" focusable="false"', $html);
+        $this->assertStringNotContainsString('falta el ícono', $html);
+    }
+
+    public function testLaRaizQuedaLibreParaLaLanding(): void
+    {
+        $this->assertSame(404, $this->get('/')[0]);
+    }
+
+    public function testUnIconoQueNoExisteNoRompeLaPagina(): void
+    {
+        $twig = Vistas::crear(SitioTest::sitio(), base: '', cache: false)->getEnvironment();
+
+        $html = $twig->createTemplate("<p>{{ icono('map-pin') }}{{ icono('no-existe') }}</p>")->render();
+
+        $this->assertStringStartsWith('<p><svg class="icono"', $html);
+        $this->assertStringEndsWith('<!-- falta el ícono "no-existe" en app/templates/iconos --></p>', $html);
+    }
+
+    /** @return array{int, string} */
+    private function get(string $path): array
+    {
+        $response = $this->app->handle((new ServerRequestFactory())->createServerRequest('GET', $path));
+
+        return [$response->getStatusCode(), (string) $response->getBody()];
+    }
+}
