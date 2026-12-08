@@ -1,20 +1,17 @@
 {% extends 'layouts/sitio.twig' %}
 
 {% set principal = creacion.clasificacion|first %}
+{% set disponibilidad = disponibilidades[creacion.disponibilidad] %}
 {% set sinStock = creacion.disponibilidad == 'sin_stock' %}
-{% set etiquetas = {
-  disponible: { texto: 'Disponible', clases: 'bg-[#2E7D4F]/10 text-[#2E7D4F]' },
-  por_encargo: { texto: 'Por encargo', clases: 'bg-acento/10 text-acento' },
-  sin_stock: { texto: 'Sin stock', clases: 'bg-tinta-suave/10 text-tinta-suave' },
-} %}
-{% set etiqueta = etiquetas[creacion.disponibilidad] %}
 
 {% block scripts %}<script defer src="{{ base }}/assets/vendor/alpine-3.17.6.min.js"></script>{% endblock %}
 
 {% block title %}{{ creacion.nombre }} · Catálogo · {{ sitio.nombre }}{% endblock %}
 
 {% block content %}
-  {% set separador %}<span class="hidden text-tinta-suave lg:block [&_.icono]:size-3.5">{{ icono('chevron-right') }}</span>{% endset %}
+  {# El mismo separador en las dos migas; el de la Categoría solo se ve en escritorio, porque en celular va primero #}
+  {% set separador %}<span class="text-tinta-suave [&_.icono]:size-3.5">{{ icono('chevron-right') }}</span>{% endset %}
+  {% set separadorEscritorio %}<span class="hidden text-tinta-suave lg:block [&_.icono]:size-3.5">{{ icono('chevron-right') }}</span>{% endset %}
   {% set enCategoria = base ~ '/catalogo/' ~ principal.categoria_slug %}
 
   <div class="mx-auto box-content max-w-sitio pb-10 lg:px-(--margen) lg:pt-12 lg:pb-24">
@@ -23,10 +20,10 @@
       <ol class="flex flex-wrap items-center gap-2">
         <li class="hidden items-center gap-2 lg:flex"><a href="{{ base }}/" class="hover:underline">Inicio</a></li>
         <li class="hidden items-center gap-2 lg:flex">{{ separador }}<a href="{{ base }}/catalogo" class="hover:underline">Catálogo</a></li>
-        <li class="flex items-center gap-2">{{ separador }}<a href="{{ enCategoria }}" class="hover:underline">{{ principal.categoria }}</a></li>
+        <li class="flex items-center gap-2">{{ separadorEscritorio }}<a href="{{ enCategoria }}" class="hover:underline">{{ principal.categoria }}</a></li>
         {% if principal.subcategoria_slug %}
           <li class="flex items-center gap-2 lg:hidden">
-            <span aria-hidden="true">›</span>
+            {{ separador }}
             {% if principal.subcategoria_visible %}
               <a href="{{ enCategoria }}/{{ principal.subcategoria_slug }}" class="hover:underline">{{ principal.subcategoria }}</a>
             {% else %}
@@ -43,8 +40,8 @@
 
       <div class="flex flex-col gap-3.5 px-4 pt-5 pb-2 lg:gap-7 lg:p-0 lg:pt-2">
         <div class="flex flex-col gap-3.5 lg:gap-3">
-          <p data-campo="disponibilidad" class="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-[5px] text-xs font-semibold lg:px-3 lg:py-1.5 lg:text-[13px] {{ etiqueta.clases }}">
-            <span class="size-[7px] rounded-full bg-current" aria-hidden="true"></span>{{ etiqueta.texto }}
+          <p data-campo="disponibilidad" class="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-[5px] text-xs font-semibold lg:px-3 lg:py-1.5 lg:text-[13px] bg-current/10 {{ disponibilidad.clase }}">
+            <span class="size-[7px] rounded-full bg-current" aria-hidden="true"></span>{{ disponibilidad.etiqueta }}
           </p>
           <h1 data-campo="nombre" class="text-[34px] leading-[1.1] lg:text-[52px] lg:leading-[1.05] lg:tracking-[-1px]">{{ creacion.nombre }}</h1>
           {% if creacion.descripcion_corta|trim is not empty %}
@@ -60,11 +57,10 @@
             </div>
           {% endif %}
           <a data-campo="whatsapp" href="{{ sitio.whatsappUrl(creacion.nombre ~ ' (' ~ creacion.codigo ~ ')') }}" target="_blank" rel="noopener"
-             class="flex h-[52px] items-center justify-center gap-2.5 rounded-full font-semibold lg:h-auto lg:gap-3 lg:px-7 lg:py-5 lg:text-lg [&_.icono]:size-5 lg:[&_.icono]:size-[22px] {{ sinStock ? 'text-[#1E8A4A] shadow-[inset_0_0_0_2px_#25A35A] hover:bg-[#25A35A]/10' : 'bg-[#25A35A] text-white hover:bg-[#1E8A4A]' }}">
+             class="flex h-[52px] items-center justify-center gap-2.5 rounded-full font-semibold lg:h-auto lg:gap-3 lg:px-7 lg:py-5 lg:text-lg [&_.icono]:size-5 lg:[&_.icono]:size-[22px] {{ sinStock ? 'text-whatsapp-hover shadow-[inset_0_0_0_2px_var(--color-whatsapp)] hover:bg-whatsapp/10' : 'bg-whatsapp text-white hover:bg-whatsapp-hover' }}">
             {{ icono('brand-whatsapp') }}{{ sinStock ? 'Consultar si vuelve a haber' : 'Consultar por WhatsApp' }}
           </a>
           <p data-campo="entrega" class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            <span class="hidden lg:inline">Se abre WhatsApp con un mensaje listo con el nombre y el Código.</span>
             Retiro en Malvín o envío a todo el país · <a href="{{ base }}/catalogo#como-comprar" class="hover:underline">Cómo comprar →</a>
           </p>
         </div>

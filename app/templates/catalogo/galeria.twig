@@ -1,33 +1,35 @@
 {# Galería del detalle de una Creación: primero las fotos y después los Reels (Catalogo::porSlug ya los trae en ese orden).
    En celular es una tira deslizable 3:4 con puntos y contador; en escritorio, miniaturas a la izquierda y la foto grande.
-   Un Reel no arranca solo: se reproduce al tocarlo. Recibe `creacion`. #}
+   Un Reel no arranca solo: se reproduce al tocarlo. Recibe `creacion`. La tira se mueve también con las flechas. #}
 {% set medios = creacion.medios %}
 {% set total = medios|length %}
 
-{% macro grande(medio, i, nombre, clases, perezosa, ref = null) %}
+{# Un Reel es {archivo}.mp4 con su poster {archivo}-poster.webp: el video no se baja hasta que se toca #}
+{% macro grande(medio, i, total, nombre, clases, perezosa, ref = null) %}
   {% if medio.tipo == 'reel' %}
-    <video data-grande src="{{ base }}/uploads/{{ medio.archivo }}.mp4#t=0.1" preload="metadata" playsinline {% if ref %}x-ref="{{ ref }}"{% endif %}
-           :controls="tocados.includes({{ i }})" class="{{ clases }} bg-tinta"></video>
-    <button type="button" x-show="!tocados.includes({{ i }})" @click="reproducir({{ i }}, $el.previousElementSibling)"
+    <video data-grande src="{{ base }}/uploads/{{ medio.archivo }}.mp4" poster="{{ base }}/uploads/{{ medio.archivo }}-poster.webp" preload="none" playsinline
+           aria-label="{{ nombre }}, Reel {{ i + 1 }} de {{ total }}" {% if ref %}x-ref="{{ ref }}"{% endif %}
+           :controls="reelsTocados.includes({{ i }})" class="{{ clases }} bg-tinta"></video>
+    <button type="button" x-show="!reelsTocados.includes({{ i }})" @click="reproducir({{ i }}, $el.previousElementSibling)"
             aria-label="Reproducir el Reel" class="absolute inset-0 flex items-center justify-center">
       <span class="flex size-16 items-center justify-center rounded-full bg-tinta/70 text-white [&_.icono]:size-7">{{ icono('player-play') }}</span>
     </button>
   {% else %}
-    <img data-grande src="{{ base }}/uploads/{{ medio.archivo }}.webp" alt="{{ nombre }}" {{ perezosa ? 'loading="lazy"' }} class="{{ clases }}">
+    <img data-grande src="{{ base }}/uploads/{{ medio.archivo }}.webp" alt="{{ nombre }}, foto {{ i + 1 }} de {{ total }}" {{ perezosa ? 'loading="lazy"' }} class="{{ clases }}">
   {% endif %}
 {% endmacro %}
 
-<div data-galeria class="{{ creacion.disponibilidad == 'sin_stock' ? 'opacity-55' }}"
+<div data-galeria class="{{ disponibilidades[creacion.disponibilidad].atenuada ? 'opacity-55' }}"
      x-data="{
        actual: 0,
-       tocados: [],
+       reelsTocados: [],
        ver(i) {
          if (i === this.actual) return;
          this.$root.querySelectorAll('video').forEach(video => video.pause());
          this.actual = i;
        },
        reproducir(i, video) {
-         this.tocados.push(i);
+         this.reelsTocados.push(i);
          video.play();
        },
      }">
@@ -36,15 +38,19 @@
   {% else %}
     {# Celular #}
     <div class="relative lg:hidden">
-      <ul class="deslizable flex snap-x snap-mandatory" @scroll.debounce.100ms="ver(Math.round($el.scrollLeft / $el.clientWidth))">
+      <ul data-tira tabindex="0" aria-label="Fotos de {{ creacion.nombre }}"
+          class="deslizable flex snap-x snap-mandatory focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-acento"
+          @scroll.debounce.100ms="ver(Math.round($el.scrollLeft / $el.clientWidth))"
+          @keydown.arrow-right.prevent="$el.scrollBy({ left: $el.clientWidth })"
+          @keydown.arrow-left.prevent="$el.scrollBy({ left: -$el.clientWidth })">
         {% for medio in medios %}
           <li class="relative aspect-3/4 w-full shrink-0 snap-center">
-            {{ _self.grande(medio, loop.index0, creacion.nombre, 'size-full object-cover', not loop.first) }}
+            {{ _self.grande(medio, loop.index0, total, creacion.nombre, 'size-full object-cover', not loop.first) }}
           </li>
         {% endfor %}
       </ul>
       {% if total > 1 %}
-        <p class="absolute top-3.5 right-7 rounded-full bg-tinta/70 px-2.5 py-[5px] text-xs font-semibold text-white"
+        <p aria-live="polite" class="absolute top-3.5 right-7 rounded-full bg-tinta/70 px-2.5 py-[5px] text-xs font-semibold text-white"
            x-text="(actual + 1) + ' / {{ total }}'">1 / {{ total }}</p>
         <ol class="absolute inset-x-0 bottom-3.5 flex items-center justify-center gap-[7px]" aria-hidden="true">
           {% for medio in medios %}
@@ -73,7 +79,7 @@
                       class="relative flex h-[110px] w-[88px] items-center justify-center overflow-hidden rounded-md outline-2 -outline-offset-2 outline-transparent aria-[current=true]:outline-tinta"
                       {{ loop.first ? 'aria-current="true"' }} :aria-current="actual === {{ i }}">
                 {% if medio.tipo == 'reel' %}
-                  <video src="{{ base }}/uploads/{{ medio.archivo }}.mp4#t=0.1" preload="metadata" muted playsinline class="absolute inset-0 size-full bg-tinta object-cover"></video>
+                  <img src="{{ base }}/uploads/{{ medio.archivo }}-poster.webp" alt="" class="absolute inset-0 size-full bg-tinta object-cover">
                   <span data-play class="relative flex size-[34px] items-center justify-center rounded-full bg-tinta/70 text-white [&_.icono]:size-3.5">{{ icono('player-play') }}</span>
                 {% else %}
                   <img src="{{ base }}/uploads/{{ medio.archivo }}-thumb.webp" alt="" class="absolute inset-0 size-full object-cover">
@@ -86,7 +92,7 @@
       <div class="relative aspect-[596/720] overflow-hidden rounded-lg">
         {% for medio in medios %}
           <div class="absolute inset-0" x-show="actual === {{ loop.index0 }}" {{ not loop.first ? 'x-cloak' }}>
-            {{ _self.grande(medio, loop.index0, creacion.nombre, 'size-full object-cover', not loop.first, 'grande' ~ loop.index0) }}
+            {{ _self.grande(medio, loop.index0, total, creacion.nombre, 'size-full object-cover', not loop.first, 'grande' ~ loop.index0) }}
           </div>
         {% endfor %}
       </div>

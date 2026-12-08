@@ -3,16 +3,17 @@
    principal: la Subcategoría, o la Categoría si la principal es otra. #}
 {% set otraCategoria = categoria is defined and categoria and creacion.categoria_principal_slug != categoria %}
 {% set clasificacion = otraCategoria ? creacion.categoria_principal : (creacion.subcategoria_principal ?? creacion.categoria_principal) %}
-{% set etiquetas = { por_encargo: 'Por encargo', sin_stock: 'Sin stock' } %}
+{% set disponibilidad = disponibilidades[creacion.disponibilidad] %}
 <a href="{{ base }}/catalogo/producto/{{ creacion.slug }}" data-tarjeta class="group flex flex-col gap-2 lg:gap-2.5">
   <span class="relative block overflow-hidden rounded-lg">
     {% if creacion.portada %}
-      <img src="{{ base }}/uploads/{{ creacion.portada }}-thumb.webp" alt="" width="600" height="800" loading="lazy" class="aspect-3/4 w-full object-cover {{ creacion.disponibilidad == 'sin_stock' ? 'opacity-55' }}">
+      <img src="{{ base }}/uploads/{{ creacion.portada }}-thumb.webp" alt="" width="600" height="800" loading="lazy" class="aspect-3/4 w-full object-cover {{ disponibilidad.atenuada ? 'opacity-55' }}">
     {% else %}
-      <span class="fondo-placeholder block aspect-3/4 {{ creacion.disponibilidad == 'sin_stock' ? 'opacity-55' }}"></span>
+      <span class="fondo-placeholder block aspect-3/4 {{ disponibilidad.atenuada ? 'opacity-55' }}"></span>
     {% endif %}
-    {% if etiquetas[creacion.disponibilidad] is defined %}
-      <span data-disponibilidad class="absolute top-2 left-2 rounded-full bg-crema/90 px-2.5 py-1.5 text-[11px] font-semibold lg:top-3 lg:left-3 lg:text-xs {{ creacion.disponibilidad == 'sin_stock' ? 'text-tinta-suave' : 'text-acento' }}">{{ etiquetas[creacion.disponibilidad] }}</span>
+    {# En una lista, Disponible es lo esperable: no lleva etiqueta #}
+    {% if creacion.disponibilidad != 'disponible' %}
+      <span data-disponibilidad class="absolute top-2 left-2 rounded-full bg-crema/90 px-2.5 py-1.5 text-[11px] font-semibold lg:top-3 lg:left-3 lg:text-xs {{ disponibilidad.clase }}">{{ disponibilidad.etiqueta }}</span>
     {% endif %}
   </span>
   <span class="flex flex-col gap-1">

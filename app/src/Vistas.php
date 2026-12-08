@@ -12,9 +12,19 @@ use Twig\Extension\CoreExtension;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
 
-/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `icono()`, `imagen_landing()` y `con_instagram`. Lo del admin lo agrega MarcoAdmin. */
+/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `disponibilidades`, `icono()`, `imagen_landing()` y `con_instagram`. Lo del admin lo agrega MarcoAdmin. */
 final class Vistas
 {
+    /**
+     * Cómo se muestra cada Disponibilidad en el sitio y en el admin: su `etiqueta`, la `clase` con su color
+     * (en resources/css/app.css) y si `atenuada` (las fotos de una Creación Sin stock se ven más pálidas).
+     */
+    public const DISPONIBILIDADES = [
+        'disponible' => ['etiqueta' => 'Disponible', 'clase' => 'disponibilidad-disponible', 'atenuada' => false],
+        'por_encargo' => ['etiqueta' => 'Por encargo', 'clase' => 'disponibilidad-por-encargo', 'atenuada' => false],
+        'sin_stock' => ['etiqueta' => 'Sin stock', 'clase' => 'disponibilidad-sin-stock', 'atenuada' => true],
+    ];
+
     /** @param string $base URL donde vive el sitio: '' en la raíz del dominio, '/galeria' si está en una subcarpeta */
     public static function crear(Sitio $sitio, string $base, string|false $cache): Twig
     {
@@ -25,6 +35,7 @@ final class Vistas
         $env = $twig->getEnvironment();
         $env->addGlobal('base', $base);
         $env->addGlobal('sitio', $sitio);
+        $env->addGlobal('disponibilidades', self::DISPONIBILIDADES);
         // Uruguay no tiene horario de verano: siempre UTC-3 (el año del pie cambia a medianoche de acá)
         $env->getExtension(CoreExtension::class)->setTimezone('America/Montevideo');
 

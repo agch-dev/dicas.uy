@@ -270,11 +270,51 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertCount(1, $this->nodos($html, "{$miniaturas}[@data-miniatura='reel']//*[@data-play]"));
         $this->assertCount(0, $this->nodos($html, "{$miniaturas}[@data-miniatura='foto']//*[@data-play]"));
         $this->assertSame(['/uploads/f1.webp', '/uploads/f2.webp'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//img[@data-grande]', 'src'))));
-        $this->assertSame(['/uploads/r1.mp4'], array_values(array_unique(array_map(
-            fn (string $src) => strtok($src, '#'),
-            $this->atributos($html, '//*[@data-galeria]//video[@data-grande]', 'src'),
-        ))));
+        $this->assertSame(['/uploads/r1.mp4'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//video[@data-grande]', 'src'))));
+        $this->assertSame(['/uploads/r1-poster.webp'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//video[@data-grande]', 'poster'))));
+        $this->assertSame(['none'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//video', 'preload'))));
         $this->assertSame([], $this->atributos($html, '//*[@data-galeria]//video[@autoplay]', 'src'));
+        $this->assertSame(
+            ['/uploads/f1-thumb.webp', '/uploads/f2-thumb.webp', '/uploads/r1-poster.webp'],
+            $this->atributos($html, "{$miniaturas}//img", 'src'),
+            'La miniatura del Reel es su poster, no el video',
+        );
+        $this->assertCount(0, $this->nodos($html, "{$miniaturas}//video"));
+    }
+
+    public function testCadaMedioDeLaGaleriaTieneSuPropioTextoAlternativo(): void
+    {
+        $id = $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->catalogo->actualizar($id, [], medios: [
+            ['tipo' => 'foto', 'archivo' => 'f1'],
+            ['tipo' => 'foto', 'archivo' => 'f2'],
+            ['tipo' => 'reel', 'archivo' => 'r1'],
+        ]);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+
+        $this->assertSame(
+            ['Collar, foto 1 de 3', 'Collar, foto 2 de 3'],
+            array_values(array_unique($this->atributos($html, '//*[@data-galeria]//img[@data-grande]', 'alt'))),
+        );
+        $this->assertSame(['Collar, Reel 3 de 3'], array_values(array_unique($this->atributos($html, '//*[@data-galeria]//video[@data-grande]', 'aria-label'))));
+    }
+
+    public function testLaTiraDelCelularSeUsaConElTecladoYAnunciaElContador(): void
+    {
+        $id = $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'f1'], ['tipo' => 'foto', 'archivo' => 'f2']]);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+        $tira = $this->nodos($html, '//*[@data-galeria]//*[@data-tira]')[0];
+
+        $this->assertSame('0', $tira->getAttribute('tabindex'));
+        $this->assertSame('Fotos de Collar', $tira->getAttribute('aria-label'));
+        // DOMDocument no lee los atributos de Alpine con @: se miran en la etiqueta de la tira
+        preg_match('/<ul data-tira[^>]*>/', $html, $etiqueta);
+        $this->assertStringContainsString('@keydown.arrow-right.prevent=', $etiqueta[0]);
+        $this->assertStringContainsString('@keydown.arrow-left.prevent=', $etiqueta[0]);
+        $this->assertSame(['1 / 2'], $this->textos($html, '//*[@data-galeria]//*[@aria-live="polite"]'));
     }
 
     public function testUnaCreacionSinReelsNoMuestraElIconoDePlay(): void
@@ -344,7 +384,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/catalogo/producto/collar');
 
         $this->assertSame(
-            ['Inicio', 'Catálogo', 'Accesorios', '› Collares, gargantillas y pañuelos', 'Collar'],
+            ['Inicio', 'Catálogo', 'Accesorios', 'Collares, gargantillas y pañuelos', 'Collar'],
             $this->textos($html, '//nav[@aria-label="Migas"]//li'),
         );
         $this->assertSame(

@@ -105,7 +105,7 @@
       <section class="tarjeta">
         <h2 class="tarjeta-titulo">Publicación</h2>
         {{ ui.segmentado({ nombre: 'estado', etiqueta: 'Estado', opciones: { publicada: 'Publicada', oculta: 'Oculta' }, valor: 'publicada' }) }}
-        {{ ui.segmentado({ nombre: 'disponibilidad', etiqueta: 'Disponibilidad', opciones: { disponible: 'Disponible', por_encargo: 'Por encargo', sin_stock: 'Sin stock' }, valor: 'disponible' }) }}
+        {{ ui.segmentado({ nombre: 'disponibilidad', etiqueta: 'Disponibilidad', opciones: disponibilidades|map(d => d.etiqueta), valor: 'disponible' }) }}
       </section>
 
       <section class="tarjeta">
