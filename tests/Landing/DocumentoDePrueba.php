@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Landing;
+
+/** Un documento de contenido de la landing válido, para partir de él en los tests. */
+final class DocumentoDePrueba
+{
+    public static function valido(): array
+    {
+        return [
+            'modo' => 'auto',
+            'sitio' => ['descripcion' => 'Accesorios, flores y más.', 'foto_compartir' => 'ban-flor'],
+            'feria' => [
+                'titulo' => 'Feria Navideña',
+                'dias' => [
+                    ['fecha' => '2026-11-20', 'abre' => '17:00', 'cierra' => '20:00'],
+                    ['fecha' => '2026-11-21', 'abre' => '11:00', 'cierra' => '20:00'],
+                ],
+                'calle' => 'Yacó 1478',
+                'esquina' => 'Almería',
+                'barrio' => 'Malvín',
+                'mapa_url' => '',
+                'folleto' => 'folleto',
+                'folleto_texto' => 'Folleto de la Feria',
+                'nota_a_mano' => '',
+                'antetitulo' => 'Próximo encuentro',
+                'extras' => [['icono' => 'gift', 'titulo' => 'Sorteo', 'texto' => 'Entre asistentes.']],
+            ],
+            'portada_feria' => ['titulo' => 'Creaciones hechas a mano.', 'bajada' => 'Vení a la Feria.'],
+            'portada_sin_feria' => [
+                'etiqueta' => '',
+                'titulo' => 'Accesorios, flores y más.',
+                'bajada' => 'Encargá tu pedido.',
+                'datos' => [
+                    ['icono' => 'palette', 'principal' => 'Encargos a medida', 'secundario' => 'colores a elección'],
+                    ['icono' => 'gift', 'principal' => 'Ideas para regalar', 'secundario' => 'para cada fecha'],
+                ],
+                'polaroids' => [
+                    ['foto' => 'ban-flor', 'texto' => 'Flores'],
+                    ['foto' => 'ban-acc', 'texto' => 'Accesorios'],
+                    ['foto' => 'ban-cem2', 'texto' => 'Cemento'],
+                ],
+                'aviso_feria' => 'La Feria vuelve en noviembre.',
+                'aviso_feria_bajada' => 'Seguime en Instagram.',
+            ],
+            'creaciones' => [
+                'intro' => 'Cada material abre una posibilidad.',
+                'categorias' => [['nombre' => 'Accesorios', 'texto' => 'Collares y bolsos.', 'foto' => 'ban-acc']],
+                'mas_antetitulo' => '…y hay mucho más',
+                'mas_texto' => 'Esto es solo una muestra.',
+                'mas_boton' => 'Ver catálogo completo',
+            ],
+            'cuadro_contacto' => [
+                'antetitulo_feria' => '¿No podés venir a la feria?',
+                'antetitulo_sin_feria' => '¿No pudiste venir a la feria?',
+            ],
+        ];
+    }
+}

@@ -11,6 +11,8 @@ use Psr\Http\Message\UploadedFileInterface;
  * Guarda cada foto en dos versiones WebP livianas, sin importar cuánto pese la original:
  *   {nombre}.webp        grande, para el detalle de la Creación
  *   {nombre}-thumb.webp  cuadrada, para la grilla
+ * Las imágenes de la landing usan solo la grande (storeLarge), y el folleto y la foto para compartir
+ * también en {nombre}.jpg, porque og:image no siempre acepta WebP.
  */
 final class ImageStore
 {
@@ -34,14 +36,8 @@ final class ImageStore
      */
     public function store(UploadedFileInterface $file): string
     {
-        $name = bin2hex(random_bytes(8));
         $original = (string) $file->getStream();
-
-        // Intervention gira la foto según su EXIF, así las del celular no quedan acostadas
-        $this->manager->read($original)
-            ->scaleDown(self::LARGE_SIZE, self::LARGE_SIZE)
-            ->toWebp(quality: 80)
-            ->save("{$this->dir}/{$name}.webp");
+        $name = $this->storeLarge($original);
 
         $this->manager->read($original)
             ->cover(self::THUMB_SIZE, self::THUMB_SIZE)
@@ -51,9 +47,28 @@ final class ImageStore
         return $name;
     }
 
+    /**
+     * Solo la versión grande: {nombre}.webp y, con $withJpg, {nombre}.jpg.
+     * @param string $original los bytes de la imagen
+     * @throws \Intervention\Image\Exceptions\DecoderException si no es una imagen
+     */
+    public function storeLarge(string $original, bool $withJpg = false): string
+    {
+        $name = bin2hex(random_bytes(8));
+
+        // Intervention gira la foto según su EXIF, así las del celular no quedan acostadas
+        $image = $this->manager->read($original)->scaleDown(self::LARGE_SIZE, self::LARGE_SIZE);
+        $image->toWebp(quality: 80)->save("{$this->dir}/{$name}.webp");
+        if ($withJpg) {
+            $image->toJpeg(quality: 82)->save("{$this->dir}/{$name}.jpg");
+        }
+
+        return $name;
+    }
+
     public function delete(string $name): void
     {
-        foreach (["{$name}.webp", "{$name}-thumb.webp"] as $file) {
+        foreach (["{$name}.webp", "{$name}-thumb.webp", "{$name}.jpg"] as $file) {
             if (is_file("{$this->dir}/{$file}")) {
                 unlink("{$this->dir}/{$file}");
             }

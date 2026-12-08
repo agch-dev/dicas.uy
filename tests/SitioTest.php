@@ -30,9 +30,16 @@ final class SitioTest extends TestCase
         $this->assertSame('dicas.uy', $sitio->instagram);
         $this->assertSame('098 796918', $sitio->telefonoVisible);
         $this->assertSame('Malvín, Montevideo', $sitio->zona);
+        $this->assertSame('America/Montevideo', $sitio->zonaHoraria);
     }
 
-    public static function sitio(string $nombre = 'DICAS'): Sitio
+    public function testLaCiudadEsLaUltimaParteDeLaZona(): void
+    {
+        $this->assertSame('Montevideo', self::sitio()->ciudad());
+        $this->assertSame('Montevideo', self::sitio(zona: 'Montevideo')->ciudad());
+    }
+
+    public static function sitio(string $nombre = 'DICAS', string $zona = 'Malvín, Montevideo'): Sitio
     {
         return new Sitio(
             url: 'https://dicas.uy',
@@ -42,7 +49,8 @@ final class SitioTest extends TestCase
             whatsappNumero: '59898796918',
             telefonoVisible: '098 796918',
             whatsappMensaje: '¡Hola! Quería consultarte por ',
-            zona: 'Malvín, Montevideo',
+            zona: $zona,
+            zonaHoraria: 'America/Montevideo',
         );
     }
 }

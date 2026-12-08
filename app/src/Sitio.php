@@ -21,13 +21,24 @@ final class Sitio
         public readonly string $telefonoVisible,
         /** Texto que ya aparece escrito al abrir WhatsApp */
         public readonly string $whatsappMensaje,
+        /** "Malvín, Montevideo": la última parte es la ciudad */
         public readonly string $zona,
+        /** Las fechas y horarios de la Feria son de acá ("America/Montevideo") */
+        public readonly string $zonaHoraria,
     ) {
     }
 
     public static function load(string $file): self
     {
         return new self(...require $file);
+    }
+
+    /** "Montevideo": se agrega a la dirección de la Feria */
+    public function ciudad(): string
+    {
+        $partes = explode(',', $this->zona);
+
+        return trim(end($partes));
     }
 
     public function instagramUrl(): string
