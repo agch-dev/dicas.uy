@@ -1,10 +1,10 @@
-# Imita el hosting: Apache + PHP con pdo_mysql y GD (con soporte WebP)
+# Imita el hosting: Apache + PHP con pdo_mysql, GD (con soporte WebP) y zip (para leer el .ods)
 FROM php:8.4-apache
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libpng-dev libwebp-dev libfreetype6-dev unzip \
+ && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libpng-dev libwebp-dev libfreetype6-dev libzip-dev unzip \
  && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
- && docker-php-ext-install -j"$(nproc)" gd pdo_mysql \
+ && docker-php-ext-install -j"$(nproc)" gd pdo_mysql zip \
  && a2enmod rewrite \
  && rm -rf /var/lib/apt/lists/*
 

@@ -15,6 +15,7 @@ docker compose exec php php app/bin/migrate.php
 - Admin: http://localhost:8080/admin (clave `admin`)
 - MariaDB desde tu máquina: `localhost:3307`, usuario/clave `galeria`/`galeria`
 - El CSS se regenera solo al editar templates (contenedor `tailwind`).
+- Si el contenedor `php` es anterior a la extensión `zip` (la usa el lector de `catalogo.ods`), reconstruirlo una vez: `docker compose up -d --build php`.
 
 ## Tests
 
@@ -46,7 +47,7 @@ public/            → raíz web: index.php, .htaccess, logo, favicon, assets/ (
 app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
   routes.php       → todas las URLs de la app
   sitio.php        → identidad y contacto de DICAS (menú y pie del sitio público)
-  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), procesado de fotos
+  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), Importacion (lector de la planilla), procesado de fotos
   templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
                      components/ = piezas reutilizables; iconos/ = SVG de Tabler para icono())
   migrations/      → SQL versionado

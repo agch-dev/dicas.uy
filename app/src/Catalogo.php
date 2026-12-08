@@ -90,6 +90,25 @@ final class Catalogo
     }
 
     /**
+     * Todas las Categorías en orden, cada una con `subcategorias` = todas sus Subcategorías en orden (también
+     * las no visibles), solo con nombre y slug. Es lo que necesita la Importación para ubicar la Clasificación.
+     *
+     * @return list<array{nombre: string, slug: string, subcategorias: list<array{nombre: string, slug: string}>}>
+     */
+    public function estructura(): array
+    {
+        $estructura = [];
+        foreach ($this->db->query('SELECT id, nombre, slug FROM categorias ORDER BY orden, id') as $categoria) {
+            $estructura[$categoria['id']] = ['nombre' => $categoria['nombre'], 'slug' => $categoria['slug'], 'subcategorias' => []];
+        }
+        foreach ($this->db->query('SELECT categoria_id, nombre, slug FROM subcategorias ORDER BY orden, id') as $sub) {
+            $estructura[$sub['categoria_id']]['subcategorias'][] = ['nombre' => $sub['nombre'], 'slug' => $sub['slug']];
+        }
+
+        return array_values($estructura);
+    }
+
+    /**
      * Las Creaciones Publicadas de una Categoría (o de una de sus Subcategorías) en el orden fijo:
      * las Destacadas que la tienen como Clasificación principal, las demás que la tienen como principal
      * y las que la tienen como secundaria. Dentro de cada grupo, las más recientes primero.
