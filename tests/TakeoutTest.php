@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Cambios;
 use App\Catalogo;
+use App\Importacion\Gancho;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
 use App\Settings;
@@ -27,6 +28,7 @@ final class TakeoutTest extends BaseDeDatosTestCase
 
     private App $app;
     private Motor $motor;
+    private Takeout $takeout;
     private Catalogo $catalogo;
     private string $dir;
 
@@ -34,9 +36,23 @@ final class TakeoutTest extends BaseDeDatosTestCase
     {
         parent::setUp();
         $this->dir = sys_get_temp_dir() . '/takeout-test-' . bin2hex(random_bytes(4));
-        $takeout = new Takeout($this->db, "{$this->dir}/uploads", "{$this->dir}/temporal");
-        $this->motor = new Motor($this->db, [Motor::TAKEOUT => $takeout]);
         $this->catalogo = new Catalogo($this->db);
+        $this->armar();
+
+        foreach (['ACC-001', 'ACC-002'] as $codigo) {
+            $this->catalogo->crear(
+                ['codigo' => $codigo, 'nombre' => "Creación {$codigo}"],
+                [['categoria' => 'accesorios', 'subcategoria' => null]],
+            );
+        }
+    }
+
+    /** Arma la app con un Takeout que recibe hasta `$maxArchivos` archivos por pedido. */
+    private function armar(int $maxArchivos = 100): void
+    {
+        $this->takeout = new Takeout($this->db, "{$this->dir}/uploads", "{$this->dir}/temporal", $maxArchivos);
+        $takeout = $this->takeout;
+        $this->motor = new Motor($this->db, [Motor::TAKEOUT => $takeout]);
 
         $container = new Container();
         $container->set(PDO::class, $this->db);
@@ -49,13 +65,6 @@ final class TakeoutTest extends BaseDeDatosTestCase
         $this->app->addRoutingMiddleware();
         (require __DIR__ . '/../app/routes.php')($this->app);
         $this->app->addErrorMiddleware(false, false, false);
-
-        foreach (['ACC-001', 'ACC-002'] as $codigo) {
-            $this->catalogo->crear(
-                ['codigo' => $codigo, 'nombre' => "Creación {$codigo}"],
-                [['categoria' => 'accesorios', 'subcategoria' => null]],
-            );
-        }
     }
 
     protected function tearDown(): void
@@ -99,6 +108,19 @@ final class TakeoutTest extends BaseDeDatosTestCase
             }
         }
         $this->assertNull($this->motor->pendiente(Motor::TAKEOUT));
+    }
+
+    public function testLaApiNoUsaLaSesionNiElCsrfNiElMarcoDelAdmin(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        $respuesta = $this->pedir('POST', self::API);
+
+        $this->assertSame(201, $respuesta->getStatusCode(), 'Un POST sin `_csrf` pasa.');
+        $this->assertNotSame(PHP_SESSION_ACTIVE, session_status(), 'No abre sesión.');
+        $this->assertSame('application/json', $respuesta->getHeaderLine('Content-Type'));
     }
 
     public function testSinTokenEnLaConfiguracionLaApiQuedaCerrada(): void
@@ -176,6 +198,8 @@ final class TakeoutTest extends BaseDeDatosTestCase
             'hash mal formado' => [['tipo' => 'foto', 'hash' => 'abc', 'archivos' => []]],
             'vacío' => [],
             'miniatura que no es WebP' => [$this->foto('a1', miniatura: 'no es una imagen')],
+            'WebP que no se puede decodificar' => [$this->foto('a1', miniatura: "RIFF\x10\0\0\0WEBPVP8 roto")],
+            'póster que no es WebP' => [['tipo' => 'reel', 'hash' => self::hash('a1'), 'archivos' => ['mp4' => $this->archivo(self::mp4()), 'poster' => $this->archivo(self::mp4())]]],
         ];
 
         foreach ($casos as $caso => $medios) {
@@ -184,11 +208,35 @@ final class TakeoutTest extends BaseDeDatosTestCase
         $this->assertSame([], glob("{$this->dir}/temporal/{$id}/*") ?: [], 'Un conjunto rechazado no deja archivos.');
     }
 
+    public function testUnCodigoMalFormadoOMasLargoQueLaColumnaSeRechaza(): void
+    {
+        $id = $this->abrir();
+
+        foreach ([str_repeat('A', 33), 'ACC%20001', '-ACC'] as $codigo) {
+            $respuesta = $this->subir($id, $codigo, [$this->foto('a1')]);
+            $this->assertSame(422, $respuesta->getStatusCode(), $codigo);
+            $this->assertStringContainsString('32', self::json($respuesta)['error']);
+        }
+        $this->assertSame(200, $this->subir($id, str_repeat('A', 32), [$this->foto('a1')])->getStatusCode());
+    }
+
+    public function testSiPhpDescartaArchivosPorElLimiteDelPedidoElMensajeLoDice(): void
+    {
+        $this->armar(maxArchivos: 2);
+        $id = $this->abrir();
+        // PHP recibió los dos primeros archivos y descartó los que seguían
+        $respuesta = $this->subir($id, 'ACC-001', [$this->foto('a1'), $this->foto('a2', conArchivos: false)]);
+
+        $this->assertSame(422, $respuesta->getStatusCode());
+        $this->assertStringContainsString('max_file_uploads', self::json($respuesta)['error']);
+        $this->assertStringNotContainsString('max_file_uploads', self::json($this->subir($id, 'ACC-001', [$this->foto('a2', conArchivos: false)]))['error']);
+    }
+
     public function testUnArchivoMasGrandeQueElLimiteSeRechaza(): void
     {
         $id = $this->abrir();
         $reel = $this->reel('a1');
-        $reel['archivos']['video'] = $this->archivo(self::mp4() . str_repeat("\0", Takeout::MAX_BYTES));
+        $reel['archivos']['mp4'] = $this->archivo(self::mp4() . str_repeat("\0", Takeout::MAX_BYTES));
 
         $respuesta = $this->subir($id, 'ACC-001', [$reel]);
 
@@ -254,14 +302,130 @@ final class TakeoutTest extends BaseDeDatosTestCase
         $this->assertCount(2, glob("{$this->dir}/uploads/*"), 'La foto que no se tomó no queda en uploads.');
     }
 
-    public function testNoSeSubeAUnaImportacionQueNoEstaPendiente(): void
+    public function testNoSeSubeAUnaImportacionQueNoEstaPendienteYNoQuedaNadaEscrito(): void
     {
         $id = $this->abrir();
         $this->motor->descartar($id);
 
         $this->assertSame(409, $this->subir($id, 'ACC-001', [$this->foto('a1')])->getStatusCode());
+        $this->assertDirectoryDoesNotExist("{$this->dir}/temporal/{$id}");
+        $this->assertSame(0, (int) $this->db->query('SELECT COUNT(*) FROM takeout_subidas')->fetchColumn());
         $this->assertSame(409, $this->pedir('POST', self::API . "/{$id}/cerrar")->getStatusCode());
         $this->assertSame(404, $this->pedir('POST', self::API . '/9999/cerrar')->getStatusCode());
+    }
+
+    public function testNoSeSubeAUnaImportacionVencida(): void
+    {
+        $id = $this->abrir();
+        $this->db->exec("UPDATE importaciones SET created_at = NOW() - INTERVAL 25 HOUR WHERE id = {$id}");
+
+        $this->assertSame(409, $this->subir($id, 'ACC-001', [$this->foto('a1')])->getStatusCode());
+        $this->assertDirectoryDoesNotExist("{$this->dir}/temporal/{$id}");
+    }
+
+    public function testDespuesDeCerrarNoSeSubeMasYElPlanSigueApuntandoASusArchivos(): void
+    {
+        $id = $this->abrir();
+        $this->subir($id, 'ACC-001', [$this->foto('a1')]);
+        $this->assertFalse($this->motor->importacion($id)['vista_previa']['cerrada'], 'Mientras se sube, no está cerrada.');
+        $this->pedir('POST', self::API . "/{$id}/cerrar");
+        $this->assertTrue($this->motor->importacion($id)['vista_previa']['cerrada']);
+
+        $respuesta = $this->subir($id, 'ACC-001', [$this->foto('a2')]);
+
+        $this->assertSame(409, $respuesta->getStatusCode());
+        $this->assertStringContainsString('cerrada', self::json($respuesta)['error']);
+        $this->motor->aplicar($id, ['ACC-001']);
+        $medios = $this->catalogo->porCodigo('ACC-001')['medios'];
+        $this->assertSame([self::hash('a1')], array_column($medios, 'hash'));
+        $this->assertFileExists("{$this->dir}/uploads/{$medios[0]['archivo']}.webp");
+    }
+
+    public function testLosArchivosEstanEnUploadsAntesDeQueLaCreacionLosUse(): void
+    {
+        $id = $this->abrir();
+        $this->subir($id, 'ACC-001', [$this->foto('a1')]);
+        $this->pedir('POST', self::API . "/{$id}/cerrar");
+        // Un Gancho que mira uploads/ justo después de que el del Takeout prepara la Creación, antes de escribirla
+        $gancho = new class ($this->takeout, $this->dir) implements Gancho {
+            public ?array $vistos = null;
+
+            public function __construct(private Takeout $takeout, private string $dir)
+            {
+            }
+
+            public function alEscribir(int $importacion, string $codigo): void
+            {
+                $this->takeout->alEscribir($importacion, $codigo);
+                $this->vistos = glob("{$this->dir}/uploads/*");
+            }
+
+            public function alAplicar(int $importacion, array $aplicadas): void
+            {
+                $this->takeout->alAplicar($importacion, $aplicadas);
+            }
+
+            public function alDescartar(int $importacion): void
+            {
+                $this->takeout->alDescartar($importacion);
+            }
+        };
+
+        (new Motor($this->db, [Motor::TAKEOUT => $gancho]))->aplicar($id, ['ACC-001']);
+
+        $archivo = $this->catalogo->porCodigo('ACC-001')['medios'][0]['archivo'];
+        $this->assertSame(["{$this->dir}/uploads/{$archivo}-thumb.webp", "{$this->dir}/uploads/{$archivo}.webp"], $gancho->vistos, 'Ya están en uploads/ cuando se escribe la Creación.');
+    }
+
+    public function testSiNoSePuedeMoverUnArchivoLaCreacionSeSalteaYConservaLosSuyos(): void
+    {
+        $this->importar(['ACC-002' => [$this->foto('b1')]]);
+        $b1 = $this->catalogo->porCodigo('ACC-002')['medios'][0]['archivo'];
+        $id = $this->abrir();
+        $this->subir($id, 'ACC-001', [$this->foto('a1')]);
+        $this->subir($id, 'ACC-002', [$this->foto('b2')]);
+        $this->pedir('POST', self::API . "/{$id}/cerrar");
+        $b2 = $this->db->query("SELECT JSON_VALUE(medios, '$[0].archivo') FROM takeout_subidas WHERE codigo = 'ACC-002'")->fetchColumn();
+        unlink("{$this->dir}/temporal/{$id}/{$b2}-thumb.webp");
+
+        $resumen = $this->motor->aplicar($id, ['ACC-001', 'ACC-002']);
+
+        $this->assertSame(['ACC-002'], array_keys($resumen['salteadas']));
+        $this->assertStringContainsString('No se pudo pasar', $resumen['salteadas']['ACC-002']);
+        $this->assertSame([$b1], array_column($this->catalogo->porCodigo('ACC-002')['medios'], 'archivo'));
+        $this->assertFileExists("{$this->dir}/uploads/{$b1}.webp");
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$b2}.webp", 'Lo que se llegó a mover y no se usa se borra.');
+        $this->assertCount(1, $this->catalogo->porCodigo('ACC-001')['medios']);
+    }
+
+    public function testAlAplicarVaciaElAreaTemporalAunqueFalle(): void
+    {
+        $id = $this->abrir();
+        $this->subir($id, 'ACC-001', [$this->foto('a1')]);
+        $this->pedir('POST', self::API . "/{$id}/cerrar");
+        $this->db->exec('RENAME TABLE medios TO medios_aparte');
+
+        try {
+            $this->takeout->alAplicar($id, ['ACC-001']);
+            $this->fail('Sin la tabla de medios, alAplicar falla.');
+        } catch (\PDOException) {
+        } finally {
+            $this->db->exec('RENAME TABLE medios_aparte TO medios');
+        }
+
+        $this->assertDirectoryDoesNotExist("{$this->dir}/temporal/{$id}");
+        $this->assertSame(0, (int) $this->db->query('SELECT COUNT(*) FROM takeout_subidas')->fetchColumn());
+    }
+
+    public function testUnReelQueDejaDeUsarseSeBorraConSuPoster(): void
+    {
+        $this->importar(['ACC-001' => [$this->foto('a1'), $this->reel('a2')]]);
+        $reel = $this->catalogo->porCodigo('ACC-001')['medios'][1]['archivo'];
+
+        $this->importar(['ACC-001' => [$this->foto('a1', conArchivos: false)]]);
+
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$reel}.mp4");
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$reel}-poster.webp");
     }
 
     /** Abre, sube, cierra y aplica una Importación del Takeout con todas sus Creaciones. */
@@ -327,7 +491,7 @@ final class TakeoutTest extends BaseDeDatosTestCase
         return [
             'tipo' => 'reel',
             'hash' => self::hash($original),
-            'archivos' => ['video' => $this->archivo(self::mp4()), 'poster' => $this->archivo(self::webp())],
+            'archivos' => ['mp4' => $this->archivo(self::mp4()), 'poster' => $this->archivo(self::webp())],
         ];
     }
 

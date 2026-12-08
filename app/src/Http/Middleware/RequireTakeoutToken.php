@@ -15,7 +15,7 @@ use Slim\Psr7\Response;
  * La API que llama el script local del Takeout: `Authorization: Bearer <takeoutToken>` de config.php, sin sesión
  * ni CSRF. Sin token en la configuración, la API queda cerrada.
  */
-final class RequireToken implements MiddlewareInterface
+final class RequireTakeoutToken implements MiddlewareInterface
 {
     public function __construct(private Settings $settings)
     {

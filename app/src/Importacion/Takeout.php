@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Importacion;
 
 use App\Catalogo;
+use App\Images\ImageStore;
 use App\Valores;
 use DomainException;
+use Intervention\Image\Exceptions\DecoderException;
+use Intervention\Image\ImageManager;
 use PDO;
 use Psr\Http\Message\UploadedFileInterface;
 
@@ -14,10 +17,13 @@ use Psr\Http\Message\UploadedFileInterface;
  * El lado servidor de la Importación de fotos. El script local sube, por Código, el conjunto completo de medios de
  * cada Creación en orden (primero las fotos y después los Reels), identificados por el hash del original, con los
  * archivos ya procesados solo de los que el servidor no tiene. Los archivos nuevos esperan en el área temporal
- * hasta que se aplica la Importación (y pasan a uploads/) o se descarta o vence (y se borran).
+ * hasta que se aplica la Importación (pasan a uploads/ antes de que la Creación los use) o se descarta o vence
+ * (y se borran). Las subidas corren con la Importación bloqueada (Motor::conPendiente), así no quedan archivos de
+ * una Importación que se descartó o se aplicó mientras tanto.
  *
  * En uploads/, cada medio es un nombre base (`archivo`) con los archivos de ARCHIVOS: una foto es
  * {archivo}.webp y {archivo}-thumb.webp, como las que sube el admin; un Reel es {archivo}.mp4 y {archivo}-poster.webp.
+ * ImageStore::delete los borra.
  */
 final class Takeout implements Gancho
 {
@@ -30,18 +36,23 @@ final class Takeout implements Gancho
     /** Los archivos de cada tipo de medio: el campo con que llegan y el sufijo con que se guardan. */
     public const ARCHIVOS = [
         'foto' => ['grande' => '.webp', 'miniatura' => '-thumb.webp'],
-        'reel' => ['video' => '.mp4', 'poster' => '-poster.webp'],
+        'reel' => ['mp4' => '.mp4', 'poster' => '-poster.webp'],
     ];
 
     private Catalogo $catalogo;
+    private ImageStore $imagenes;
+    private int $maxArchivos;
 
     /**
      * @param string $uploads donde quedan los medios del Catálogo (public/uploads)
      * @param string $temporal el área temporal: una carpeta por Importación
+     * @param ?int $maxArchivos cuántos archivos recibe PHP por pedido; por defecto, `max_file_uploads`
      */
-    public function __construct(private PDO $db, private string $uploads, private string $temporal)
+    public function __construct(private PDO $db, private string $uploads, private string $temporal, ?int $maxArchivos = null)
     {
         $this->catalogo = new Catalogo($db);
+        $this->imagenes = new ImageStore($uploads);
+        $this->maxArchivos = $maxArchivos ?? (int) ini_get('max_file_uploads');
     }
 
     /**
@@ -69,7 +80,7 @@ final class Takeout implements Gancho
 
     /**
      * Recibe el conjunto completo de medios de una Creación y reemplaza lo que se haya subido antes para ese
-     * Código en esta Importación. Un medio que la Creación ya tiene, o que ya se subió en esta Importación, no
+     * Código en esta Importación. Hay que llamarla con la Importación bloqueada (Motor::conPendiente). Un medio que la Creación ya tiene, o que ya se subió en esta Importación, no
      * necesita sus archivos (si vienen, se ignoran); uno nuevo los necesita todos. Si algo no es válido, no guarda
      * nada. Un Código que no existe se anota igual, sin archivos, y queda como error en el plan.
      *
@@ -80,6 +91,9 @@ final class Takeout implements Gancho
      */
     public function subir(int $importacion, string $codigo, mixed $medios, array $archivos): ?string
     {
+        if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/', $codigo)) {
+            throw new DomainException('El Código tiene que tener hasta 32 letras, números, puntos, guiones o guiones bajos.');
+        }
         $medios = self::validarConjunto($medios);
         $creacion = $this->catalogo->porCodigo($codigo);
         if ($creacion === null) {
@@ -93,6 +107,7 @@ final class Takeout implements Gancho
 
         $guardados = [];
         $aMover = [];
+        $recortado = self::contar($archivos) >= $this->maxArchivos;
         foreach ($medios as $i => $medio) {
             if (isset($subidos[self::clave($medio)])) {
                 $guardados[] = $medio + ['archivo' => $subidos[self::clave($medio)], 'nuevo' => true];
@@ -104,7 +119,7 @@ final class Takeout implements Gancho
             }
             $archivo = bin2hex(random_bytes(8));
             foreach (self::ARCHIVOS[$medio['tipo']] as $campo => $sufijo) {
-                $aMover["{$archivo}{$sufijo}"] = self::validarArchivo($archivos[$i][$campo] ?? null, $campo, $medio, $i);
+                $aMover["{$archivo}{$sufijo}"] = $this->validarArchivo($archivos[$i][$campo] ?? null, $campo, $medio, $i, $recortado);
             }
             $guardados[] = $medio + ['archivo' => $archivo, 'nuevo' => true];
         }
@@ -118,7 +133,7 @@ final class Takeout implements Gancho
         }
         // Lo que se había subido antes en esta Importación y ya no está en el conjunto
         foreach (array_diff($subidos, array_column($guardados, 'archivo')) as $archivo) {
-            self::borrar($carpeta, $archivo);
+            (new ImageStore($carpeta))->delete($archivo);
         }
         $this->guardar($importacion, $codigo, $guardados);
 
@@ -164,36 +179,49 @@ final class Takeout implements Gancho
     }
 
     /**
-     * Pasa a uploads/ los archivos nuevos que quedaron en uso, borra los que las Creaciones aplicadas dejaron de
-     * usar y vacía el área temporal. Lo que no se aplicó (o se mantuvo lo actual) se borra con ella.
+     * Pasa a uploads/ los archivos nuevos de la Creación, antes de que se escriba y los use. Si alguno no se puede
+     * mover, la Creación se saltea; lo que ya se movió lo borra alAplicar, porque no queda en uso.
+     */
+    public function alEscribir(int $importacion, string $codigo): void
+    {
+        $carpeta = "{$this->temporal}/{$importacion}";
+        foreach ($this->subidos($importacion, $codigo) as $medio) {
+            if (!$medio['nuevo']) {
+                continue;
+            }
+            foreach (self::ARCHIVOS[$medio['tipo']] as $sufijo) {
+                $nombre = "{$medio['archivo']}{$sufijo}";
+                if (!@rename("{$carpeta}/{$nombre}", "{$this->uploads}/{$nombre}")) {
+                    throw new DomainException("No se pudo pasar {$nombre} del área temporal a uploads/.");
+                }
+            }
+        }
+    }
+
+    /**
+     * Borra los archivos que tocó la Importación y que ya no usa ningún medio: los que las Creaciones aplicadas
+     * dejaron de usar y los nuevos que pasaron a uploads/ pero no se escribieron. Siempre vacía el área temporal:
+     * lo que queda ahí no se aplicó (o se mantuvo lo actual), porque alEscribir ya movió lo que se usa.
      */
     public function alAplicar(int $importacion, array $aplicadas): void
     {
-        $carpeta = "{$this->temporal}/{$importacion}";
-        $stmt = $this->db->prepare('SELECT codigo, medios, anteriores FROM takeout_subidas WHERE importacion_id = ?');
-        $stmt->execute([$importacion]);
-        if (!is_dir($this->uploads)) {
-            mkdir($this->uploads, 0755, true);
-        }
-
-        foreach ($stmt as $fila) {
-            if (!in_array($fila['codigo'], $aplicadas, true)) {
-                continue;
-            }
-            foreach (json_decode($fila['medios'], true, flags: JSON_THROW_ON_ERROR) as $medio) {
-                if ($medio['nuevo'] && $this->enUso($medio['archivo'])) {
-                    foreach (self::ARCHIVOS[$medio['tipo']] as $sufijo) {
-                        rename("{$carpeta}/{$medio['archivo']}{$sufijo}", "{$this->uploads}/{$medio['archivo']}{$sufijo}");
+        try {
+            $stmt = $this->db->prepare('SELECT medios, anteriores FROM takeout_subidas WHERE importacion_id = ?');
+            $stmt->execute([$importacion]);
+            foreach ($stmt->fetchAll() as $fila) {
+                $nuevos = array_column(
+                    array_filter(json_decode($fila['medios'], true, flags: JSON_THROW_ON_ERROR), fn ($medio) => $medio['nuevo']),
+                    'archivo',
+                );
+                foreach ([...$nuevos, ...json_decode($fila['anteriores'] ?? '[]', true, flags: JSON_THROW_ON_ERROR)] as $archivo) {
+                    if (!$this->enUso($archivo)) {
+                        $this->imagenes->delete($archivo);
                     }
                 }
             }
-            foreach (json_decode($fila['anteriores'] ?? '[]', true, flags: JSON_THROW_ON_ERROR) as $archivo) {
-                if (!$this->enUso($archivo)) {
-                    self::borrar($this->uploads, $archivo);
-                }
-            }
+        } finally {
+            $this->limpiar($importacion);
         }
-        $this->limpiar($importacion);
     }
 
     /** Borra el área temporal de la Importación y lo que se subió a ella. */
@@ -239,12 +267,17 @@ final class Takeout implements Gancho
         return $validos;
     }
 
-    /** @param array{tipo: string, hash: string} $medio */
-    private static function validarArchivo(mixed $subido, string $campo, array $medio, int $i): UploadedFileInterface
+    /**
+     * @param array{tipo: string, hash: string} $medio
+     * @param bool $recortado si el pedido trajo tantos archivos como PHP recibe: los que siguen se pierden
+     */
+    private function validarArchivo(mixed $subido, string $campo, array $medio, int $i, bool $recortado): UploadedFileInterface
     {
         $cual = "El archivo «{$campo}» del medio " . ($i + 1);
         if (!$subido instanceof UploadedFileInterface || $subido->getError() === UPLOAD_ERR_NO_FILE) {
-            throw new DomainException("{$cual} no llegó, y el servidor no tiene ese medio (hash {$medio['hash']}).");
+            throw new DomainException($recortado
+                ? "{$cual} no llegó: el servidor recibe hasta {$this->maxArchivos} archivos por pedido (max_file_uploads) y descarta los que siguen."
+                : "{$cual} no llegó, y el servidor no tiene ese medio (hash {$medio['hash']}).");
         }
         $maximo = intdiv(self::MAX_BYTES, 1024 * 1024);
         if (in_array($subido->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $subido->getSize() > self::MAX_BYTES) {
@@ -261,6 +294,14 @@ final class Takeout implements Gancho
         [$formato, $valido] = str_ends_with(self::ARCHIVOS[$medio['tipo']][$campo], '.mp4')
             ? ['un MP4', substr($inicio, 4, 4) === 'ftyp']
             : ['un WebP', str_starts_with($inicio, 'RIFF') && substr($inicio, 8, 4) === 'WEBP'];
+        if ($valido && $formato === 'un WebP') {
+            try {
+                ImageManager::gd()->read((string) $stream);
+            } catch (DecoderException) {
+                $valido = false;
+            }
+            $stream->rewind();
+        }
         if (!$valido) {
             throw new DomainException("{$cual} no es {$formato}.");
         }
@@ -316,6 +357,17 @@ final class Takeout implements Gancho
         );
     }
 
+    /** Cuántos archivos trajo el pedido. */
+    private static function contar(array $archivos): int
+    {
+        $total = 0;
+        array_walk_recursive($archivos, function ($archivo) use (&$total) {
+            $total += $archivo instanceof UploadedFileInterface && $archivo->getError() !== UPLOAD_ERR_NO_FILE ? 1 : 0;
+        });
+
+        return $total;
+    }
+
     private function enUso(string $archivo): bool
     {
         $stmt = $this->db->prepare('SELECT 1 FROM medios WHERE archivo = ? LIMIT 1');
@@ -334,15 +386,5 @@ final class Takeout implements Gancho
             rmdir($carpeta);
         }
         $this->db->prepare('DELETE FROM takeout_subidas WHERE importacion_id = ?')->execute([$importacion]);
-    }
-
-    /** Borra todos los archivos de un medio, sea foto (también la que subió el admin) o Reel. */
-    private static function borrar(string $carpeta, string $archivo): void
-    {
-        foreach (array_merge(...array_values(self::ARCHIVOS)) as $sufijo) {
-            if (is_file("{$carpeta}/{$archivo}{$sufijo}")) {
-                unlink("{$carpeta}/{$archivo}{$sufijo}");
-            }
-        }
     }
 }

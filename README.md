@@ -48,10 +48,12 @@ El script local de la Importación de fotos llama a `/admin/api/importaciones/ta
 |---|---|
 | `POST /admin/api/importaciones/takeout` | Abre la Importación (descarta la pendiente anterior y sus archivos). Devuelve `{"id"}` con 201. |
 | `GET …/hashes` | Los hashes que ya tiene cada Código, para no volver a procesar ni subir esos medios. |
-| `POST …/{id}/creaciones/{codigo}` | El conjunto completo de la Creación, en orden (fotos y después Reels), como multipart: `medios[i][tipo]` (`foto` o `reel`), `medios[i][hash]` (sha256 del original) y, solo si el servidor no tiene ese medio, sus archivos: `medios[i][grande]` y `medios[i][miniatura]` (WebP) o `medios[i][video]` (MP4) y `medios[i][poster]` (WebP). Hasta 20 MB por archivo. Volver a subir un Código reemplaza su conjunto. |
-| `POST …/{id}/cerrar` | Arma el plan con el motor y la deja lista para la vista previa del admin. Devuelve el tipo de cada Creación en el plan y sus errores. |
+| `POST …/{id}/creaciones/{codigo}` | El conjunto completo de la Creación, en orden (fotos y después Reels), como multipart: `medios[i][tipo]` (`foto` o `reel`), `medios[i][hash]` (sha256 del original) y, solo si el servidor no tiene ese medio, sus archivos: `medios[i][grande]` y `medios[i][miniatura]` (WebP) o `medios[i][mp4]` (MP4) y `medios[i][poster]` (WebP). Hasta 20 MB por archivo y 100 archivos por pedido (`max_file_uploads`). Volver a subir un Código reemplaza su conjunto. |
+| `POST …/{id}/cerrar` | Arma el plan con el motor y la deja lista para la vista previa del admin. La Importación queda cerrada: ya no recibe subidas (409). Devuelve el tipo de cada Creación en el plan y sus errores. |
 
-Los archivos nuevos esperan en `app/var/takeout/<id>/` hasta que el admin aplica la Importación (pasan a `public/uploads/`) o la descarta o vence (se borran).
+Los archivos nuevos esperan en `app/var/takeout/<id>/` hasta que el admin aplica la Importación (pasan a `public/uploads/` antes de escribir cada Creación) o la descarta o vence (se borran).
+
+`config.php` necesita la clave `takeoutToken` (ver `config.example.php`): un `config.php` local anterior no arranca sin ella.
 
 ## Estructura
 

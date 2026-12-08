@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Importacion\ImportacionNoPendiente;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
 use DomainException;
@@ -38,13 +39,21 @@ final class TakeoutController
     public function subir(Request $request, Response $response, array $args): Response
     {
         $id = (int) $args['id'];
-        if ($error = $this->sinPendiente($response, $id)) {
+        if ($error = $this->noEsDelTakeout($response, $id)) {
             return $error;
         }
 
         $medios = ((array) $request->getParsedBody())['medios'] ?? null;
         try {
-            $aviso = $this->takeout->subir($id, $args['codigo'], $medios, $request->getUploadedFiles()['medios'] ?? []);
+            $aviso = $this->motor->conPendiente($id, function (array $importacion) use ($id, $args, $medios, $request) {
+                if ($importacion['vista_previa']['cerrada'] ?? false) {
+                    throw new ImportacionNoPendiente("La Importación {$id} ya está cerrada: abrí otra para subir más.");
+                }
+
+                return $this->takeout->subir($id, $args['codigo'], $medios, $request->getUploadedFiles()['medios'] ?? []);
+            });
+        } catch (ImportacionNoPendiente $e) {
+            return self::noPendiente($response, $e);
         } catch (DomainException $e) {
             return self::json($response->withStatus(422), ['error' => $e->getMessage()]);
         }
@@ -54,16 +63,20 @@ final class TakeoutController
 
     /**
      * Arma el plan con lo subido (el conjunto de medios de cada Creación es un solo valor) y deja la Importación
-     * lista para la vista previa. Se puede volver a cerrar si después se sube algo más.
+     * cerrada, lista para la vista previa: ya no recibe más subidas. Cerrarla otra vez vuelve a armar el plan.
      */
     public function cerrar(Request $request, Response $response, array $args): Response
     {
         $id = (int) $args['id'];
-        if ($error = $this->sinPendiente($response, $id)) {
+        if ($error = $this->noEsDelTakeout($response, $id)) {
             return $error;
         }
 
-        $this->motor->planear($id, $this->takeout->lectura($id));
+        try {
+            $this->motor->conPendiente($id, fn () => $this->motor->planear($id, $this->takeout->lectura($id)));
+        } catch (ImportacionNoPendiente $e) {
+            return self::noPendiente($response, $e);
+        }
         $plan = array_filter(
             $this->motor->importacion($id)['vista_previa']['creaciones'],
             fn (array $creacion) => $creacion['tipo'] !== Motor::NO_ESTA,
@@ -76,18 +89,20 @@ final class TakeoutController
         ]);
     }
 
-    /** La respuesta de error si la Importación no es del Takeout o ya no está pendiente; null si se puede usar. */
-    private function sinPendiente(Response $response, int $id): ?Response
+    /** La respuesta 404 si la Importación no existe o no es del Takeout; null si lo es. */
+    private function noEsDelTakeout(Response $response, int $id): ?Response
     {
         $importacion = $this->motor->importacion($id);
         if ($importacion === null || $importacion['fuente'] !== Motor::TAKEOUT) {
             return self::json($response->withStatus(404), ['error' => "No existe la Importación del Takeout {$id}."]);
         }
-        if (($this->motor->pendiente(Motor::TAKEOUT)['id'] ?? null) !== $importacion['id']) {
-            return self::json($response->withStatus(409), ['error' => "La Importación {$id} ya no está pendiente: abrí otra."]);
-        }
 
         return null;
+    }
+
+    private static function noPendiente(Response $response, ImportacionNoPendiente $e): Response
+    {
+        return self::json($response->withStatus(409), ['error' => $e->getMessage()]);
     }
 
     private static function json(Response $response, mixed $datos): Response

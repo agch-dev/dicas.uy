@@ -8,6 +8,12 @@ namespace App\Importacion;
 interface Gancho
 {
     /**
+     * Antes de escribir una Creación al aplicar, dentro de su transacción: si lanza, la Creación no se escribe.
+     * Sirve para dejar los archivos en su lugar antes de que el Catálogo los use.
+     */
+    public function alEscribir(int $importacion, string $codigo): void;
+
+    /**
      * Después de escribir las Creaciones aplicadas.
      *
      * @param list<string> $aplicadas Códigos

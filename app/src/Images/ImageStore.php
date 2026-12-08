@@ -66,9 +66,10 @@ final class ImageStore
         return $name;
     }
 
+    /** Borra todas las versiones de un nombre base, también las de un Reel del Takeout ({nombre}.mp4 y {nombre}-poster.webp). */
     public function delete(string $name): void
     {
-        foreach (["{$name}.webp", "{$name}-thumb.webp", "{$name}.jpg"] as $file) {
+        foreach (["{$name}.webp", "{$name}-thumb.webp", "{$name}.jpg", "{$name}.mp4", "{$name}-poster.webp"] as $file) {
             if (is_file("{$this->dir}/{$file}")) {
                 unlink("{$this->dir}/{$file}");
             }

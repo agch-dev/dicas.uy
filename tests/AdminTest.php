@@ -245,7 +245,7 @@ final class AdminTest extends TestCase
     private function pedir(ServerRequestInterface $request): array
     {
         $container = new Container();
-        $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: password_hash('admin', PASSWORD_DEFAULT), migrateToken: ''));
+        $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: password_hash('admin', PASSWORD_DEFAULT), migrateToken: '', takeoutToken: ''));
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
         $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionPendiente));
 
