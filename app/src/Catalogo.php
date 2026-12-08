@@ -157,6 +157,25 @@ final class Catalogo
     }
 
     /**
+     * Las de «También te puede gustar»: hasta `$cuantas` Creaciones Publicadas al azar de la Clasificación principal
+     * de `$creacion`, sin ella. Si no alcanzan, se completa con las secundarias, en el orden de su Clasificación.
+     *
+     * @param array $creacion una Creación de porSlug o porCodigo
+     */
+    public function parecidas(array $creacion, int $cuantas = 4): array
+    {
+        $parecidas = [];
+        $excepto = [$creacion['id']];
+        foreach ($creacion['clasificacion'] as $lugar) {
+            $mas = $this->alAzar($lugar['categoria_slug'], $lugar['subcategoria_slug'], $cuantas - count($parecidas), $excepto);
+            $parecidas = [...$parecidas, ...$mas];
+            $excepto = [...$excepto, ...array_column($mas, 'id')];
+        }
+
+        return $parecidas;
+    }
+
+    /**
      * La Creación con su `clasificacion` (en orden, la primera es la principal) y sus `medios`
      * (primero las fotos y después los Reels). Null si no existe. Incluye las Ocultas.
      */
@@ -290,7 +309,7 @@ final class Catalogo
         $stmt = $this->db->prepare(
             'SELECT cl.posicion,
                 cat.nombre AS categoria, cat.slug AS categoria_slug,
-                sub.nombre AS subcategoria, sub.slug AS subcategoria_slug
+                sub.nombre AS subcategoria, sub.slug AS subcategoria_slug, sub.visible AS subcategoria_visible
              FROM clasificaciones cl
              JOIN categorias cat ON cat.id = cl.categoria_id
              LEFT JOIN subcategorias sub ON sub.id = cl.subcategoria_id

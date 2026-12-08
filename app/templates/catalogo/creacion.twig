@@ -1,0 +1,113 @@
+{% extends 'layouts/sitio.twig' %}
+
+{% set principal = creacion.clasificacion|first %}
+{% set sinStock = creacion.disponibilidad == 'sin_stock' %}
+{% set etiquetas = {
+  disponible: { texto: 'Disponible', clases: 'bg-[#2E7D4F]/10 text-[#2E7D4F]' },
+  por_encargo: { texto: 'Por encargo', clases: 'bg-acento/10 text-acento' },
+  sin_stock: { texto: 'Sin stock', clases: 'bg-tinta-suave/10 text-tinta-suave' },
+} %}
+{% set etiqueta = etiquetas[creacion.disponibilidad] %}
+
+{% block scripts %}<script defer src="{{ base }}/assets/vendor/alpine-3.17.6.min.js"></script>{% endblock %}
+
+{% block title %}{{ creacion.nombre }} · Catálogo · {{ sitio.nombre }}{% endblock %}
+
+{% block content %}
+  {% set separador %}<span class="hidden text-tinta-suave lg:block [&_.icono]:size-3.5">{{ icono('chevron-right') }}</span>{% endset %}
+  {% set enCategoria = base ~ '/catalogo/' ~ principal.categoria_slug %}
+
+  <div class="mx-auto box-content max-w-sitio pb-10 lg:px-(--margen) lg:pt-12 lg:pb-24">
+    {# En escritorio: Inicio › Catálogo › Categoría › Creación. En celular: Categoría › Subcategoría. #}
+    <nav aria-label="Migas" class="px-4 py-3.5 text-[13px] text-tinta-suave lg:px-0 lg:pt-0 lg:pb-8 lg:text-sm">
+      <ol class="flex flex-wrap items-center gap-2">
+        <li class="hidden items-center gap-2 lg:flex"><a href="{{ base }}/" class="hover:underline">Inicio</a></li>
+        <li class="hidden items-center gap-2 lg:flex">{{ separador }}<a href="{{ base }}/catalogo" class="hover:underline">Catálogo</a></li>
+        <li class="flex items-center gap-2">{{ separador }}<a href="{{ enCategoria }}" class="hover:underline">{{ principal.categoria }}</a></li>
+        {% if principal.subcategoria_slug %}
+          <li class="flex items-center gap-2 lg:hidden">
+            <span aria-hidden="true">›</span>
+            {% if principal.subcategoria_visible %}
+              <a href="{{ enCategoria }}/{{ principal.subcategoria_slug }}" class="hover:underline">{{ principal.subcategoria }}</a>
+            {% else %}
+              {{ principal.subcategoria }}
+            {% endif %}
+          </li>
+        {% endif %}
+        <li class="hidden items-center gap-2 lg:flex">{{ separador }}<span aria-current="page" class="font-semibold text-tinta">{{ creacion.nombre }}</span></li>
+      </ol>
+    </nav>
+
+    <div class="lg:grid lg:grid-cols-[minmax(0,700fr)_minmax(0,508fr)] lg:items-start lg:gap-18">
+      {% include 'catalogo/galeria.twig' %}
+
+      <div class="flex flex-col gap-3.5 px-4 pt-5 pb-2 lg:gap-7 lg:p-0 lg:pt-2">
+        <div class="flex flex-col gap-3.5 lg:gap-3">
+          <p data-campo="disponibilidad" class="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-[5px] text-xs font-semibold lg:px-3 lg:py-1.5 lg:text-[13px] {{ etiqueta.clases }}">
+            <span class="size-[7px] rounded-full bg-current" aria-hidden="true"></span>{{ etiqueta.texto }}
+          </p>
+          <h1 data-campo="nombre" class="text-[34px] leading-[1.1] lg:text-[52px] lg:leading-[1.05] lg:tracking-[-1px]">{{ creacion.nombre }}</h1>
+          {% if creacion.descripcion_corta|trim is not empty %}
+            <p data-campo="descripcion-corta" class="leading-[1.45] text-tinta-suave lg:text-[19px]">{{ creacion.descripcion_corta }}</p>
+          {% endif %}
+        </div>
+
+        <div class="flex flex-col gap-3 rounded-[10px] bg-papel p-[18px] lg:gap-4 lg:rounded-lg lg:p-6">
+          {% if creacion.precio|trim is not empty %}
+            <div data-campo="precio" class="flex flex-col gap-3 lg:gap-0.5">
+              <p class="text-[13px] text-tinta-suave lg:text-sm">Precio</p>
+              <p data-texto class="text-[30px] leading-[1.3] font-bold whitespace-pre-line lg:font-titulos lg:text-[40px] lg:leading-[1.22] lg:font-medium">{{ creacion.precio|trim }}</p>
+            </div>
+          {% endif %}
+          <a data-campo="whatsapp" href="{{ sitio.whatsappUrl(creacion.nombre ~ ' (' ~ creacion.codigo ~ ')') }}" target="_blank" rel="noopener"
+             class="flex h-[52px] items-center justify-center gap-2.5 rounded-full font-semibold lg:h-auto lg:gap-3 lg:px-7 lg:py-5 lg:text-lg [&_.icono]:size-5 lg:[&_.icono]:size-[22px] {{ sinStock ? 'text-[#1E8A4A] shadow-[inset_0_0_0_2px_#25A35A] hover:bg-[#25A35A]/10' : 'bg-[#25A35A] text-white hover:bg-[#1E8A4A]' }}">
+            {{ icono('brand-whatsapp') }}{{ sinStock ? 'Consultar si vuelve a haber' : 'Consultar por WhatsApp' }}
+          </a>
+          <p data-campo="entrega" class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
+            <span class="hidden lg:inline">Se abre WhatsApp con un mensaje listo con el nombre y el Código.</span>
+            Retiro en Malvín o envío a todo el país · <a href="{{ base }}/catalogo#como-comprar" class="hover:underline">Cómo comprar →</a>
+          </p>
+        </div>
+
+        {% if creacion.descripcion_larga|trim is not empty %}
+          <div data-campo="descripcion-larga" class="flex flex-col gap-[1lh] text-[15px] leading-[1.55] text-tinta-suave lg:text-lg lg:leading-[1.6]">
+            {% for parrafo in creacion.descripcion_larga|trim|replace({"\r\n": "\n"})|split("\n\n") %}
+              {% if parrafo|trim is not empty %}<p>{{ parrafo|trim|nl2br }}</p>{% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="flex flex-col gap-3">
+          {% if creacion.medidas|trim is not empty %}
+            <div data-campo="medidas" class="flex flex-col gap-1 border-y border-linea py-3 lg:flex-row lg:gap-6 lg:border-t-0 lg:py-3.5">
+              <p class="text-sm font-semibold lg:w-[120px] lg:shrink-0 lg:text-base">Medidas</p>
+              <p data-texto class="text-sm whitespace-pre-line text-tinta-suave lg:text-base">{{ creacion.medidas|trim }}</p>
+            </div>
+          {% endif %}
+          <p class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
+            Cada pieza es artesanal y puede variar · <a href="{{ base }}/catalogo#sobre" class="hover:underline">Sobre nuestras creaciones →</a>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    {% if parecidas %}
+      {# Las Subcategorías no visibles no tienen lista propia: «Ver más» va a su Categoría #}
+      {% set conSubcategoria = principal.subcategoria_slug and principal.subcategoria_visible %}
+      <section data-parecidas class="flex flex-col gap-3.5 px-4 pt-6 lg:gap-7 lg:px-0 lg:pt-24">
+        <div class="flex flex-col gap-1 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+          <h2 class="text-[26px] leading-tight lg:text-4xl">También te puede gustar</h2>
+          <a data-ver-mas href="{{ enCategoria }}{{ conSubcategoria ? '/' ~ principal.subcategoria_slug }}"
+             class="flex items-center gap-2 text-[15px] font-semibold text-acento hover:underline lg:text-base [&_.icono]:size-[18px]">
+            Ver más en {{ conSubcategoria ? principal.subcategoria : principal.categoria }}{{ icono('arrow-right') }}
+          </a>
+        </div>
+        <ul class="grid grid-cols-2 gap-x-3 gap-y-3.5 lg:grid-cols-4 lg:gap-8">
+          {% for parecida in parecidas %}
+            <li>{% include 'catalogo/tarjeta.twig' with { creacion: parecida, categoria: principal.categoria_slug } only %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

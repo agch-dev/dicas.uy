@@ -46,8 +46,9 @@ final class Sitio
         return 'https://www.instagram.com/' . $this->instagram . '/';
     }
 
-    public function whatsappUrl(): string
+    /** @param string $consulta lo que se agrega al final del mensaje (por ejemplo, el nombre y el Código de una Creación) */
+    public function whatsappUrl(string $consulta = ''): string
     {
-        return 'https://wa.me/' . $this->whatsappNumero . '?text=' . rawurlencode($this->whatsappMensaje);
+        return 'https://wa.me/' . $this->whatsappNumero . '?text=' . rawurlencode($this->whatsappMensaje . $consulta);
     }
 }
