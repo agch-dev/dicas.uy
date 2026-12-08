@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
+use App\Http\Controllers\FeriaController;
 use App\Http\Controllers\MigrateController;
 use App\Http\Middleware\CsrfMiddleware;
 use App\Http\Middleware\RequireAdmin;
@@ -17,6 +18,7 @@ return function (App $app): void {
     $app->get('/catalogo', [CatalogoController::class, 'index']);
     // `producto` queda reservado para el detalle (/catalogo/producto/{slug}): no es una Categoría
     $app->get('/catalogo/{categoria:(?!producto(?:/|$))[a-z0-9-]+}[/{subcategoria:[a-z0-9-]+}]', [CatalogoController::class, 'categoria']);
+    $app->get('/feria.ics', [FeriaController::class, 'calendario']);
 
     // Admin (los middleware corren de abajo hacia arriba: sesión → CSRF → login)
     $app->group('/admin', function (RouteCollectorProxy $admin) {

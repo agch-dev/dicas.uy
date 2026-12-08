@@ -1,0 +1,2 @@
+# Los .ics de prueba llevan saltos CRLF: que git no los toque
+tests/fixtures/*.ics -text
