@@ -1,11 +1,11 @@
 {#
   Aviso de Importación pendiente, arriba del listado de Creaciones (frames «Admin – Creaciones» y «Admin Mobile –
-  Creaciones»): uno por fuente. Sale de navegacion.importacionesPendientes (ver VistaPrevia::aviso), así cualquier
+  Creaciones»): uno por fuente. Sale de navegacion.importacionesPendientes (ver VistaPrevia::avisos), así cualquier
   pantalla de Creaciones lo incluye sin pedir nada: {% include 'admin/importacion/aviso-pendiente.twig' %}
   Un Takeout que el script todavía está subiendo se avisa, pero no se puede revisar hasta que termine.
 #}
 {% for aviso in navegacion.importacionesPendientes %}
-  {% set nombre = aviso.fuente == 'takeout' ? 'fotos (Takeout)' : aviso.archivo %}
+  {% set nombre = aviso.nombre %}
   {% set continuar = base ~ '/admin/creaciones/importacion?fuente=' ~ aviso.fuente %}
   {% set seleccionadas = aviso.seleccionadas ~ (aviso.seleccionadas == 1 ? ' Creación seleccionada' : ' Creaciones seleccionadas') %}
   {% set por_elegir = aviso.por_elegir == 0 ? 'ninguna Discrepancia por elegir' : aviso.por_elegir ~ (aviso.por_elegir == 1 ? ' Discrepancia por elegir' : ' Discrepancias por elegir') %}

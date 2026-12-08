@@ -1,7 +1,8 @@
 {#
   La Importación pendiente de una fuente (ImportacionController::vistaPrevia). Frame «Admin – Importación (vista
   previa)» de dicas.pen; solo de computadora: en el celular solo tiene que poder usarse.
-  Recibe `fuente`, `filtro`, `importacion` (null si no hay pendiente), `subida`, `la_fuente`, `contadores`, `grupos`,
+  Recibe `fuente`, `fuentes` (los textos de cada una, Fuente::TEXTOS), `filtro`, `importacion` (null si no hay
+  pendiente), `nombre`, `subida`, `contadores`, `grupos`,
   `avisos_sueltos` y `resumen` (de VistaPrevia), `otras_pendientes` (las fuentes que también tienen una) y `anteriores`.
   Cada casilla y cada elección de una Discrepancia se guarda en el momento (admin-importacion.js); «Aplicar» usa lo
   guardado.
@@ -10,21 +11,20 @@
 {% import 'admin/componentes.twig' as ui %}
 
 {% set url = base ~ '/admin/creaciones/importacion' %}
-{% set nombre = fuente == 'takeout' ? 'fotos (Takeout)' : importacion.archivo ?? '' %}
 {% set titulo = importacion ? 'Importación de ' ~ nombre : 'Importación' %}
 {% set volver = { href: base ~ '/admin/creaciones', texto: 'Creaciones' } %}
 {% set encabezado = false %}
 {% set cerrada = resumen.cerrada ?? false %}
-{% set tomar = la_fuente == 'el Takeout' ? 'el Takeout' : 'la planilla' %}
+{% set textos = fuentes[fuente] %}
 
 {% block content %}
   {% include 'admin/importacion/arriba.twig' with { activa: 'Pendiente' } %}
 
   <div class="flex flex-wrap items-center gap-1.5">
     <nav class="fuentes" aria-label="Fuente">
-      {% for valor, f in { planilla: { texto: 'Planilla', icono: 'file-spreadsheet' }, takeout: { texto: 'Fotos (Takeout)', icono: 'library-photo' } } %}
+      {% for valor, f in fuentes %}
         <a href="{{ url }}?fuente={{ valor }}" class="fuente"{% if valor == fuente %} aria-current="page"{% endif %}>
-          {{- icono(f.icono) }}{{ f.texto -}}
+          {{- icono(f.icono) }}{{ f.etiqueta -}}
           {% if valor in otras_pendientes %}<span class="fuente-pendiente" title="Tiene una Importación pendiente"></span>{% endif -%}
         </a>
       {% endfor %}
@@ -37,7 +37,7 @@
   {% if not importacion %}
     <header class="flex flex-col gap-1">
       <h1 class="font-titulos text-[26px] leading-tight font-medium lg:text-[30px]">Importación</h1>
-      <p class="text-[13px] text-tinta-suave">No hay ninguna Importación {{ fuente == 'takeout' ? 'de fotos' : 'de la planilla' }} pendiente.</p>
+      <p class="text-[13px] text-tinta-suave">No hay ninguna Importación {{ textos.de }} pendiente.</p>
     </header>
     {% if fuente == 'planilla' %}
       {% include 'admin/importacion/formulario.twig' %}
@@ -88,7 +88,7 @@
 
       {% if avisos_sueltos %}
         <section class="tarjeta gap-1.5">
-          <h2 class="text-[13px] font-semibold">Avisos de {{ la_fuente }}</h2>
+          <h2 class="text-[13px] font-semibold">Avisos {{ textos.de }}</h2>
           {% for codigo, avisos in avisos_sueltos %}
             <p class="text-[13px] text-aviso"><span class="font-mono">{{ codigo }}</span>: {{ avisos|join(' ') }}</p>
           {% endfor %}
@@ -106,7 +106,7 @@
           <span class="flex-1"></span>
           <span class="text-tinta-suave">Discrepancias:</span>
           <button type="button" class="boton-masivo" data-todas-eleccion="mantener">Mantener todo lo actual</button>
-          <button type="button" class="boton-masivo" data-todas-eleccion="fuente">Tomar todo {{ fuente == 'takeout' ? 'del Takeout' : 'de la planilla' }}</button>
+          <button type="button" class="boton-masivo" data-todas-eleccion="fuente">Tomar todo {{ textos.de }}</button>
         {% endif %}
       </div>
       <p class="mensaje error" role="alert" data-error-seleccion hidden></p>
@@ -134,7 +134,7 @@
                     <fieldset class="eleccion">
                       <legend class="sr-only">Qué hacer con {{ fila.codigo }}</legend>
                       <label><input type="radio" name="eleccion[{{ fila.codigo }}]" value="mantener"{% if not fila.discrepancia.tomar_la_fuente %} checked{% endif %}><span>Mantener lo actual</span></label>
-                      <label><input type="radio" name="eleccion[{{ fila.codigo }}]" value="fuente"{% if fila.discrepancia.tomar_la_fuente %} checked{% endif %}><span>Tomar {{ tomar }}</span></label>
+                      <label><input type="radio" name="eleccion[{{ fila.codigo }}]" value="fuente"{% if fila.discrepancia.tomar_la_fuente %} checked{% endif %}><span>Tomar {{ textos.la }}</span></label>
                     </fieldset>
                   {% endif %}
                 </div>
@@ -156,7 +156,7 @@
                           <th scope="col">Campo</th>
                           <th scope="col">Último importado</th>
                           <th scope="col">Actual</th>
-                          <th scope="col">En {{ fuente == 'takeout' ? 'el Takeout' : 'la planilla' }}</th>
+                          <th scope="col">En {{ textos.la }}</th>
                         </tr>
                       </thead>
                       <tbody>

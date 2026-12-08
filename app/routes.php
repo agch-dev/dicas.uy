@@ -45,7 +45,7 @@ return function (App $app): void {
             $private->get('/creaciones/importacion/subir', [ImportacionController::class, 'formulario'])->setName('admin.creaciones.importacion.subir');
             $private->post('/creaciones/importacion/subir', [ImportacionController::class, 'subir'])->setName('admin.creaciones.importacion.subida');
             $private->get('/creaciones/importacion/anteriores', [ImportacionController::class, 'anteriores'])->setName('admin.creaciones.importacion.anteriores');
-            $private->get('/creaciones/importacion/{id:[0-9]+}', [ImportacionController::class, 'una'])->setName('admin.creaciones.importacion.una');
+            $private->get('/creaciones/importacion/{id:[0-9]+}', [ImportacionController::class, 'ver'])->setName('admin.creaciones.importacion.ver');
             $private->post('/creaciones/importacion/{id:[0-9]+}/seleccion', [ImportacionController::class, 'seleccion'])->setName('admin.creaciones.importacion.seleccion');
             $private->post('/creaciones/importacion/{id:[0-9]+}/aplicar', [ImportacionController::class, 'aplicar'])->setName('admin.creaciones.importacion.aplicar');
             $private->post('/creaciones/importacion/{id:[0-9]+}/descartar', [ImportacionController::class, 'descartar'])->setName('admin.creaciones.importacion.descartar');

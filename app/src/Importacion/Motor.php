@@ -49,9 +49,16 @@ final class Motor
     /** Los tipos de las Creaciones que se pueden elegir para aplicar: con las demás, aplicar no hace nada. */
     public const ELEGIBLES = [self::NUEVA, self::ACTUALIZA, self::DISCREPANCIA];
 
-    /** Una Importación pendiente vence a las 24 horas. */
-    public const VIGENCIA_HORAS = 24;
-    private const VENCIO = 'created_at < NOW() - INTERVAL ' . self::VIGENCIA_HORAS . ' HOUR';
+    /** Una Importación pendiente vence a las 24 horas. La regla está solo acá: VENCIO y PLAZOS la usan. */
+    private const VIGENCIA = 'created_at + INTERVAL 24 HOUR';
+    private const VENCIO = self::VIGENCIA . ' < NOW()';
+
+    /** Hace cuántos minutos se subió, en cuántos vence y si ya venció, según el reloj de la base. */
+    private const PLAZOS = 'TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS minutos, TIMESTAMPDIFF(MINUTE, NOW(), '
+        . self::VIGENCIA . ') AS vence_en, ' . self::VENCIO . ' AS vencio';
+
+    /** El resumen de la selección que se guarda en columnas, para el aviso y la navegación (ver resumenDeSeleccion). */
+    private const RESUMEN = ['elegibles', 'seleccionadas', 'por_elegir', 'cerrada'];
 
     /** Lo del plan de una Creación que se vuelve a calcular y comparar al aplicar: lo que hace con lo que trae la fuente. */
     private const VERIFICADO = ['tipo', 'valores', 'actuales'];
@@ -98,8 +105,9 @@ final class Motor
             if ($anterior !== false) {
                 $this->db->prepare("UPDATE importaciones SET estado = 'descartada' WHERE id = ?")->execute([$anterior]);
             }
-            $this->db->prepare('INSERT INTO importaciones (fuente, archivo, autor, vista_previa) VALUES (?, ?, ?, ?)')
-                ->execute([$fuente, $archivo, $autor, Valores::json($vistaPrevia)]);
+            $this->db->prepare(
+                'INSERT INTO importaciones (fuente, archivo, autor, vista_previa, ' . implode(', ', self::RESUMEN) . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([$fuente, $archivo, $autor, Valores::json($vistaPrevia), ...array_map('intval', array_values(self::resumenDeSeleccion($vistaPrevia)))]);
 
             return [(int) $this->db->lastInsertId(), $anterior === false ? null : (int) $anterior];
         });
@@ -160,20 +168,86 @@ final class Motor
     }
 
     /**
+     * Cambia la selección de la Importación pendiente con lo que se marcó en la vista previa: se marcan o desmarcan
+     * solo las Creaciones que se pueden elegir, y se toma la fuente o se mantiene lo actual solo en las que están en
+     * Discrepancia (que quedan decididas). Lo demás se ignora.
+     *
+     * @param list<string> $marcar Códigos
+     * @return array{elegibles: int, seleccionadas: int, por_elegir: int, cerrada: bool} ver resumenDeSeleccion
+     * @throws ImportacionNoPendiente si ya no está pendiente
+     */
+    public function cambiarSeleccion(int $id, array $marcar, array $desmarcar, array $tomar, array $mantener): array
+    {
+        return $this->enTransaccion(function () use ($id, $marcar, $desmarcar, $tomar, $mantener) {
+            $vistaPrevia = $this->bloquearPendiente($id)['vista_previa'];
+            $seleccion = $vistaPrevia['seleccion'];
+            $elegibles = self::codigos($vistaPrevia['creaciones'], self::ELEGIBLES);
+            $discrepancias = self::codigos($vistaPrevia['creaciones'], [self::DISCREPANCIA]);
+            $tomar = array_intersect($tomar, $discrepancias);
+            $mantener = array_intersect($mantener, $discrepancias);
+
+            $vistaPrevia['seleccion'] = self::seleccion(
+                array_diff([...$seleccion['elegidas'], ...array_intersect($marcar, $elegibles)], array_intersect($desmarcar, $elegibles)),
+                array_diff([...$seleccion['tomar_la_fuente'], ...$tomar], $mantener),
+                [...$seleccion['decididas'] ?? [], ...$tomar, ...$mantener],
+            );
+            $this->guardarVistaPrevia($id, $vistaPrevia);
+
+            return self::resumenDeSeleccion($vistaPrevia);
+        });
+    }
+
+    /**
+     * Cuántas Creaciones se pueden elegir y cuántas están elegidas, cuántas Discrepancias elegidas faltan decidir
+     * y si la Importación ya tiene plan. Se guarda en columnas cada vez que cambia la `vista_previa`.
+     *
+     * @return array{elegibles: int, seleccionadas: int, por_elegir: int, cerrada: bool}
+     */
+    public static function resumenDeSeleccion(array $vistaPrevia): array
+    {
+        $elegidas = array_intersect($vistaPrevia['seleccion']['elegidas'], self::codigos($vistaPrevia['creaciones'], self::ELEGIBLES));
+
+        return [
+            'elegibles' => count(self::codigos($vistaPrevia['creaciones'], self::ELEGIBLES)),
+            'seleccionadas' => count($elegidas),
+            'por_elegir' => count(array_diff(
+                array_intersect($elegidas, self::codigos($vistaPrevia['creaciones'], [self::DISCREPANCIA])),
+                $vistaPrevia['seleccion']['decididas'] ?? [],
+            )),
+            'cerrada' => (bool) ($vistaPrevia['cerrada'] ?? false),
+        ];
+    }
+
+    /**
+     * Los Códigos del plan de esos tipos, en el orden del plan.
+     *
+     * @param array<string, array> $creaciones el plan (`vista_previa.creaciones`)
+     * @param list<string> $tipos
+     * @return list<string>
+     */
+    public static function codigos(array $creaciones, array $tipos): array
+    {
+        return array_map('strval', array_keys(array_filter($creaciones, fn (array $plan) => in_array($plan['tipo'], $tipos, true))));
+    }
+
+    /**
      * Aplica la Importación pendiente a las Creaciones elegidas. En las que están en Discrepancia se mantiene lo
      * actual, salvo en las de `$tomarLaFuente`, y la elección vale para todos sus valores en conflicto.
      * Cada Creación se vuelve a calcular antes de escribirla, en su propia transacción: si cambió algo de lo que
      * trae la fuente desde la vista previa, o si tiene un error, se saltea con su motivo y el resto se aplica igual.
      * Un Takeout que todavía no se cerró no se aplica: se están subiendo sus medios.
+     * Sin `$elegidas`, aplica la selección guardada, leída con la Importación ya bloqueada: así incluye todo lo que
+     * se guardó antes de aplicar.
      *
-     * @param list<string> $elegidas Códigos
-     * @param list<string> $tomarLaFuente Códigos
+     * @param ?list<string> $elegidas Códigos; null para la selección guardada
+     * @param ?list<string> $tomarLaFuente Códigos; null para los de la selección guardada
      * @return array{creadas: int, actualizadas: int, en_discrepancia: int, con_errores: int, salteadas: array<string, string>}
      */
-    public function aplicar(int $id, array $elegidas, array $tomarLaFuente = []): array
+    public function aplicar(int $id, ?array $elegidas = null, ?array $tomarLaFuente = null): array
     {
         $this->vencer();
-        // Pasa a `aplicando` antes de escribir: otro aplicar ya no la encuentra pendiente, y no puede vencer
+        // Pasa a `aplicando` antes de escribir: otro aplicar ya no la encuentra pendiente, no puede vencer
+        // y ya no se le cambia la selección
         $importacion = $this->enTransaccion(function () use ($id) {
             $importacion = $this->bloquearPendiente($id);
             if (!($importacion['vista_previa']['cerrada'] ?? false)) {
@@ -184,6 +258,8 @@ final class Motor
             return $importacion;
         });
         $vistaPrevia = $importacion['vista_previa'];
+        $elegidas ??= $vistaPrevia['seleccion']['elegidas'];
+        $tomarLaFuente ??= $vistaPrevia['seleccion']['tomar_la_fuente'];
         $vistaPrevia['seleccion'] = self::seleccion($elegidas, $tomarLaFuente, $vistaPrevia['seleccion']['decididas'] ?? []);
         $antes = $this->traidosAntes($importacion['fuente']);
 
@@ -322,6 +398,30 @@ final class Motor
     }
 
     /**
+     * Lo que necesitan el aviso de Creaciones y la navegación de cada Importación pendiente que no venció, sin la
+     * `vista_previa`: id, fuente, archivo, los plazos (minutos, vence_en) y el resumen de la selección.
+     *
+     * @return list<array>
+     */
+    public function avisos(): array
+    {
+        $filas = $this->db->query(
+            'SELECT id, fuente, archivo, ' . implode(', ', self::RESUMEN) . ', ' . self::PLAZOS . "
+             FROM importaciones
+             WHERE estado = 'pendiente' AND NOT (" . self::VENCIO . ')
+             ORDER BY fuente'
+        )->fetchAll();
+
+        return array_map(fn (array $fila) => ['cerrada' => (bool) $fila['cerrada']] + $fila, $filas);
+    }
+
+    /** Cuántas Importaciones ya no están pendientes (ver anteriores). */
+    public function cuantasAnteriores(): int
+    {
+        return (int) $this->db->query("SELECT COUNT(*) FROM importaciones WHERE estado <> 'pendiente' OR " . self::VENCIO)->fetchColumn();
+    }
+
+    /**
      * Las Importaciones que ya no están pendientes (aplicadas, descartadas o vencidas), de la más nueva a la más
      * vieja, con su resumen y sin la `vista_previa`. `salteadas` es cuántas Creaciones se saltearon al aplicar.
      */
@@ -337,12 +437,12 @@ final class Motor
     }
 
     /**
-     * La Importación con su `vista_previa` decodificada y `minutos`: hace cuántos se subió (según el reloj de la base,
-     * el mismo con que vence). Null si no existe.
+     * La Importación con su `vista_previa` decodificada y sus plazos: `minutos` desde que se subió, `vence_en`
+     * (minutos) y `vencio`, según el reloj de la base. Null si no existe.
      */
     public function importacion(int $id): ?array
     {
-        $stmt = $this->db->prepare('SELECT *, TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS minutos FROM importaciones WHERE id = ?');
+        $stmt = $this->db->prepare('SELECT *, ' . self::PLAZOS . ' FROM importaciones WHERE id = ?');
         $stmt->execute([$id]);
         $importacion = $stmt->fetch();
 
@@ -350,6 +450,7 @@ final class Motor
             return null;
         }
         $importacion['vista_previa'] = json_decode($importacion['vista_previa'], true, flags: JSON_THROW_ON_ERROR);
+        $importacion['vencio'] = (bool) $importacion['vencio'];
 
         return $importacion;
     }
@@ -390,7 +491,7 @@ final class Motor
             'avisos' => $lectura['avisos'],
             'fuente' => $lectura['creaciones'],
             'seleccion' => self::seleccion(
-                array_map('strval', array_keys(array_filter($creaciones, fn (array $plan) => in_array($plan['tipo'], self::ELEGIBLES, true)))),
+                self::codigos($creaciones, self::ELEGIBLES),
                 [],
             ),
             'cerrada' => $cerrada,
@@ -598,7 +699,8 @@ final class Motor
 
     private function guardarVistaPrevia(int $id, array $vistaPrevia): void
     {
-        $this->db->prepare('UPDATE importaciones SET vista_previa = ? WHERE id = ?')->execute([Valores::json($vistaPrevia), $id]);
+        $this->db->prepare('UPDATE importaciones SET vista_previa = ?, ' . implode(' = ?, ', self::RESUMEN) . ' = ? WHERE id = ?')
+            ->execute([Valores::json($vistaPrevia), ...array_map('intval', array_values(self::resumenDeSeleccion($vistaPrevia))), $id]);
     }
 
     private function gancho(string $fuente): ?Gancho

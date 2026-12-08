@@ -1,6 +1,7 @@
 // Vista previa de la Importación (admin/importacion/vista-previa.twig): cada casilla y cada elección de una
 // Discrepancia se guarda en el momento en la Importación pendiente (marcar[], desmarcar[], tomar[], mantener[]),
 // y se actualizan las seleccionadas. La casilla de arriba elige todas las que deja ver el filtro.
+// «Aplicar» espera a que se guarde todo.
 (() => {
   const lista = document.querySelector('[data-seleccion]');
   if (!lista) return;
@@ -65,6 +66,18 @@
     radios.forEach((r) => { r.checked = true; });
     if (radios.length) guardar({ [valor === 'fuente' ? 'tomar' : 'mantener']: radios.map(codigo) });
   }));
+
+  // «Aplicar» usa la selección guardada: antes de mandarlo, se espera a que terminen de guardarse las últimas
+  // casillas y elecciones. Si alguna no se pudo guardar, no se aplica.
+  const aplicar = document.getElementById('aplicar');
+  aplicar?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boton = document.querySelector('[data-aplicar]');
+    boton.disabled = true;
+    await cola;
+    if (error.hidden) aplicar.submit();
+    else boton.disabled = false;
+  });
 
   actualizarTodas();
 })();

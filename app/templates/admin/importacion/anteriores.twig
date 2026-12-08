@@ -1,6 +1,6 @@
 {#
   Importaciones anteriores (ImportacionController::anteriores): aplicadas, descartadas y vencidas, con su resumen.
-  No están dibujadas: usan la tabla del marco. Recibe `importaciones` (Motor::anteriores, con `subida`).
+  No están dibujadas: usan la tabla del marco. Recibe `importaciones` (Motor::anteriores, con `nombre` y `subida`).
 #}
 {% extends 'layouts/admin.twig' %}
 {% import 'admin/componentes.twig' as ui %}
@@ -23,7 +23,7 @@
         <tbody>
           {% for i in importaciones %}
             <tr>
-              <td class="font-semibold"><a href="{{ base }}/admin/creaciones/importacion/{{ i.id }}">{{ i.fuente == 'takeout' ? 'Fotos (Takeout)' : i.archivo }}</a></td>
+              <td class="font-semibold"><a href="{{ base }}/admin/creaciones/importacion/{{ i.id }}">{{ i.nombre }}</a></td>
               <td class="text-tinta-suave">{{ i.subida }}</td>
               <td>{{ ui.pill(estados[i.estado][0], estados[i.estado][1]) }}</td>
               <td>{{ i.creadas }}</td>

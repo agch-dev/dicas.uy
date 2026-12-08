@@ -29,7 +29,7 @@ final class AdminTest extends TestCase
 {
     private int $totalCreaciones = 156;
 
-    /** @var list<array> los avisos de las Importaciones pendientes (ver VistaPrevia::aviso) */
+    /** @var list<array> los avisos de las Importaciones pendientes (ver VistaPrevia::avisos) */
     private array $importacionesPendientes = [];
 
     protected function setUp(): void
@@ -87,7 +87,7 @@ final class AdminTest extends TestCase
     public function testConUnaImportacionPendienteCreacionesLoAvisaYElMenuLlevaUnPunto(): void
     {
         $this->importacionesPendientes = [[
-            'id' => 1, 'fuente' => 'planilla', 'archivo' => 'catalogo.ods', 'seleccionadas' => 3, 'elegibles' => 3,
+            'id' => 1, 'fuente' => 'planilla', 'nombre' => 'catalogo.ods', 'seleccionadas' => 3, 'elegibles' => 3,
             'por_elegir' => 0, 'hace' => 'hace 2 horas', 'vence' => 'en 22 horas', 'cerrada' => true,
         ]];
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Importacion\VistaPrevia;
+use App\Formato;
 use Closure;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -28,7 +28,7 @@ final class CreacionesController
         return $this->view->render($response, 'admin/creaciones.twig', [
             'importaciones_aplicadas' => [
                 'cantidad' => count($aplicadas),
-                'ultima' => $aplicadas !== [] ? VistaPrevia::fechaCorta($aplicadas[0]['created_at']) : null,
+                'ultima' => $aplicadas !== [] ? Formato::fechaCorta($aplicadas[0]['created_at']) : null,
             ],
         ]);
     }

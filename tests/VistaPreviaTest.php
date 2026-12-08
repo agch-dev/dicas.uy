@@ -121,7 +121,7 @@ final class VistaPreviaTest extends TestCase
 
     public function testElResumenCuentaLasSeleccionadasYLasDiscrepanciasPorElegir(): void
     {
-        $importacion = $this->importacion($this->plan(), minutos: 125);
+        $importacion = $this->importacion($this->plan(), minutos: 125, venceEn: 1315);
         $importacion['vista_previa']['seleccion'] = ['elegidas' => ['ACC-001', 'ACC-002', 'ACC-020'], 'tomar_la_fuente' => [], 'decididas' => []];
 
         $resumen = (new VistaPrevia($importacion))->resumen();
@@ -135,35 +135,6 @@ final class VistaPreviaTest extends TestCase
 
         $importacion['vista_previa']['seleccion']['decididas'] = ['ACC-001'];
         $this->assertSame(0, (new VistaPrevia($importacion))->resumen()['por_elegir']);
-    }
-
-    public function testElAvisoDeUnaPendienteLaIdentificaYLaResume(): void
-    {
-        $aviso = $this->vista()->aviso();
-
-        $this->assertSame(['id' => 9, 'fuente' => 'planilla', 'archivo' => 'catalogo.ods'], array_slice($aviso, 0, 3));
-        $this->assertSame(1, $aviso['seleccionadas']);
-        $this->assertSame('hace 5 minutos', $aviso['hace']);
-    }
-
-    public function testLasFechasSeEscribenEnCastellano(): void
-    {
-        $this->assertSame('14 dic 2026, 11:20', VistaPrevia::fechaYHora('2026-12-14 11:20:00'));
-        $this->assertSame('2 set', VistaPrevia::fechaCorta('2026-09-02 08:00:00'));
-    }
-
-    public function testElegirCambiaLaSeleccionSoloEnLasQueCorresponde(): void
-    {
-        $vista = $this->vista();
-
-        $this->assertSame(
-            ['elegidas' => ['ACC-001', 'ACC-002'], 'tomar_la_fuente' => ['ACC-001'], 'decididas' => ['ACC-001']],
-            $vista->elegir(marcar: ['ACC-002', 'ACC-020', 'NO-EXISTE'], desmarcar: [], tomar: ['ACC-001', 'ACC-003'], mantener: []),
-        );
-        $this->assertSame(
-            ['elegidas' => [], 'tomar_la_fuente' => [], 'decididas' => ['ACC-001']],
-            $vista->elegir(marcar: [], desmarcar: ['ACC-001'], tomar: [], mantener: ['ACC-001']),
-        );
     }
 
     /** @return array<string, array> las filas por Código */
@@ -207,7 +178,7 @@ final class VistaPreviaTest extends TestCase
         return ['decision' => 'sobrescribe', 'ultimo_importado' => $actual, 'actual' => $actual, 'origen_actual' => 'importacion', 'fecha_actual' => '2026-12-01 10:00:00', 'fuente' => $fuente];
     }
 
-    private function importacion(array $creaciones, string $fuente = 'planilla', int $minutos = 5): array
+    private function importacion(array $creaciones, string $fuente = 'planilla', int $minutos = 5, int $venceEn = 1435): array
     {
         return [
             'id' => 9,
@@ -215,6 +186,7 @@ final class VistaPreviaTest extends TestCase
             'archivo' => $fuente === 'planilla' ? 'catalogo.ods' : null,
             'created_at' => '2026-12-14 11:20:00',
             'minutos' => $minutos,
+            'vence_en' => $venceEn,
             'vista_previa' => [
                 'creaciones' => $creaciones,
                 'avisos' => ['ACC-002' => ['Sin Principal: se toma la primera fila.']],

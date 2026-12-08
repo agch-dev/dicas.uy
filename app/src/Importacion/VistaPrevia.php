@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Importacion;
 
+use App\Formato;
+
 /**
  * Lo que muestra el admin de una Importación pendiente, armado a partir de su `vista_previa` (ver Motor): los
  * contadores que son los filtros, las filas agrupadas por Clasificación principal con lo que pasa con cada Creación,
- * las Discrepancias con sus tres valores y el resumen de la selección. También aplica a la selección lo que se
- * marca en la pantalla. No lee la base: los nombres de las Categorías salen de la estructura del Catálogo.
+ * las Discrepancias con sus tres valores y el resumen de la selección. No lee la base: los nombres de las Categorías
+ * salen de la estructura del Catálogo.
  */
 final class VistaPrevia
 {
@@ -43,7 +45,6 @@ final class VistaPrevia
     private const ESTADOS = ['publicada' => 'Publicada', 'oculta' => 'Oculta'];
     private const DISPONIBILIDADES = ['disponible' => 'Disponible', 'por_encargo' => 'Por encargo', 'sin_stock' => 'Sin stock'];
     private const ORIGENES = ['admin' => 'admin', 'agente' => 'agente', 'importacion' => 'Importación'];
-    private const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 
     private const SIN_CLASIFICACION = 'Sin Clasificación';
 
@@ -54,7 +55,7 @@ final class VistaPrevia
     private array $subcategorias = [];
 
     /**
-     * @param array $importacion como la da Motor::importacion, con `vista_previa` y `minutos`
+     * @param array $importacion como la da Motor::importacion, con `vista_previa` y sus plazos
      * @param list<array{nombre: string, slug: string, subcategorias: list<array{nombre: string, slug: string}>}> $estructura
      *        como la da Catalogo::estructura
      */
@@ -64,12 +65,6 @@ final class VistaPrevia
             $this->categorias[$categoria['slug']] = $categoria['nombre'];
             $this->subcategorias[$categoria['slug']] = array_column($categoria['subcategorias'], 'nombre', 'slug');
         }
-    }
-
-    /** «la planilla» o «el Takeout», para armar los textos. */
-    public function laFuente(): string
-    {
-        return $this->importacion['fuente'] === Motor::TAKEOUT ? 'el Takeout' : 'la planilla';
     }
 
     /** @return list<array{filtro: string, texto: string, cantidad: int, tono: ?string}> */
@@ -83,7 +78,7 @@ final class VistaPrevia
             'en-discrepancia' => ['En Discrepancia', 'rojo'],
             'con-errores' => ['Con errores', 'rojo'],
             'sin-cambios' => ['Sin cambios', 'suave'],
-            'no-esta' => ['No está en ' . $this->laFuente(), 'suave'],
+            'no-esta' => ['No está en ' . $this->la(), 'suave'],
         ];
 
         $contadores = [];
@@ -137,99 +132,46 @@ final class VistaPrevia
     }
 
     /**
-     * @return array{seleccionadas: int, elegibles: int, por_elegir: int, hace: string, vence: string, cerrada: bool}
-     *         `por_elegir` son las Discrepancias elegidas en las que todavía no se eligió qué hacer
+     * @return array{elegibles: int, seleccionadas: int, por_elegir: int, cerrada: bool, hace: string, vence: string}
+     *         ver Motor::resumenDeSeleccion
      */
     public function resumen(): array
     {
-        $seleccion = $this->seleccion();
-        $elegidas = array_intersect($seleccion['elegidas'], $this->codigos(Motor::ELEGIBLES));
-        $minutos = (int) ($this->importacion['minutos'] ?? 0);
-
-        return [
-            'seleccionadas' => count($elegidas),
-            'elegibles' => count($this->codigos(Motor::ELEGIBLES)),
-            'por_elegir' => count(array_diff(
-                array_intersect($elegidas, $this->codigos([Motor::DISCREPANCIA])),
-                $seleccion['decididas'],
-            )),
-            'hace' => self::hace($minutos),
-            'vence' => self::dentroDe(Motor::VIGENCIA_HORAS * 60 - $minutos),
-            'cerrada' => (bool) ($this->importacion['vista_previa']['cerrada'] ?? false),
-        ];
+        return Motor::resumenDeSeleccion($this->importacion['vista_previa']) + self::plazos($this->importacion);
     }
 
-    /** @return list<array> el aviso de cada Importación pendiente (ver aviso) */
+    /**
+     * El aviso de cada Importación pendiente, arriba de Creaciones y en la navegación: lo que da Motor::avisos, con
+     * su nombre y los plazos en palabras. No lee la `vista_previa`.
+     *
+     * @return list<array{id: int, fuente: string, nombre: string, elegibles: int, seleccionadas: int, por_elegir: int, cerrada: bool, hace: string, vence: string}>
+     */
     public static function avisos(Motor $motor): array
     {
-        return array_map(fn (array $importacion) => (new self($importacion))->aviso(), $motor->pendientes());
+        return array_map(fn (array $fila) => [
+            'id' => (int) $fila['id'],
+            'fuente' => $fila['fuente'],
+            'nombre' => Fuente::nombre($fila),
+            'elegibles' => (int) $fila['elegibles'],
+            'seleccionadas' => (int) $fila['seleccionadas'],
+            'por_elegir' => (int) $fila['por_elegir'],
+            'cerrada' => $fila['cerrada'],
+        ] + self::plazos($fila), $motor->avisos());
     }
 
-    /**
-     * Lo que dice el aviso de una Importación pendiente arriba de Creaciones (y la navegación).
-     *
-     * @return array{id: int, fuente: string, archivo: ?string, seleccionadas: int, elegibles: int, por_elegir: int, hace: string, vence: string, cerrada: bool}
-     */
-    public function aviso(): array
+    /** @return array{hace: string, vence: string} */
+    private static function plazos(array $importacion): array
     {
         return [
-            'id' => (int) $this->importacion['id'],
-            'fuente' => $this->importacion['fuente'],
-            'archivo' => $this->importacion['archivo'],
-        ] + $this->resumen();
-    }
-
-    /**
-     * La selección con lo que se marcó en la pantalla: se marcan o desmarcan solo las que se pueden elegir, y se
-     * toma la fuente o se mantiene lo actual solo en las que están en Discrepancia (que quedan decididas).
-     *
-     * @param list<string> $marcar Códigos
-     * @return array{elegidas: list<string>, tomar_la_fuente: list<string>, decididas: list<string>}
-     */
-    public function elegir(array $marcar, array $desmarcar, array $tomar, array $mantener): array
-    {
-        $seleccion = $this->seleccion();
-        $elegibles = $this->codigos(Motor::ELEGIBLES);
-        $discrepancias = $this->codigos([Motor::DISCREPANCIA]);
-        $tomar = array_intersect($tomar, $discrepancias);
-        $mantener = array_intersect($mantener, $discrepancias);
-
-        return [
-            'elegidas' => self::lista(array_diff(
-                [...$seleccion['elegidas'], ...array_intersect($marcar, $elegibles)],
-                array_intersect($desmarcar, $elegibles),
-            )),
-            'tomar_la_fuente' => self::lista(array_diff([...$seleccion['tomar_la_fuente'], ...$tomar], $mantener)),
-            'decididas' => self::lista([...$seleccion['decididas'], ...$tomar, ...$mantener]),
+            'hace' => Formato::hace((int) ($importacion['minutos'] ?? 0)),
+            'vence' => Formato::dentroDe((int) ($importacion['vence_en'] ?? 0)),
         ];
-    }
-
-    /** Hace cuánto pasó algo, con palabras: «hace 2 horas». */
-    public static function hace(int $minutos): string
-    {
-        return $minutos < 1 ? 'recién' : 'hace ' . self::duracion($minutos);
-    }
-
-    private static function dentroDe(int $minutos): string
-    {
-        return $minutos < 1 ? 'en menos de un minuto' : 'en ' . self::duracion($minutos);
-    }
-
-    private static function duracion(int $minutos): string
-    {
-        [$cantidad, $unidad] = match (true) {
-            $minutos < 60 => [$minutos, 'minuto'],
-            $minutos < 48 * 60 => [intdiv($minutos, 60), 'hora'],
-            default => [intdiv($minutos, 24 * 60), 'día'],
-        };
-
-        return "{$cantidad} {$unidad}" . ($cantidad === 1 ? '' : 's');
     }
 
     private function fila(string $codigo, array $plan): array
     {
         $tipo = $plan['tipo'];
-        $seleccion = $this->seleccion();
+        $seleccion = $this->importacion['vista_previa']['seleccion'];
         $elegible = in_array($tipo, Motor::ELEGIBLES, true);
 
         return [
@@ -243,7 +185,7 @@ final class VistaPrevia
             'avisos' => $this->importacion['vista_previa']['avisos'][$codigo] ?? [],
             'discrepancia' => $tipo === Motor::DISCREPANCIA ? [
                 'tomar_la_fuente' => in_array($codigo, $seleccion['tomar_la_fuente'], true),
-                'decidida' => in_array($codigo, $seleccion['decididas'], true),
+                'decidida' => in_array($codigo, $seleccion['decididas'] ?? [], true),
                 'valores' => array_map(fn (string $valor, array $cambiado) => [
                     'campo' => self::VALORES[$valor][0],
                     'ultimo_importado' => $this->texto($valor, $cambiado['ultimo_importado']),
@@ -271,7 +213,7 @@ final class VistaPrevia
             Motor::DISCREPANCIA => ['texto' => 'Discrepancia', 'tono' => null],
             Motor::ERROR => ['texto' => 'Error', 'tono' => null],
             Motor::SIN_CAMBIOS => ['texto' => 'Sin cambios', 'tono' => 'suave'],
-            Motor::NO_ESTA => ['texto' => 'No está en ' . $this->laFuente(), 'tono' => 'suave'],
+            Motor::NO_ESTA => ['texto' => 'No está en ' . $this->la(), 'tono' => 'suave'],
         };
     }
 
@@ -283,10 +225,10 @@ final class VistaPrevia
                 . (($plan['valores']['medios'] ?? []) === [] ? ' · sin fotos' : ''),
             Motor::ACTUALIZA => $this->cambios($plan['valores']),
             Motor::DISCREPANCIA => $this->conflicto($plan['valores']),
-            Motor::ERROR => 'Se saltea: ' . self::minuscula(implode(' ', $plan['errores']))
-                . ($this->importacion['fuente'] === Motor::PLANILLA ? ' Corregí la planilla y volvé a subirla.' : ''),
+            Motor::ERROR => trim('Se saltea: ' . self::minuscula(implode(' ', $plan['errores'])) . ' '
+                . Fuente::textos($this->importacion['fuente'])['corregir']),
             Motor::SIN_CAMBIOS => 'No hay nada para cambiar.',
-            Motor::NO_ESTA => 'Está en la base y no en ' . $this->laFuente() . '. Una Importación nunca borra ni oculta.',
+            Motor::NO_ESTA => 'Está en la base y no en ' . $this->la() . '. Una Importación nunca borra ni oculta.',
         };
     }
 
@@ -316,14 +258,14 @@ final class VistaPrevia
         }
         $quien = [];
         if (isset($porOrigen['admin'])) {
-            $quien[] = 'cambiaste ' . self::enumerar($porOrigen['admin']) . ' en el admin';
+            $quien[] = 'cambiaste ' . Formato::enumerar($porOrigen['admin']) . ' en el admin';
         }
         if (isset($porOrigen['agente'])) {
-            $quien[] = 'un agente cambió ' . self::enumerar($porOrigen['agente']);
+            $quien[] = 'un agente cambió ' . Formato::enumerar($porOrigen['agente']);
         }
         $cuantos = count($porOrigen, COUNT_RECURSIVE) - count($porOrigen);
 
-        return ucfirst(implode(' y ', $quien)) . ' y ' . $this->laFuente() . ' trae ' . ($cuantos === 1 ? 'otro' : 'otros');
+        return ucfirst(implode(' y ', $quien)) . ' y ' . $this->la() . ' trae ' . ($cuantos === 1 ? 'otro' : 'otros');
     }
 
     /** Un valor en su forma canónica (ver Valores), como se lee. */
@@ -355,11 +297,11 @@ final class VistaPrevia
         $fotos = $cuantos['foto'] ?? 0;
         $reels = $cuantos['reel'] ?? 0;
         $partes = array_filter([
-            $fotos ? $fotos . ($fotos === 1 ? ' foto' : ' fotos') : null,
-            $reels ? $reels . ($reels === 1 ? ' Reel' : ' Reels') : null,
+            $fotos ? Formato::cantidad($fotos, 'foto', 'fotos') : null,
+            $reels ? Formato::cantidad($reels, 'Reel', 'Reels') : null,
         ]);
 
-        return $partes ? implode(' y ', $partes) : 'sin fotos';
+        return $partes ? Formato::enumerar($partes) : 'sin fotos';
     }
 
     /** «admin, 12 dic»: de dónde vino el valor actual y cuándo; null si nunca se cambió. */
@@ -368,29 +310,9 @@ final class VistaPrevia
         if ($cambiado['origen_actual'] === null) {
             return null;
         }
+
         return self::ORIGENES[$cambiado['origen_actual']]
-            . ($cambiado['fecha_actual'] !== null ? ', ' . self::fechaCorta($cambiado['fecha_actual']) : '');
-    }
-
-    /** «12 dic», de una fecha como la da la base («2026-12-12 10:30:00»), sin cambiarle la zona horaria. */
-    public static function fechaCorta(string $fecha): string
-    {
-        $momento = strtotime($fecha);
-
-        return date('j', $momento) . ' ' . self::MESES[(int) date('n', $momento) - 1];
-    }
-
-    /** «14 dic 2026, 11:20». */
-    public static function fechaYHora(string $fecha): string
-    {
-        return self::fechaCorta($fecha) . ' ' . date('Y, H:i', strtotime($fecha));
-    }
-
-    private static function enumerar(array $partes): string
-    {
-        $ultima = array_pop($partes);
-
-        return $partes === [] ? $ultima : implode(', ', $partes) . ' y ' . $ultima;
+            . ($cambiado['fecha_actual'] !== null ? ', ' . Formato::fechaCorta($cambiado['fecha_actual']) : '');
     }
 
     private static function minuscula(string $texto): string
@@ -398,25 +320,14 @@ final class VistaPrevia
         return mb_strtolower(mb_substr($texto, 0, 1)) . mb_substr($texto, 1);
     }
 
-    /** @param list<string> $tipos */
-    private function codigos(array $tipos): array
+    /** «la planilla» o «el Takeout» (ver Fuente). */
+    private function la(): string
     {
-        return array_map('strval', array_keys(array_filter($this->creaciones(), fn (array $plan) => in_array($plan['tipo'], $tipos, true))));
+        return Fuente::textos($this->importacion['fuente'])['la'];
     }
 
     private function creaciones(): array
     {
         return $this->importacion['vista_previa']['creaciones'] ?? [];
-    }
-
-    /** @return array{elegidas: list<string>, tomar_la_fuente: list<string>, decididas: list<string>} */
-    private function seleccion(): array
-    {
-        return ($this->importacion['vista_previa']['seleccion'] ?? []) + ['elegidas' => [], 'tomar_la_fuente' => [], 'decididas' => []];
-    }
-
-    private static function lista(array $codigos): array
-    {
-        return array_values(array_unique($codigos));
     }
 }

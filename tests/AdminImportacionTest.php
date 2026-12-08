@@ -99,7 +99,7 @@ final class AdminImportacionTest extends BaseDeDatosTestCase
         $this->assertSame(2, preg_match_all('#<input type="checkbox" name="elegidas\[\]" value="ACC-00\d" checked#', $html));
     }
 
-    public function testUnArchivoQueNoEsUnaPlanillaVuelveConElError(): void
+    public function testUnArchivoQueNoEsUnaPlanillaVuelveConElErrorJuntoAlCampo(): void
     {
         $archivo = "{$this->dir}/no.ods";
         file_put_contents($archivo, 'hola');
@@ -107,8 +107,49 @@ final class AdminImportacionTest extends BaseDeDatosTestCase
         [$status, $html] = $this->subir($archivo);
 
         $this->assertSame(422, $status);
-        $this->assertStringContainsString('El archivo no es una planilla .ods.', $html);
+        $this->assertMatchesRegularExpression('#id="campo-planilla-error" class="campo-error">El archivo no es una planilla \.ods\.</p>#', $html);
         $this->assertNull($this->motor->pendiente('planilla'));
+    }
+
+    public function testSoloSeAceptaUnOdsPorSuExtensionYSuTipo(): void
+    {
+        $planilla = $this->planilla([$this->producto('ACC-001')]);
+
+        foreach ([['catalogo.xlsx', 'application/vnd.oasis.opendocument.spreadsheet'], ['catalogo.ods', 'image/png']] as [$nombre, $tipo]) {
+            [$status, $html] = $this->subir($planilla, $nombre, $tipo);
+            $this->assertSame(422, $status, $nombre);
+            $this->assertStringContainsString('El archivo no es una planilla .ods.', $html);
+        }
+        $this->assertNull($this->motor->pendiente('planilla'));
+    }
+
+    public function testUnaPlanillaDemasiadoPesadaNoSeLee(): void
+    {
+        $copia = tempnam($this->dir, 'subida');
+        copy($this->planilla([$this->producto('ACC-001')]), $copia);
+        $subida = new UploadedFile($copia, 'catalogo.ods', 'application/vnd.oasis.opendocument.spreadsheet', 11 * 1024 * 1024);
+
+        [$status, $html] = $this->post(self::IMPORTACION . '/subir', [], ['planilla' => $subida]);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('La planilla pesa demasiado: tiene que pesar menos de 10 MB.', $html);
+    }
+
+    public function testUnErrorInesperadoAlLeerLaPlanillaVuelveAlFormulario(): void
+    {
+        $subida = new class (tempnam($this->dir, 'subida'), 'catalogo.ods', 'application/vnd.oasis.opendocument.spreadsheet', 10) extends UploadedFile {
+            public function moveTo($targetPath): void
+            {
+                throw new \RuntimeException('disco lleno');
+            }
+        };
+        ini_set('error_log', "{$this->dir}/error.log");
+
+        [$status, $html] = $this->post(self::IMPORTACION . '/subir', [], ['planilla' => $subida]);
+        ini_restore('error_log');
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('No se pudo leer la planilla. Revisá que se abra bien y probá de nuevo.', $html);
     }
 
     public function testAplicarEscribeLasElegidasYMuestraElResumenConLasSalteadas(): void
@@ -120,7 +161,7 @@ final class AdminImportacionTest extends BaseDeDatosTestCase
 
         [$status, $json] = $this->post(self::IMPORTACION . "/{$id}/seleccion", ['desmarcar' => ['ACC-002']]);
         $this->assertSame(200, $status);
-        $this->assertSame(['seleccionadas' => 1, 'elegibles' => 2, 'por_elegir' => 0], json_decode($json, true));
+        $this->assertSame(['elegibles' => 2, 'seleccionadas' => 1, 'por_elegir' => 0], json_decode($json, true));
 
         [$status, , $headers] = $this->post(self::IMPORTACION . "/{$id}/aplicar");
         $this->assertSame(302, $status);
@@ -177,7 +218,7 @@ final class AdminImportacionTest extends BaseDeDatosTestCase
 
         $this->post(self::IMPORTACION . "/{$id}/seleccion", ['desmarcar' => ['ACC-003']]);
         [, $json] = $this->post(self::IMPORTACION . "/{$id}/seleccion", ['tomar' => ['ACC-001']]);
-        $this->assertSame(['seleccionadas' => 2, 'elegibles' => 3, 'por_elegir' => 0], json_decode($json, true));
+        $this->assertSame(['elegibles' => 3, 'seleccionadas' => 2, 'por_elegir' => 0], json_decode($json, true));
 
         [, $creaciones] = $this->get('/admin/creaciones');
         $this->assertStringContainsString('Hay una Importación pendiente de catalogo.ods', $creaciones);
@@ -349,12 +390,12 @@ final class AdminImportacionTest extends BaseDeDatosTestCase
     }
 
     /** @return array{int, string, array<string, list<string>>} */
-    private function subir(string $archivo): array
+    private function subir(string $archivo, string $nombre = 'catalogo.ods', string $tipo = 'application/vnd.oasis.opendocument.spreadsheet'): array
     {
         $copia = tempnam($this->dir, 'subida');
         copy($archivo, $copia);
 
-        return $this->post(self::IMPORTACION . '/subir', [], ['planilla' => new UploadedFile($copia, 'catalogo.ods', 'application/vnd.oasis.opendocument.spreadsheet', filesize($copia))]);
+        return $this->post(self::IMPORTACION . '/subir', [], ['planilla' => new UploadedFile($copia, $nombre, $tipo, filesize($copia))]);
     }
 
     /** @return array{int, string, array<string, list<string>>} */

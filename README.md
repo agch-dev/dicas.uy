@@ -61,9 +61,9 @@ Se editan en el admin, en **Categorías** (`/admin/categorias`): nombre, intro, 
 
 ### Importación
 
-Se entra desde Creaciones («Importar…»; en el celular, el «⋯»): `/admin/creaciones/importacion`. Hay una Importación pendiente por fuente (Planilla o Fotos (Takeout)), que vence a las 24 horas. La planilla se sube ahí mismo (`.ods`); la del Takeout la sube el script (ver abajo) y se puede aplicar recién cuando el script la cierra.
+Se entra desde Creaciones («Importar…»; en el celular, el «⋯»): `/admin/creaciones/importacion`. Hay una Importación pendiente por fuente (Planilla o Fotos (Takeout)), que vence a las 24 horas. La planilla se sube ahí mismo (`.ods`, hasta 10 MB); la del Takeout la sube el script (ver abajo) y se puede aplicar recién cuando el script la cierra.
 
-En la vista previa empiezan elegidas todas las Creaciones que al aplicar hacen algo (nuevas, con cambios y en Discrepancia), y en cada Discrepancia se mantiene lo actual. Cada casilla y cada elección se guarda en el momento (`public/assets/admin-importacion.js`), así que se puede salir y seguir después: arriba de Creaciones queda el aviso de la pendiente, con «Continuar». «Aplicar» usa lo guardado y después muestra el resumen con las Creaciones salteadas y por qué. «Anteriores» lista las aplicadas, descartadas y vencidas.
+En la vista previa empiezan elegidas todas las Creaciones que al aplicar hacen algo (nuevas, con cambios y en Discrepancia), y en cada Discrepancia se mantiene lo actual. Cada casilla y cada elección se guarda en el momento (`public/assets/admin-importacion.js`), así que se puede salir y seguir después: arriba de Creaciones queda el aviso de la pendiente, con «Continuar». «Aplicar» espera a que se termine de guardar, usa lo guardado (lo lee el motor con la Importación bloqueada) y después muestra el resumen con las Creaciones salteadas y por qué. «Anteriores» lista las aplicadas, descartadas y vencidas.
 
 Las miniaturas de lo que subió el Takeout, que espera fuera de `public/`, las sirve el admin en `/admin/creaciones/importacion/{id}/medios/{codigo}/{posicion}`: solo lo anotado en `takeout_subidas` para esa Importación.
 
