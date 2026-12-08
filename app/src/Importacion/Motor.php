@@ -10,11 +10,19 @@ use App\Valores;
 use DomainException;
 use PDO;
 use PDOException;
+use Throwable;
 
 /**
  * El motor de la Importación, común a la planilla y al Takeout. Recibe los valores que trae la fuente por Código,
  * arma el plan que muestra la vista previa y, al aplicar, escribe las Creaciones elegidas y registra sus Cambios.
  * Nunca borra ni oculta Creaciones.
+ *
+ * `vista_previa` guarda:
+ * - `creaciones`: el plan por Código (ver planDe), también las que están en la base y no en la fuente;
+ * - `avisos`: por Código;
+ * - `fuente`: los valores que trajo la fuente por Código, tal como llegaron;
+ * - `seleccion`: las Creaciones elegidas y aquellas en Discrepancia en las que se toma la fuente;
+ * - al aplicar, `aplicadas` (Códigos) y `salteadas` (motivo por Código).
  */
 final class Motor
 {
@@ -22,7 +30,7 @@ final class Motor
     public const TAKEOUT = 'takeout';
     public const FUENTES = [self::PLANILLA, self::TAKEOUT];
 
-    /** Lo que puede pasar con cada Creación en el plan. */
+    /** El `tipo` de cada Creación en el plan. */
     public const NUEVA = 'nueva';
     public const SIN_CAMBIOS = 'sin_cambios';
     public const ACTUALIZA = 'actualiza';
@@ -30,11 +38,15 @@ final class Motor
     public const ERROR = 'error';
     public const NO_ESTA = 'no_esta';
 
-    /** Lo que pasa con cada valor que cambió: se escribe solo o hay que elegir. */
-    public const SOBRESCRIBE = 'sobrescribe';
+    /** La `decision` sobre cada valor que cambió: se escribe solo, o está en conflicto y se elige por Creación. */
+    public const SE_SOBRESCRIBE = 'sobrescribe';
+    public const EN_CONFLICTO = 'conflicto';
 
     /** Una Importación pendiente vence a las 24 horas. */
-    private const VENCE = 'created_at < NOW() - INTERVAL 24 HOUR';
+    private const VENCIO = 'created_at < NOW() - INTERVAL 24 HOUR';
+
+    /** Lo del plan de una Creación que se vuelve a calcular y comparar al aplicar: lo que hace con lo que trae la fuente. */
+    private const VERIFICADO = ['tipo', 'valores', 'actuales'];
 
     private Catalogo $catalogo;
     private Cambios $cambios;
@@ -47,7 +59,42 @@ final class Motor
     }
 
     /**
-     * Crea la Importación pendiente de la fuente con su plan, y descarta la que hubiera. No escribe en el Catálogo.
+     * Abre la Importación pendiente de la fuente y descarta la que hubiera (y las vencidas). Con `$lectura`, arma
+     * su plan antes de descartar la anterior, para no perderla si el plan falla; sin ella, el plan se arma después
+     * con planear (el Takeout abre la Importación y va subiendo los medios antes). No escribe en el Catálogo.
+     *
+     * @param ?array $lectura ver planear
+     * @return int el id de la Importación
+     */
+    public function abrir(string $fuente, ?string $archivo, string $autor, ?array $lectura = null): int
+    {
+        if (!in_array($fuente, self::FUENTES, true)) {
+            throw new DomainException("«{$fuente}» no es una fuente de Importación.");
+        }
+        $this->vencer();
+        $vistaPrevia = $this->vistaPrevia($fuente, $lectura ?? ['creaciones' => [], 'errores' => [], 'avisos' => []]);
+
+        [$id, $anterior] = $this->enTransaccion(function () use ($fuente, $archivo, $autor, $vistaPrevia) {
+            $stmt = $this->db->prepare("SELECT id FROM importaciones WHERE fuente = ? AND estado = 'pendiente' FOR UPDATE");
+            $stmt->execute([$fuente]);
+            $anterior = $stmt->fetchColumn();
+            if ($anterior !== false) {
+                $this->db->prepare("UPDATE importaciones SET estado = 'descartada' WHERE id = ?")->execute([$anterior]);
+            }
+            $this->db->prepare('INSERT INTO importaciones (fuente, archivo, autor, vista_previa) VALUES (?, ?, ?, ?)')
+                ->execute([$fuente, $archivo, $autor, Valores::json($vistaPrevia)]);
+
+            return [(int) $this->db->lastInsertId(), $anterior === false ? null : (int) $anterior];
+        });
+        if ($anterior !== null) {
+            $this->gancho($fuente)?->alDescartar($anterior);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Arma (o vuelve a armar) el plan de una Importación pendiente. La selección vuelve a empezar.
      *
      * @param array{
      *     creaciones: array<string, array<string, mixed>>,
@@ -55,45 +102,38 @@ final class Motor
      *     avisos: array<string, list<string>>,
      * } $lectura como la da Planilla::leer: los valores de cada Creación por Código (la Clasificación como
      *   {categoria, subcategoria} y los medios como {tipo, hash, archivo}) y los errores y avisos por Código
-     * @return int el id de la Importación
      */
-    public function planear(string $fuente, ?string $archivo, string $autor, array $lectura): int
+    public function planear(int $id, array $lectura): void
     {
-        if (!in_array($fuente, self::FUENTES, true)) {
-            throw new DomainException("«{$fuente}» no es una fuente de Importación.");
-        }
-        $anterior = $this->pendiente($fuente);
-        if ($anterior !== null) {
-            $this->descartar($anterior['id']);
-        }
+        $fuente = ($this->importacion($id) ?? throw new DomainException("No existe la Importación {$id}."))['fuente'];
+        $vistaPrevia = $this->vistaPrevia($fuente, $lectura);
 
-        $creaciones = [];
-        foreach ($lectura['creaciones'] as $codigo => $valores) {
-            $creaciones[$codigo] = $this->planDe($fuente, (string) $codigo, $valores);
-        }
-        foreach ($lectura['errores'] as $codigo => $errores) {
-            $creaciones[$codigo] = ['tipo' => self::ERROR, 'errores' => $errores];
-        }
-        foreach ($this->db->query('SELECT codigo FROM creaciones ORDER BY codigo')->fetchAll(PDO::FETCH_COLUMN) as $codigo) {
-            $creaciones[$codigo] ??= ['tipo' => self::NO_ESTA];
-        }
+        $this->enTransaccion(function () use ($id, $vistaPrevia) {
+            $this->bloquearPendiente($id);
+            $this->guardarVistaPrevia($id, $vistaPrevia);
+        });
+    }
 
-        $vistaPrevia = [
-            'creaciones' => $creaciones,
-            'avisos' => $lectura['avisos'],
-            'fuente' => $lectura['creaciones'],
-        ];
-        $this->db->prepare('INSERT INTO importaciones (fuente, archivo, autor, vista_previa) VALUES (?, ?, ?, ?)')
-            ->execute([$fuente, $archivo, $autor, self::json($vistaPrevia)]);
-
-        return (int) $this->db->lastInsertId();
+    /**
+     * Guarda en la Importación pendiente lo que se eligió en la vista previa.
+     *
+     * @param list<string> $elegidas Códigos
+     * @param list<string> $tomarLaFuente Códigos de las Creaciones en Discrepancia en las que se toma la fuente
+     */
+    public function guardarSeleccion(int $id, array $elegidas, array $tomarLaFuente): void
+    {
+        $this->enTransaccion(function () use ($id, $elegidas, $tomarLaFuente) {
+            $vistaPrevia = $this->bloquearPendiente($id)['vista_previa'];
+            $vistaPrevia['seleccion'] = self::seleccion($elegidas, $tomarLaFuente);
+            $this->guardarVistaPrevia($id, $vistaPrevia);
+        });
     }
 
     /**
      * Aplica la Importación pendiente a las Creaciones elegidas. En las que están en Discrepancia se mantiene lo
      * actual, salvo en las de `$tomarLaFuente`, y la elección vale para todos sus valores en conflicto.
-     * Cada Creación se vuelve a calcular antes de escribirla: si cambió desde la vista previa, o si tiene un error,
-     * se saltea con su motivo y el resto se aplica igual.
+     * Cada Creación se vuelve a calcular antes de escribirla, en su propia transacción: si cambió algo de lo que
+     * trae la fuente desde la vista previa, o si tiene un error, se saltea con su motivo y el resto se aplica igual.
      *
      * @param list<string> $elegidas Códigos
      * @param list<string> $tomarLaFuente Códigos
@@ -101,8 +141,17 @@ final class Motor
      */
     public function aplicar(int $id, array $elegidas, array $tomarLaFuente = []): array
     {
-        $importacion = $this->pendienteConId($id);
+        $this->vencer();
+        // Pasa a `aplicando` antes de escribir: otro aplicar ya no la encuentra pendiente, y no puede vencer
+        $importacion = $this->enTransaccion(function () use ($id) {
+            $importacion = $this->bloquearPendiente($id);
+            $this->db->prepare("UPDATE importaciones SET estado = 'aplicando' WHERE id = ?")->execute([$id]);
+
+            return $importacion;
+        });
         $vistaPrevia = $importacion['vista_previa'];
+        $vistaPrevia['seleccion'] = self::seleccion($elegidas, $tomarLaFuente);
+        $antes = $this->traidosAntes($importacion['fuente']);
 
         $resumen = [
             'creadas' => 0,
@@ -112,56 +161,60 @@ final class Motor
             'salteadas' => [],
         ];
         $aplicadas = [];
-        foreach (array_unique($elegidas) as $codigo) {
-            $previsto = $vistaPrevia['creaciones'][$codigo] ?? null;
-            if ($previsto === null || $previsto['tipo'] === self::NO_ESTA) {
-                continue;
-            }
-            if ($previsto['tipo'] === self::ERROR) {
-                $resumen['salteadas'][$codigo] = implode(' ', $previsto['errores']);
-                continue;
-            }
-
-            $this->db->beginTransaction();
-            try {
-                $plan = $this->planDe($importacion['fuente'], $codigo, $vistaPrevia['fuente'][$codigo]);
-                if (self::json($plan) !== self::json($previsto)) {
-                    $this->db->rollBack();
-                    $resumen['salteadas'][$codigo] = 'Cambió desde la vista previa.';
+        try {
+            foreach (array_unique($elegidas) as $codigo) {
+                $previsto = $vistaPrevia['creaciones'][$codigo] ?? null;
+                if ($previsto === null || $previsto['tipo'] === self::NO_ESTA) {
                     continue;
                 }
-                $resultado = $this->escribir(
-                    $id, $importacion['autor'], $codigo, $plan, $vistaPrevia['fuente'][$codigo],
-                    in_array($codigo, $tomarLaFuente, true),
-                );
-                $this->db->commit();
-            } catch (DomainException | PDOException $e) {
-                $this->db->rollBack();
-                $resumen['salteadas'][$codigo] = $e->getMessage();
-                $resumen['con_errores']++;
-                continue;
-            }
+                if ($previsto['tipo'] === self::ERROR) {
+                    $resumen['salteadas'][$codigo] = implode(' ', $previsto['errores']);
+                    continue;
+                }
 
-            $aplicadas[] = $codigo;
-            if ($resultado !== null) {
-                $resumen[$resultado]++;
+                $valores = $vistaPrevia['fuente'][$codigo];
+                $this->db->beginTransaction();
+                try {
+                    $plan = $this->planDe($importacion['fuente'], $codigo, $valores, $antes);
+                    if (self::verificado($plan) !== self::verificado($previsto)) {
+                        $this->db->rollBack();
+                        $resumen['salteadas'][$codigo] = 'Cambió desde la vista previa.';
+                        continue;
+                    }
+                    $resultado = $this->escribir($id, $importacion['autor'], $plan, $valores, in_array($codigo, $tomarLaFuente, true));
+                    $this->db->commit();
+                } catch (Throwable $e) {
+                    $this->db->rollBack();
+                    if (!$e instanceof DomainException && !$e instanceof PDOException) {
+                        throw $e;
+                    }
+                    $resumen['salteadas'][$codigo] = $e->getMessage();
+                    $resumen['con_errores']++;
+                    continue;
+                }
+
+                $aplicadas[] = $codigo;
+                if ($resultado !== null) {
+                    $resumen[$resultado]++;
+                }
+                if ($plan['tipo'] === self::DISCREPANCIA) {
+                    $resumen['en_discrepancia']++;
+                }
             }
-            if ($plan['tipo'] === self::DISCREPANCIA) {
-                $resumen['en_discrepancia']++;
-            }
+        } finally {
+            // También si algo falló a mitad de camino: lo escrito queda registrado y el gancho lo completa
+            $vistaPrevia['aplicadas'] = $aplicadas;
+            $vistaPrevia['salteadas'] = $resumen['salteadas'];
+            $this->db->prepare(
+                "UPDATE importaciones
+                 SET estado = 'aplicada', vista_previa = ?, creadas = ?, actualizadas = ?, en_discrepancia = ?, con_errores = ?
+                 WHERE id = ?"
+            )->execute([
+                Valores::json($vistaPrevia), $resumen['creadas'], $resumen['actualizadas'],
+                $resumen['en_discrepancia'], $resumen['con_errores'], $id,
+            ]);
+            $this->gancho($importacion['fuente'])?->alAplicar($id, $aplicadas);
         }
-
-        $vistaPrevia['aplicadas'] = $aplicadas;
-        $vistaPrevia['salteadas'] = $resumen['salteadas'];
-        $this->db->prepare(
-            "UPDATE importaciones
-             SET estado = 'aplicada', vista_previa = ?, creadas = ?, actualizadas = ?, en_discrepancia = ?, con_errores = ?
-             WHERE id = ?"
-        )->execute([
-            self::json($vistaPrevia), $resumen['creadas'], $resumen['actualizadas'],
-            $resumen['en_discrepancia'], $resumen['con_errores'], $id,
-        ]);
-        ($this->ganchos[$importacion['fuente']] ?? null)?->alAplicar($id, $aplicadas);
 
         return $resumen;
     }
@@ -169,16 +222,37 @@ final class Motor
     /** Descarta la Importación pendiente sin escribir nada. */
     public function descartar(int $id): void
     {
-        $importacion = $this->pendienteConId($id);
-        $this->db->prepare("UPDATE importaciones SET estado = 'descartada' WHERE id = ?")->execute([$id]);
-        ($this->ganchos[$importacion['fuente']] ?? null)?->alDescartar($id);
+        $importacion = $this->enTransaccion(function () use ($id) {
+            $importacion = $this->bloquearPendiente($id);
+            $this->db->prepare("UPDATE importaciones SET estado = 'descartada' WHERE id = ?")->execute([$id]);
+
+            return $importacion;
+        });
+        $this->gancho($importacion['fuente'])?->alDescartar($id);
     }
 
-    /** La Importación pendiente de la fuente, si hay una que no venció. */
+    /**
+     * Marca como vencidas las Importaciones pendientes de más de 24 horas, con el efecto de descartarlas
+     * (el gancho de la fuente borra sus archivos). Corre al abrir y al aplicar; las lecturas no la corren.
+     */
+    public function vencer(): void
+    {
+        $vencidas = $this->db->query("SELECT id, fuente FROM importaciones WHERE estado = 'pendiente' AND " . self::VENCIO)->fetchAll();
+        $marcar = $this->db->prepare("UPDATE importaciones SET estado = 'vencida' WHERE id = ? AND estado = 'pendiente'");
+        foreach ($vencidas as $importacion) {
+            $marcar->execute([$importacion['id']]);
+            if ($marcar->rowCount() === 1) {
+                $this->gancho($importacion['fuente'])?->alDescartar((int) $importacion['id']);
+            }
+        }
+    }
+
+    /** La Importación pendiente de la fuente, si hay una que no venció. Solo lee: no marca las vencidas. */
     public function pendiente(string $fuente): ?array
     {
-        $this->vencer();
-        $stmt = $this->db->prepare("SELECT id FROM importaciones WHERE fuente = ? AND estado = 'pendiente'");
+        $stmt = $this->db->prepare(
+            "SELECT id FROM importaciones WHERE fuente = ? AND estado = 'pendiente' AND NOT (" . self::VENCIO . ')'
+        );
         $stmt->execute([$fuente]);
         $id = $stmt->fetchColumn();
 
@@ -200,79 +274,136 @@ final class Motor
         return $importacion;
     }
 
+    /** La vista previa de una lectura: el plan de cada Creación que trae y de las que están en la base y no en ella. */
+    private function vistaPrevia(string $fuente, array $lectura): array
+    {
+        $enLaBase = $this->db->query(
+            'SELECT c.id, c.codigo, c.nombre, cat.slug AS categoria, sub.slug AS subcategoria
+             FROM creaciones c
+             LEFT JOIN clasificaciones cl ON cl.creacion_id = c.id AND cl.posicion = 0
+             LEFT JOIN categorias cat ON cat.id = cl.categoria_id
+             LEFT JOIN subcategorias sub ON sub.id = cl.subcategoria_id
+             ORDER BY c.codigo'
+        )->fetchAll();
+        $antes = $this->traidosAntes($fuente);
+
+        $creaciones = [];
+        foreach ($lectura['creaciones'] as $codigo => $valores) {
+            $creaciones[$codigo] = $this->planDe($fuente, (string) $codigo, $valores, $antes);
+        }
+        foreach ($lectura['errores'] as $codigo => $errores) {
+            $creaciones[$codigo] = ['tipo' => self::ERROR, 'errores' => $errores];
+        }
+        foreach ($enLaBase as $creacion) {
+            $datos = [
+                'id' => (int) $creacion['id'],
+                'nombre' => $creacion['nombre'],
+                'clasificacion_principal' => [$creacion['categoria'], $creacion['subcategoria']],
+            ];
+            $creaciones[$creacion['codigo']] = isset($creaciones[$creacion['codigo']])
+                ? $creaciones[$creacion['codigo']] + $datos
+                : ['tipo' => self::NO_ESTA] + $datos;
+        }
+
+        return [
+            'creaciones' => $creaciones,
+            'avisos' => $lectura['avisos'],
+            'fuente' => $lectura['creaciones'],
+            'seleccion' => self::seleccion([], []),
+        ];
+    }
+
     /**
      * Lo que pasa con una Creación que trae la fuente. Por cada valor que trae y que es distinto del actual:
      * si la fuente trae lo mismo que la vez anterior, no se hace nada (si se cambió a mano, gana lo actual);
      * si cambió y el último Cambio de ese valor vino de una Importación, o nunca hubo uno, se sobrescribe;
-     * si vino del admin o de un agente, hay Discrepancia. Un valor que la fuente no trae se ignora.
+     * si vino del admin o de un agente, está en conflicto y la Creación queda en Discrepancia.
+     * Un valor que la fuente no trae se ignora. `actuales` son los valores actuales de lo que trae la fuente.
+     *
+     * @param array<string, array> $antes lo que trajo la fuente la vez anterior, por Código (ver traidosAntes)
      */
-    private function planDe(string $fuente, string $codigo, array $valores): array
+    private function planDe(string $fuente, string $codigo, array $valores, array $antes): array
     {
         $traidos = self::canonicos($valores);
         $creacion = $this->catalogo->porCodigo($codigo);
         if ($creacion === null) {
             return $fuente === self::PLANILLA
-                ? ['tipo' => self::NUEVA, 'valores' => $traidos]
+                ? [
+                    'tipo' => self::NUEVA,
+                    'nombre' => $traidos['nombre'] ?? null,
+                    'clasificacion_principal' => $traidos['clasificacion'][0] ?? null,
+                    'valores' => $traidos,
+                ]
                 : ['tipo' => self::ERROR, 'errores' => ["No hay una Creación con el Código {$codigo}."]];
         }
 
         // El estado de la planilla vale solo para las Creaciones nuevas: una Importación nunca oculta nada
         unset($traidos['estado']);
         $actuales = Valores::de($creacion);
-        $antes = $this->traidoAntes($fuente, $codigo);
+        $previos = isset($antes[$codigo]) ? self::canonicos($antes[$codigo]) : [];
 
         $cambiados = [];
         foreach ($traidos as $valor => $traido) {
             if ($traido === $actuales[$valor]) {
                 continue;
             }
-            if (array_key_exists($valor, $antes) && $traido === $antes[$valor]) {
+            $previo = match (true) {
+                array_key_exists($valor, $previos) => [$previos[$valor]],
+                $this->cambios->fueImportado($creacion['id'], $valor) => [$this->cambios->ultimoImportado($creacion['id'], $valor)],
+                default => null,
+            };
+            if ($previo === [$traido]) {
                 continue;
             }
-            $origen = $this->cambios->origenDelUltimoCambio($creacion['id'], $valor);
+            $ultimo = $this->cambios->ultimoCambio($creacion['id'], $valor);
             $cambiados[$valor] = [
-                'decision' => in_array($origen, [null, Cambios::IMPORTACION], true) ? self::SOBRESCRIBE : self::DISCREPANCIA,
+                'decision' => in_array($ultimo['origen'] ?? null, [null, Cambios::IMPORTACION], true)
+                    ? self::SE_SOBRESCRIBE
+                    : self::EN_CONFLICTO,
                 'ultimo_importado' => $this->cambios->ultimoImportado($creacion['id'], $valor),
                 'actual' => $actuales[$valor],
+                'origen_actual' => $ultimo['origen'] ?? null,
+                'fecha_actual' => $ultimo['fecha'] ?? null,
                 'fuente' => $traido,
             ];
         }
 
         $tipo = match (true) {
-            in_array(self::DISCREPANCIA, array_column($cambiados, 'decision'), true) => self::DISCREPANCIA,
+            in_array(self::EN_CONFLICTO, array_column($cambiados, 'decision'), true) => self::DISCREPANCIA,
             $cambiados !== [] => self::ACTUALIZA,
             default => self::SIN_CAMBIOS,
         };
 
-        return ['tipo' => $tipo, 'valores' => $cambiados, 'actuales' => $actuales];
+        return [
+            'tipo' => $tipo,
+            'id' => $creacion['id'],
+            'valores' => $cambiados,
+            'actuales' => array_intersect_key($actuales, $traidos),
+        ];
     }
 
     /**
-     * Lo que trajo esta fuente para la Creación la vez anterior, para saber si cambió: lo que vio la última
-     * Importación aplicada de la fuente que la incluyó, aunque se haya mantenido lo actual. Si no la hay,
-     * el último valor importado de cada valor que alguna vez se importó.
+     * Lo que trajo la fuente la vez anterior para cada Creación, para saber si cambió: lo que vio la última
+     * Importación aplicada de la fuente que la incluyó, aunque se haya mantenido lo actual. Las que no están
+     * se comparan con el último valor importado (ver planDe).
      *
-     * @return array<string, mixed> valores en su forma canónica
+     * @return array<string, array> los valores como llegaron, por Código
      */
-    private function traidoAntes(string $fuente, string $codigo): array
+    private function traidosAntes(string $fuente): array
     {
         $stmt = $this->db->prepare(
-            "SELECT JSON_EXTRACT(vista_previa, CONCAT('$.fuente.', JSON_QUOTE(?)))
+            "SELECT JSON_EXTRACT(vista_previa, '$.aplicadas') AS aplicadas, JSON_EXTRACT(vista_previa, '$.fuente') AS fuente
              FROM importaciones
-             WHERE fuente = ? AND estado = 'aplicada' AND JSON_CONTAINS(JSON_EXTRACT(vista_previa, '$.aplicadas'), ?)
-             ORDER BY id DESC LIMIT 1"
+             WHERE fuente = ? AND estado = 'aplicada'
+             ORDER BY id DESC"
         );
-        $stmt->execute([$codigo, $fuente, self::json($codigo)]);
-        $traido = $stmt->fetchColumn();
-        if ($traido !== false && $traido !== null) {
-            return self::canonicos(json_decode($traido, true, flags: JSON_THROW_ON_ERROR));
-        }
+        $stmt->execute([$fuente]);
 
-        $creacion = $this->catalogo->porCodigo($codigo);
         $antes = [];
-        foreach (Valores::importables() as $valor) {
-            if ($this->cambios->fueImportado($creacion['id'], $valor)) {
-                $antes[$valor] = $this->cambios->ultimoImportado($creacion['id'], $valor);
+        foreach ($stmt as $importacion) {
+            $traidos = json_decode($importacion['fuente'] ?? '{}', true, flags: JSON_THROW_ON_ERROR);
+            foreach (json_decode($importacion['aplicadas'] ?? '[]', true, flags: JSON_THROW_ON_ERROR) as $codigo) {
+                $antes[$codigo] ??= $traidos[$codigo];
             }
         }
 
@@ -285,7 +416,7 @@ final class Motor
      *
      * @return ?string el contador del resumen que suma, o null si no escribió nada
      */
-    private function escribir(int $importacion, string $autor, string $codigo, array $plan, array $valores, bool $tomarLaFuente): ?string
+    private function escribir(int $importacion, string $autor, array $plan, array $valores, bool $tomarLaFuente): ?string
     {
         if ($plan['tipo'] === self::NUEVA) {
             $id = $this->catalogo->crear($valores, $valores['clasificacion'] ?? []);
@@ -296,22 +427,21 @@ final class Motor
 
         $escritos = array_filter(
             $plan['valores'],
-            fn (array $cambiado) => $cambiado['decision'] === self::SOBRESCRIBE || $tomarLaFuente,
+            fn (array $cambiado) => $cambiado['decision'] === self::SE_SOBRESCRIBE || $tomarLaFuente,
         );
         if ($escritos === []) {
             return null;
         }
 
         $nuevos = array_map(fn (array $cambiado) => $cambiado['fuente'], $escritos);
-        $id = $this->catalogo->porCodigo($codigo)['id'];
         $this->catalogo->actualizar(
-            $id,
+            $plan['id'],
             array_intersect_key($nuevos, array_flip(Catalogo::CAMPOS)),
             array_key_exists('clasificacion', $nuevos) ? $valores['clasificacion'] : null,
             array_key_exists('medios', $nuevos) ? $valores['medios'] : null,
         );
         $this->cambios->registrar(
-            $id, Cambios::IMPORTACION, $autor, array_map(fn (array $cambiado) => $cambiado['actual'], $escritos),
+            $plan['id'], Cambios::IMPORTACION, $autor, array_map(fn (array $cambiado) => $cambiado['actual'], $escritos),
             $nuevos, $importacion,
         );
 
@@ -343,30 +473,52 @@ final class Motor
         return $canonicos;
     }
 
-    /** La Importación, si está pendiente y no venció. */
-    private function pendienteConId(int $id): array
+    /** @return array{elegidas: list<string>, tomar_la_fuente: list<string>} */
+    private static function seleccion(array $elegidas, array $tomarLaFuente): array
     {
-        $this->vencer();
-        $importacion = $this->importacion($id) ?? throw new DomainException("No existe la Importación {$id}.");
-        if ($importacion['estado'] !== 'pendiente') {
-            throw new DomainException("La Importación {$id} está {$importacion['estado']}: ya no se puede aplicar ni descartar.");
-        }
-
-        return $importacion;
+        return ['elegidas' => array_values(array_unique($elegidas)), 'tomar_la_fuente' => array_values(array_unique($tomarLaFuente))];
     }
 
-    /** Marca como vencidas las Importaciones pendientes de más de 24 horas, con el efecto de descartarlas. */
-    private function vencer(): void
+    private static function verificado(array $plan): string
     {
-        $vencidas = $this->db->query("SELECT id, fuente FROM importaciones WHERE estado = 'pendiente' AND " . self::VENCE)->fetchAll();
-        foreach ($vencidas as $importacion) {
-            $this->db->prepare("UPDATE importaciones SET estado = 'vencida' WHERE id = ?")->execute([$importacion['id']]);
-            ($this->ganchos[$importacion['fuente']] ?? null)?->alDescartar((int) $importacion['id']);
-        }
+        return Valores::json(array_intersect_key($plan, array_flip(self::VERIFICADO)));
     }
 
-    private static function json(mixed $dato): string
+    /** Bloquea la fila de la Importación hasta el fin de la transacción; tiene que estar pendiente y no vencida. */
+    private function bloquearPendiente(int $id): array
     {
-        return json_encode($dato, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $stmt = $this->db->prepare('SELECT id, estado, ' . self::VENCIO . ' AS vencio FROM importaciones WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+        $fila = $stmt->fetch() ?: throw new DomainException("No existe la Importación {$id}.");
+        $estado = $fila['vencio'] && $fila['estado'] === 'pendiente' ? 'vencida' : $fila['estado'];
+        if ($estado !== 'pendiente') {
+            throw new DomainException("La Importación {$id} está {$estado}: ya no se puede cambiar, aplicar ni descartar.");
+        }
+
+        return $this->importacion($id);
+    }
+
+    private function guardarVistaPrevia(int $id, array $vistaPrevia): void
+    {
+        $this->db->prepare('UPDATE importaciones SET vista_previa = ? WHERE id = ?')->execute([Valores::json($vistaPrevia), $id]);
+    }
+
+    private function gancho(string $fuente): ?Gancho
+    {
+        return $this->ganchos[$fuente] ?? null;
+    }
+
+    private function enTransaccion(callable $escribir): mixed
+    {
+        $this->db->beginTransaction();
+        try {
+            $resultado = $escribir();
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+
+        return $resultado;
     }
 }

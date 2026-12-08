@@ -198,7 +198,7 @@ final class CambiosTest extends BaseDeDatosTestCase
 
     private function importacion(string $fuente = 'planilla', ?string $archivo = 'catalogo.ods'): int
     {
-        $this->db->prepare('INSERT INTO importaciones (fuente, archivo, autor) VALUES (?, ?, ?)')
+        $this->db->prepare("INSERT INTO importaciones (fuente, archivo, estado, autor) VALUES (?, ?, 'aplicada', ?)")
             ->execute([$fuente, $archivo, 'Agustina']);
 
         return (int) $this->db->lastInsertId();

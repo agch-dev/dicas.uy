@@ -62,6 +62,12 @@ final class Valores
         };
     }
 
+    /** Cómo se guardan los valores (y lo demás de la Importación y el historial) en columnas JSON. */
+    public static function json(mixed $dato): string
+    {
+        return json_encode($dato, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    }
+
     /** Las listas se reindexan; los objetos ({tipo, hash}) conservan sus claves. */
     private static function reindexar(array $dato): array
     {
