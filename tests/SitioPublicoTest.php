@@ -7,20 +7,23 @@ namespace Tests;
 use App\Sitio;
 use App\Vistas;
 use DI\Container;
-use PHPUnit\Framework\TestCase;
+use PDO;
 use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Views\Twig;
 
 /** El sitio público de punta a punta: rutas, layout, menú y pie. */
-final class SitioPublicoTest extends TestCase
+final class SitioPublicoTest extends BaseDeDatosTestCase
 {
     private App $app;
 
     protected function setUp(): void
     {
+        parent::setUp();
+
         $container = new Container();
+        $container->set(PDO::class, $this->db);
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
 
         AppFactory::setContainer($container);
@@ -39,8 +42,6 @@ final class SitioPublicoTest extends TestCase
         $this->assertStringContainsString('<meta name="theme-color" content="#D6B36F">', $html);
         $this->assertStringContainsString('<link rel="icon" href="/favicon.ico">', $html);
         $this->assertStringContainsString('<body class="sitio ', $html);
-        $this->assertStringContainsString('<h1 class="mb-6 text-4xl">Catálogo</h1>', $html);
-        $this->assertStringContainsString('El Catálogo todavía no está listo.', $html);
     }
 
     public function testElMenuYElPieTomanLosDatosDeLaConfiguracionDelSitio(): void

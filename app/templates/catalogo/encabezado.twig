@@ -1,0 +1,30 @@
+{# Migas, título, intro opcional y la nota de WhatsApp del Catálogo.
+   Recibe `migas` (lista de {texto, href}; la última es la página actual), `titulo`, `kicker` e `intro` opcionales.
+   En celular las migas no llevan «Inicio» y la nota de WhatsApp no se muestra. #}
+<nav aria-label="Migas" class="{{ migas|length > 2 ? '' : 'hidden lg:block' }} text-[13px] text-tinta-suave lg:text-sm">
+  <ol class="flex flex-wrap items-center gap-2">
+    {% for miga in migas %}
+      <li class="{{ loop.first ? 'hidden lg:flex' : 'flex' }} items-center gap-2">
+        {% if loop.index > 2 %}<span class="lg:hidden" aria-hidden="true">›</span>{% endif %}
+        {% if miga.href is defined %}
+          <a href="{{ miga.href }}" class="hover:underline">{{ miga.texto }}</a>
+        {% else %}
+          <span aria-current="page" class="text-tinta-suave lg:font-semibold lg:text-tinta">{{ miga.texto }}</span>
+        {% endif %}
+        {% if not loop.last %}<span class="hidden text-tinta-suave lg:block [&_.icono]:size-3.5">{{ icono('chevron-right') }}</span>{% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+</nav>
+<div class="flex items-end justify-between gap-10">
+  <div class="flex max-w-[720px] flex-col gap-4 lg:gap-2.5">
+    {% if kicker is defined %}<p class="font-mano text-2xl text-acento lg:text-[32px]">{{ kicker }}</p>{% endif %}
+    <h1 class="text-[40px] lg:text-[72px] lg:leading-none lg:tracking-[-1.5px]">{{ titulo }}</h1>
+    {% if intro is defined and intro|trim is not empty %}
+      <p data-intro class="text-[15px] leading-[1.45] text-tinta-suave lg:text-lg lg:leading-[1.55]">{{ intro }}</p>
+    {% endif %}
+  </div>
+  <a href="{{ sitio.whatsappUrl }}" target="_blank" rel="noopener" class="hidden shrink-0 items-center gap-3 rounded-full px-5 py-3.5 text-sm font-medium shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-tinta)_14%,transparent)] hover:bg-tinta/5 lg:flex [&_.icono]:size-5 [&_.icono]:text-[#25A35A]">
+    {{ icono('brand-whatsapp') }}Reservas y encargos al {{ sitio.telefonoVisible }}
+  </a>
+</div>

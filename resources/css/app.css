@@ -114,6 +114,19 @@
     }
   }
 
+  /* Flecha en un círculo de las tarjetas del Catálogo */
+  .boton-flecha {
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 20%, transparent);
+
+    .icono {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
   /* Tira de arpillera bajo el menú y sobre el pie */
   .tira-arpillera {
     height: 18px;
@@ -126,6 +139,19 @@
     background:
       linear-gradient(var(--velo-dorado), var(--velo-dorado)),
       var(--arpillera);
+  }
+}
+
+@layer components {
+  /* Fila de chips que se desliza de costado cuando no entra (sin barra de scroll) */
+  .deslizable {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* Lugar de una imagen que falta (Categoría sin imagen, Creación sin Portada) */
+  .fondo-placeholder {
+    background: var(--arpillera);
   }
 }
 

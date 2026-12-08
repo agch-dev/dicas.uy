@@ -1,0 +1,29 @@
+{# Grilla de las Categorías con su imagen 5:2: la usan el inicio del Catálogo y la landing.
+   Recibe `categorias` (Catalogo::categorias). Sin imagen se ve la arpillera con el nombre. #}
+<ul class="grid gap-4 lg:grid-cols-2 lg:gap-x-8 lg:gap-y-12">
+  {% for categoria in categorias %}
+    <li>
+      <a href="{{ base }}/catalogo/{{ categoria.slug }}" data-categoria class="group flex flex-col gap-2 lg:gap-3.5">
+        {% if categoria.imagen %}
+          <img src="{{ base }}/uploads/categorias/{{ categoria.imagen }}.webp" alt="" width="1600" height="640" loading="lazy" class="aspect-5/2 w-full rounded-lg object-cover">
+        {% else %}
+          <span class="fondo-placeholder flex aspect-5/2 items-center justify-center rounded-lg">
+            <span data-placeholder class="rounded-md bg-crema/85 px-3.5 py-1.5 font-titulos text-[22px] font-medium lg:px-[22px] lg:py-2.5 lg:text-[34px]">{{ categoria.nombre }}</span>
+          </span>
+        {% endif %}
+        <span class="flex items-end justify-between">
+          <span class="flex flex-col gap-0.5">
+            <span data-nombre class="font-titulos text-xl font-medium lg:text-[28px]">{{ categoria.nombre }}</span>
+            {% set piezas = categoria.cantidad ~ (categoria.cantidad == 1 ? ' pieza' : ' piezas') %}
+            {% if categoria.slug == 'oportunidades' %}
+              <span data-bajada class="text-[13px] font-semibold text-acento lg:text-sm">Piezas para liberar · {{ piezas }}</span>
+            {% else %}
+              <span data-bajada class="text-[13px] text-tinta-suave lg:text-sm">{{ piezas }}</span>
+            {% endif %}
+          </span>
+          <span class="boton-flecha hidden size-10 lg:flex">{{ icono('arrow-right') }}</span>
+        </span>
+      </a>
+    </li>
+  {% endfor %}
+</ul>

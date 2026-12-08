@@ -2,10 +2,18 @@
 
 {% block title %}Catálogo · {{ sitio.nombre }}{% endblock %}
 
-{# Página provisoria: la reemplaza el inicio de Categorías del Catálogo #}
 {% block content %}
-  <div class="mx-auto box-content max-w-sitio px-(--margen) py-8">
-    <h1 class="mb-6 text-4xl">Catálogo</h1>
-    <p class="text-tinta-suave">El Catálogo todavía no está listo.</p>
+  <div class="mx-auto box-content flex max-w-sitio flex-col gap-4 px-4 pt-5 pb-10 lg:gap-0 lg:px-(--margen) lg:pt-0 lg:pb-24">
+    <header class="flex flex-col gap-4 lg:gap-8 lg:pt-18 lg:pb-10">
+      {% include 'catalogo/encabezado.twig' with {
+        migas: [{ texto: 'Inicio', href: base ~ '/' }, { texto: 'Catálogo' }],
+        kicker: 'Hecho a mano en Malvín',
+        titulo: 'Catálogo',
+        intro: 'Piezas hechas a mano, una por una. No hay compra online: elegí lo que te guste y escribime por WhatsApp.',
+      } only %}
+    </header>
+    <div class="lg:pt-6">
+      {% include 'catalogo/categorias.twig' %}
+    </div>
   </div>
 {% endblock %}
