@@ -12,7 +12,7 @@ use Twig\Extension\CoreExtension;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
 
-/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `disponibilidades`, `icono()`, `imagen_landing()` y `con_instagram`. Lo del admin lo agrega MarcoAdmin. */
+/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `disponibilidades`, `icono()`, `imagen_categoria()`, `imagen_landing()` y `con_instagram`. Lo del admin lo agrega MarcoAdmin. */
 final class Vistas
 {
     /**
@@ -41,6 +41,8 @@ final class Vistas
 
         $iconos = new Iconos(__DIR__ . '/../templates/iconos');
         $env->addFunction(new TwigFunction('icono', $iconos->svg(...), ['is_safe' => ['html']]));
+        // La imagen 5:2 de una Categoría (`imagen` de Catalogo::categorias), subida a mano en el admin
+        $env->addFunction(new TwigFunction('imagen_categoria', fn (string $nombre) => "{$base}/uploads/categorias/{$nombre}.webp"));
         $env->addFunction(new TwigFunction('imagen_landing', fn (string $nombre, string $formato = 'webp') => $base . Imagen::ruta($nombre, $formato)));
         $env->addFilter(new TwigFilter('con_instagram', Instagram::conLinks(...), ['is_safe' => ['html']]));
 

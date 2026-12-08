@@ -105,6 +105,14 @@ final class AdminComponentesTest extends TestCase
         $this->assertStringContainsString('<p id="campo-nombre-error" class="campo-error">Falta el nombre.</p>', $html);
     }
 
+    public function testUnCampoPuedeTenerSuPropioId(): void
+    {
+        $html = $this->componente("ui.campo({ nombre: 'feria[titulo]', id: 'feria-titulo', etiqueta: 'Título', error: 'Obligatorio.' })");
+
+        $this->assertStringContainsString('<label for="feria-titulo">Título</label>', $html);
+        $this->assertStringContainsString('<input type="text" id="feria-titulo" name="feria[titulo]" aria-invalid="true" aria-describedby="feria-titulo-error"', $html);
+    }
+
     public function testUnCampoConErrorNullNoSeMarca(): void
     {
         $html = $this->componente("ui.campo({ nombre: 'nombre', etiqueta: 'Nombre', error: null })");

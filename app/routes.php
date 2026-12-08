@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
+use App\Http\Controllers\ContenidoController;
 use App\Http\Controllers\FeriaController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MigrateController;
@@ -38,7 +39,8 @@ return function (App $app): void {
             $private->get('', [AdminController::class, 'index']);
             $private->get('/creaciones', [AdminController::class, 'pantalla'])->setName('admin.creaciones');
             $private->get('/categorias', [AdminController::class, 'pantalla'])->setName('admin.categorias');
-            $private->get('/contenido', [AdminController::class, 'pantalla'])->setName('admin.contenido');
+            $private->get('/contenido', [ContenidoController::class, 'editar'])->setName('admin.contenido');
+            $private->post('/contenido', [ContenidoController::class, 'guardar'])->setName('admin.contenido.guardar');
             $private->get('/muestrario', [AdminController::class, 'muestrario'])->setName('admin.muestrario');
         })->add(RequireAdmin::class);
     })->add(MarcoAdmin::class)->add(CsrfMiddleware::class)->add(SessionMiddleware::class);
