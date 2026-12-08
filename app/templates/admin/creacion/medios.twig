@@ -1,0 +1,50 @@
+{#
+  Las fotos y los Reels de una Creación como se ordenan y se editan: la tarjeta «Fotos y Reels» de la edición
+  (frame «Admin – Creación (Datos)») y la pantalla del celular («Admin Mobile – Fotos de una Creación»). Cada medio es
+  su miniatura 3:4 con su número de orden y el botón de borrar; la primera foto lleva «Portada» y los Reels «▶ Reel».
+  Las fotos y los Reels se ordenan por separado (las fotos van siempre antes). Cada medio manda su archivo en
+  `medios[]`, y `medios_antes` los que había al abrir (ver Creaciones::guardarMedios). Una foto se procesa en el
+  servidor apenas se elige, y entra al conjunto recién al guardar (admin-medios.js).
+  Recibe `creacion`, `medios` y `medios_antes` (CreacionesController::conjunto), `subir` (el texto de la casilla para
+  subir) y `camara` (si la casilla lleva el ícono de la cámara, en el celular).
+#}
+{% import _self as m %}
+{% set fotos = medios|filter(medio => medio.tipo == 'foto') %}
+{% set reels = medios|filter(medio => medio.tipo == 'reel') %}
+<div class="grilla-medios" data-medios data-subir-url="{{ base }}/admin/creaciones/{{ creacion.id }}/fotos/subir">
+  <input type="hidden" name="medios_antes" value="{{ medios_antes }}">
+  <ol class="contents" data-fotos>
+    {% for medio in fotos %}{{ m.medio(medio, loop.index, loop.first) }}{% endfor %}
+  </ol>
+  <ol class="contents" data-reels>
+    {% for medio in reels %}{{ m.medio(medio, fotos|length + loop.index, false) }}{% endfor %}
+  </ol>
+  <label class="subir-medio">
+    <input type="file" accept="image/*" multiple class="sr-only" data-subir>
+    {{ icono(camara ? 'camera' : 'upload') }}
+    <span>{{ subir }}</span>
+  </label>
+  <template data-plantilla-foto>{{ m.medio({ tipo: 'foto', archivo: '' }, '', false) }}</template>
+</div>
+<p class="campo-error" role="alert" data-error-medios{% if not (errores.medios ?? false) %} hidden{% endif %}>{{ errores.medios ?? '' }}</p>
+
+{# Un medio: su miniatura (de un Reel, su póster), que es la manija para arrastrarlo, su número y el botón de borrar #}
+{% macro medio(medio, numero, portada) %}
+  {% set nombre = medio.tipo == 'reel' ? 'el Reel' : 'la foto' %}
+  <li class="medio" data-fila data-tipo="{{ medio.tipo }}">
+    <input type="hidden" name="medios[]" value="{{ medio.archivo }}">
+    {% if medio.archivo %}
+      <img src="{{ base }}/uploads/{{ medio.archivo }}{{ medio.tipo == 'reel' ? '-poster.webp' : '-thumb.webp' }}" alt="" draggable="false" loading="lazy">
+    {% else %}
+      <img alt="" draggable="false" hidden>
+    {% endif %}
+    <button type="button" class="medio-mover" data-mover aria-label="Mover {{ nombre }} (flechas)"></button>
+    <span class="medio-numero" data-numero>{{ numero }}</span>
+    <button type="button" class="medio-borrar" data-quitar aria-label="Borrar {{ nombre }}">{{ icono('trash') }}</button>
+    {% if medio.tipo == 'reel' %}
+      <span class="etiqueta-medio">{{ icono('player-play') }}Reel</span>
+    {% else %}
+      <span class="etiqueta-medio portada"{% if not portada %} hidden{% endif %}>Portada</span>
+    {% endif %}
+  </li>
+{% endmacro %}

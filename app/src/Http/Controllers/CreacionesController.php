@@ -165,6 +165,42 @@ final class CreacionesController
         return Redirect::to($request, "/admin/creaciones/{$id}");
     }
 
+    /** La pantalla de las fotos y los Reels de una Creación (en el celular se entra desde «Ordenar y editar ›»). */
+    public function fotos(Request $request, Response $response, array $args): Response
+    {
+        $creacion = $this->creacion($request, $args);
+
+        return $this->view->render($response, 'admin/creacion-fotos.twig', ['creacion' => $creacion] + $this->conjunto($creacion));
+    }
+
+    /** Listo: guarda el conjunto de fotos y Reels (un solo Cambio) y borra del disco lo que dejó de usarse. */
+    public function guardarFotos(Request $request, Response $response, array $args): Response
+    {
+        $creacion = $this->creacion($request, $args);
+        $post = (array) $request->getParsedBody();
+        [$antes, $archivos] = self::medios($post);
+
+        try {
+            [$cambio, $sinUso] = $this->creaciones->guardarMedios($creacion['id'], $antes, $archivos, $this->subidas($creacion['id']), self::AUTOR);
+        } catch (CreacionInvalida $e) {
+            return $this->view->render($response->withStatus(422), 'admin/creacion-fotos.twig', ['creacion' => $creacion] + $this->conjunto($creacion, $post) + [
+                'errores' => $e->errores,
+                'error' => 'No se guardó: revisá las fotos.',
+            ]);
+        }
+        $this->sinUso($creacion['id'], $sinUso);
+
+        if (!$cambio) {
+            Mensajes::exito('No había cambios.');
+        } elseif ($this->regenerar()) {
+            Mensajes::exito('Se guardaron las fotos.');
+        } else {
+            Mensajes::error('Se guardaron las fotos, ' . self::SIN_SITIO);
+        }
+
+        return Redirect::to($request, "/admin/creaciones/{$creacion['id']}");
+    }
+
     /**
      * Procesa una foto apenas se elige (la grande y la miniatura 3:4, ver ImageStore::store) y la anota en la sesión
      * para el conjunto de esa Creación, que la usa recién cuando se guarda. Responde JSON: `archivo` y `miniatura`
@@ -202,6 +238,57 @@ final class CreacionesController
         } catch (\Exception) {
             throw new SubidaFallida('No se pudo procesar la foto.');
         }
+    }
+
+    /**
+     * El conjunto que muestran la tarjeta Fotos y Reels y la pantalla de fotos: `medios` ({tipo, archivo}, en orden)
+     * y `medios_antes` (los archivos guardados al abrir el formulario, ver Creaciones::guardarMedios). Si el
+     * formulario volvió con errores, el que se mandó: los archivos que no son de la Creación ni se subieron para
+     * ella no se muestran.
+     *
+     * @return array{medios: list<array{tipo: string, archivo: string}>, medios_antes: string}
+     */
+    private function conjunto(array $creacion, ?array $post = null): array
+    {
+        $tipos = array_column($creacion['medios'], 'tipo', 'archivo');
+        if ($post === null) {
+            return ['medios' => array_map(fn (array $medio) => ['tipo' => $medio['tipo'], 'archivo' => $medio['archivo']], $creacion['medios']), 'medios_antes' => implode(' ', array_keys($tipos))];
+        }
+
+        [$antes, $archivos] = self::medios($post);
+        $tipos += array_fill_keys($this->subidas($creacion['id']), 'foto');
+        $medios = [];
+        foreach (array_unique($archivos) as $archivo) {
+            if (isset($tipos[$archivo])) {
+                $medios[] = ['tipo' => $tipos[$archivo], 'archivo' => $archivo];
+            }
+        }
+
+        return ['medios' => $medios, 'medios_antes' => implode(' ', $antes)];
+    }
+
+    /** @return array{0: list<string>, 1: list<string>} los archivos de `medios_antes` y los de `medios[]`, como llegaron */
+    private static function medios(array $post): array
+    {
+        $antes = preg_split('/\s+/', trim(is_string($post['medios_antes'] ?? null) ? $post['medios_antes'] : ''), flags: PREG_SPLIT_NO_EMPTY);
+        $archivos = array_values(array_filter((array) ($post['medios'] ?? []), fn ($archivo) => is_string($archivo) && $archivo !== ''));
+
+        return [$antes, $archivos];
+    }
+
+    /** @return list<string> las fotos subidas para la Creación que todavía no se guardaron */
+    private function subidas(int $id): array
+    {
+        return $_SESSION[self::SUBIDAS][$id] ?? [];
+    }
+
+    /** Después de guardar el conjunto: borra los archivos que dejaron de usarse y olvida las subidas, ya usadas o borradas. */
+    private function sinUso(int $id, array $archivos): void
+    {
+        foreach ($archivos as $archivo) {
+            $this->imagenes->delete($archivo);
+        }
+        unset($_SESSION[self::SUBIDAS][$id]);
     }
 
     private static function json(Response $response, array $datos): Response
