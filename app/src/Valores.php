@@ -13,6 +13,21 @@ final class Valores
     /** Los valores que se cargan a mano pero no trae ninguna Importación, que empareja las Creaciones por Código. */
     public const SOLO_ADMIN = ['codigo'];
 
+    /** Cómo se nombra cada valor en el admin: solo y con su artículo en una oración. */
+    public const NOMBRES = [
+        'codigo' => ['Código', 'el Código'],
+        'nombre' => ['Nombre', 'el nombre'],
+        'descripcion_corta' => ['Descripción corta', 'la descripción corta'],
+        'descripcion_larga' => ['Descripción larga', 'la descripción larga'],
+        'medidas' => ['Medidas', 'las medidas'],
+        'precio' => ['Precio', 'el precio'],
+        'estado' => ['Estado', 'el Estado'],
+        'disponibilidad' => ['Disponibilidad', 'la Disponibilidad'],
+        'destacada' => ['Destacada', 'si es Destacada'],
+        'clasificacion' => ['Clasificación', 'la Clasificación'],
+        'medios' => ['Fotos y Reels', 'las fotos'],
+    ];
+
     /** Los nombres de todos los valores del historial: los campos de Catalogo::CAMPOS, la Clasificación y los medios. */
     public static function todos(): array
     {

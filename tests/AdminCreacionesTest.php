@@ -12,6 +12,7 @@ use App\Http\Controllers\CreacionesController;
 use App\Landing\Contenido;
 use App\Settings;
 use App\Sitio;
+use App\Valores;
 use App\Vistas;
 use DI\Container;
 use PDO;
@@ -340,16 +341,74 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('Se guardó «Collar de flores en tela», pero no se pudo actualizar el sitio', $html);
     }
 
-    public function testElHistorialTieneSuPestanaParaCuandoLlegue(): void
+    public function testUnaCreacionImportadaYDespuesEditadaMuestraLosDosCambiosConSuOrigen(): void
     {
-        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $id = $this->importar('ACC-001', 'Collar de flores en tela', ['precio' => '$850', 'disponibilidad' => 'por_encargo']);
+        $this->post("/admin/creaciones/{$id}", $this->formulario([
+            'precio' => '$890', 'disponibilidad' => 'disponible', 'clasificacion' => ['oportunidades', 'accesorios/collares-gargantillas-y-panuelos'],
+        ]));
 
         [$status, $html] = $this->get("/admin/creaciones/{$id}/historial");
 
         $this->assertSame(200, $status);
-        $this->assertMatchesRegularExpression('#class="pestana" aria-current="page">Historial · 1 Cambio</a>#', $html);
-        $this->assertMatchesRegularExpression('#<section class="tarjeta[^"]*" id="historial"#', $html);
+        $this->assertMatchesRegularExpression('#class="pestana" aria-current="page">Historial · 2 Cambios</a>#', $html);
+        $this->assertStringContainsString('Cada Cambio guarda los valores anteriores y nuevos. Por ahora no se puede deshacer.', $html);
+        $this->assertStringNotContainsString('>Guardar</button>', $html, 'el Historial es solo lectura');
+
+        // Del más nuevo al más viejo: primero el del admin, después el de la Importación
+        $this->assertSame(2, substr_count($html, 'class="cambio cambio-'));
+        $this->assertLessThan(strpos($html, 'cambio-importacion'), strpos($html, 'cambio-admin'));
+        $this->assertMatchesRegularExpression('#<span class="pill-origen">Admin</span>#', $html);
+        $this->assertMatchesRegularExpression('#<span class="pill-origen">Importación</span>#', $html);
+        $importacion = $this->cambios->historial($id)[1]['importacion_id'];
+        $this->assertMatchesRegularExpression(
+            '#<a href="/admin/creaciones/importacion/' . $importacion . '" class="link-importacion">Planilla catalogo.ods · \d+ \w+ ' . '#u',
+            $html,
+        );
+
+        // Los valores, legibles: la Disponibilidad con su etiqueta y la Clasificación como lista con nombres
+        $this->assertMatchesRegularExpression('#<del>\s*<span class="valor-texto">Por encargo</span>\s*</del>.*?<ins>\s*<span class="valor-texto">Disponible</span>\s*</ins>#s', $html);
+        $this->assertMatchesRegularExpression('#<del>\s*<span class="valor-texto">\$850</span>\s*</del>.*?<ins>\s*<span class="valor-texto">\$890</span>\s*</ins>#s', $html);
+        $this->assertMatchesRegularExpression('#<li>Oportunidades</li>\s*<li>Accesorios › Collares, gargantillas y pañuelos</li>#', $html);
+        $this->assertStringNotContainsString('por_encargo', $html);
+        $this->assertStringNotContainsString('collares-gargantillas', $html);
+    }
+
+    public function testLosMediosDelHistorialSonMiniaturas(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'collar-1', 'hash' => str_repeat('a', 64)]]);
+        $this->cambios->registrar($id, Cambios::IMPORTACION, 'Admin', ['medios' => []], [
+            'medios' => [['tipo' => 'foto', 'hash' => str_repeat('a', 64)], ['tipo' => 'reel', 'hash' => str_repeat('b', 64)]],
+        ], $this->importacion('takeout', null));
+
+        [, $html] = $this->get("/admin/creaciones/{$id}/historial");
+
+        $this->assertStringContainsString('<img src="/uploads/collar-1-thumb.webp"', $html);
+        $this->assertStringContainsString('Reel que ya no está', $html);
+        $this->assertMatchesRegularExpression('#class="link-importacion">Fotos \(Takeout\) · #', $html);
+    }
+
+    public function testElHistorialDeUnaCreacionQueNoExisteDa404(): void
+    {
         $this->assertSame(404, $this->get('/admin/creaciones/9999/historial')[0]);
+    }
+
+    /** Una Creación como la deja una Importación de la planilla: con su Cambio de origen Importación. */
+    private function importar(string $codigo, string $nombre, array $datos): int
+    {
+        $id = $this->catalogo->crear(['codigo' => $codigo, 'nombre' => $nombre, 'estado' => 'publicada'] + $datos, [['categoria' => 'accesorios', 'subcategoria' => 'collares-gargantillas-y-panuelos']]);
+        $this->cambios->registrar($id, Cambios::IMPORTACION, 'Admin', [], Valores::de($this->catalogo->porId($id)), $this->importacion());
+
+        return $id;
+    }
+
+    private function importacion(string $fuente = 'planilla', ?string $archivo = 'catalogo.ods'): int
+    {
+        $this->db->prepare("INSERT INTO importaciones (fuente, archivo, estado, autor) VALUES (?, ?, 'aplicada', 'Admin')")
+            ->execute([$fuente, $archivo]);
+
+        return (int) $this->db->lastInsertId();
     }
 
     /** @param list<array{0: string, 1: ?string}> $clasificacion */

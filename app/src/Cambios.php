@@ -128,10 +128,17 @@ final class Cambios
         ];
     }
 
-    /** Los Cambios de la Creación, del más reciente al más viejo, con `valores` decodificados. */
+    /**
+     * Los Cambios de la Creación, del más reciente al más viejo, con `valores` decodificados y, para nombrar su
+     * Importación, `importacion_fuente`, `importacion_archivo` e `importacion_fecha` (null si no vino de una).
+     */
     public function historial(int $creacion): array
     {
-        $stmt = $this->db->prepare('SELECT * FROM cambios WHERE creacion_id = ? ORDER BY id DESC');
+        $stmt = $this->db->prepare(
+            'SELECT c.*, i.fuente AS importacion_fuente, i.archivo AS importacion_archivo, i.created_at AS importacion_fecha
+             FROM cambios c LEFT JOIN importaciones i ON i.id = c.importacion_id
+             WHERE c.creacion_id = ? ORDER BY c.id DESC'
+        );
         $stmt->execute([$creacion]);
 
         return array_map(fn (array $cambio) => $this->decodificado($cambio), $stmt->fetchAll());

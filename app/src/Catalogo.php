@@ -234,6 +234,26 @@ final class Catalogo
     }
 
     /**
+     * El archivo de cada medio que llegó por el Takeout, por el hash de su original (el que guarda el historial).
+     * Los hashes que ya no tiene ningún medio no están.
+     *
+     * @param list<string> $hashes
+     * @return array<string, string>
+     */
+    public function archivosDeMedios(array $hashes): array
+    {
+        if ($hashes === []) {
+            return [];
+        }
+        $stmt = $this->db->prepare(
+            'SELECT hash, archivo FROM medios WHERE hash IN (' . implode(', ', array_fill(0, count($hashes), '?')) . ')'
+        );
+        $stmt->execute(array_values($hashes));
+
+        return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
+    /**
      * Crea una Creación y devuelve su id. El slug se genera acá, a partir del nombre, y no cambia después.
      * Si ya hay una transacción abierta (por ejemplo, para registrar su Cambio), corre dentro de ella.
      *

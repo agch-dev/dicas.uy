@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Admin\Historial;
 use App\Admin\Mensajes;
 use App\Cambios;
 use App\Catalogo;
@@ -84,12 +85,16 @@ final class CreacionesController
         return $this->formulario($response, $creacion, $creacion, self::pares($creacion['clasificacion']));
     }
 
-    /** El lugar de la pestaña Historial: la lista de Cambios llega con #35 */
+    /** La pestaña Historial: los Cambios de la Creación, del más nuevo al más viejo. Solo lectura. */
     public function historial(Request $request, Response $response, array $args): Response
     {
         $creacion = $this->creacion($request, $args);
+        $historial = $this->cambios->historial($creacion['id']);
+        $legible = new Historial($this->catalogo->lugares(), $this->catalogo->archivosDeMedios(Historial::hashes($historial)));
 
-        return $this->view->render($response, 'admin/creacion-historial.twig', $this->cabecera($creacion));
+        return $this->view->render($response, 'admin/creacion-historial.twig', $this->cabecera($creacion) + [
+            'historial' => $legible->cambios($historial),
+        ]);
     }
 
     /** Crea (sin `id`) o guarda la Creación con su Clasificación, todo con el botón Guardar */

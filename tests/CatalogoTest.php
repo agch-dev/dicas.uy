@@ -24,6 +24,21 @@ final class CatalogoTest extends BaseDeDatosTestCase
         );
     }
 
+    public function testEncuentraElArchivoDeCadaMedioPorElHashDeSuOriginal(): void
+    {
+        $id = $this->catalogo->crear(['codigo' => 'ACC-001', 'nombre' => 'Collar'], [['categoria' => 'accesorios']]);
+        $this->catalogo->actualizar($id, [], medios: [
+            ['tipo' => 'foto', 'archivo' => 'collar-1', 'hash' => str_repeat('a', 64)],
+            ['tipo' => 'foto', 'archivo' => 'collar-2', 'hash' => null],
+        ]);
+
+        $this->assertSame(
+            [str_repeat('a', 64) => 'collar-1'],
+            $this->catalogo->archivosDeMedios([str_repeat('a', 64), str_repeat('b', 64)]),
+        );
+        $this->assertSame([], $this->catalogo->archivosDeMedios([]));
+    }
+
     public function testLaEstructuraTieneTodasLasCategoriasConTodasSusSubcategoriasEnOrden(): void
     {
         $estructura = array_column($this->catalogo->estructura(), null, 'slug');

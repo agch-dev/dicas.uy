@@ -1,6 +1,8 @@
 {#
-  La pestaña Historial de una Creación (CreacionesController::historial). Por ahora solo el lugar: la lista de Cambios
-  llega con #35. Recibe lo de CreacionesController::cabecera.
+  La pestaña Historial de una Creación (CreacionesController::historial; frame «Admin – Creación (Historial)»): la
+  línea de tiempo de sus Cambios, del más nuevo al más viejo, cada uno con su origen, su fecha, su autor, el link a
+  su Importación y una fila por valor con el anterior tachado y el nuevo. Solo lectura: no lleva «Guardar».
+  Recibe lo de CreacionesController::cabecera y `historial` (App\Admin\Historial::cambios).
 #}
 {% extends 'layouts/admin.twig' %}
 
@@ -8,11 +10,78 @@
 {% set volver = { href: base ~ '/admin/creaciones', texto: 'Creaciones' } %}
 {% set encabezado = false %}
 
+{#
+  Un valor como se lee: un texto, la Clasificación como lista de lugares o los medios como miniaturas («—» si la
+  Creación todavía no lo tenía). `v` es {tipo, anterior, nuevo} y `cual`, 'anterior' o 'nuevo'.
+#}
+{% macro valor(v, cual) %}
+  {% set dato = attribute(v, cual) %}
+  {% if dato is null %}
+    —
+  {% elseif v.tipo == 'lista' %}
+    {% if dato %}<ol class="valor-lista">{% for lugar in dato %}<li>{{ lugar }}</li>
+    {% endfor %}</ol>{% else %}—{% endif %}
+  {% elseif v.tipo == 'medios' %}
+    {% if dato %}
+      <span class="valor-medios">
+        {% for medio in dato %}
+          {% set que = medio.tipo == 'reel' ? 'Reel' : 'Foto' %}
+          {% if medio.archivo %}
+            <span class="miniatura-medio{{ medio.tipo == 'reel' ? ' reel' }}">
+              <img src="{{ base }}/uploads/{{ medio.archivo }}-{{ medio.tipo == 'reel' ? 'poster' : 'thumb' }}.webp" alt="{{ que }} {{ loop.index }}" loading="lazy" width="40" height="40">
+              {% if medio.tipo == 'reel' %}{{ icono('player-play') }}{% endif %}
+            </span>
+          {% else %}
+            <span class="miniatura-medio sin-archivo" role="img" aria-label="{{ que }} que ya no está" title="{{ que }} que ya no está">{{ icono('photo-off') }}</span>
+          {% endif %}
+        {% endfor %}
+      </span>
+    {% else %}Sin fotos{% endif %}
+  {% else %}
+    <span class="valor-texto">{{ dato }}</span>
+  {% endif %}
+{% endmacro %}
+
 {% block content %}
   {% include 'admin/creacion/cabecera.twig' with { pestana: 'Historial' } %}
 
-  <section class="tarjeta" id="historial" aria-labelledby="titulo-historial">
-    <h2 id="titulo-historial" class="tarjeta-titulo">Historial</h2>
-    <p class="text-sm text-tinta-suave">Todavía no se pueden ver acá los Cambios de esta Creación.</p>
+  <section class="historial" id="historial" aria-labelledby="titulo-historial">
+    <h2 id="titulo-historial" class="sr-only">Historial</h2>
+    <p class="historial-nota">Cada Cambio guarda los valores anteriores y nuevos. Por ahora no se puede deshacer.</p>
+
+    {% if historial %}
+      <ol class="linea-de-tiempo">
+        {% for cambio in historial %}
+          <li class="cambio cambio-{{ cambio.origen }}">
+            <span class="cambio-punto">{{ icono(cambio.icono) }}</span>
+            <div class="cambio-contenido">
+              <p class="cambio-cabeza">
+                <span class="pill-origen">{{ cambio.pill }}</span>
+                <span class="cambio-fecha">{{ cambio.fecha }} · {{ cambio.autor }}</span>
+                {% if cambio.importacion %}
+                  <a href="{{ base }}/admin/creaciones/importacion/{{ cambio.importacion.id }}" class="link-importacion">{{ cambio.importacion.texto }} ↗</a>
+                {% endif %}
+              </p>
+              <dl class="cambio-valores">
+                {% for v in cambio.valores %}
+                  <div class="cambio-valor">
+                    <dt>{{ v.campo }}</dt>
+                    <dd class="valor-anterior"><span class="sr-only">Antes: </span><del>
+                      {{ _self.valor(v, 'anterior') }}
+                    </del></dd>
+                    <dd class="valor-flecha" aria-hidden="true">{{ icono('arrow-right') }}</dd>
+                    <dd class="valor-nuevo"><span class="sr-only">Ahora: </span><ins>
+                      {{ _self.valor(v, 'nuevo') }}
+                    </ins></dd>
+                  </div>
+                {% endfor %}
+              </dl>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="text-sm text-tinta-suave">Esta Creación todavía no tiene Cambios.</p>
+    {% endif %}
   </section>
 {% endblock %}

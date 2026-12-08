@@ -57,7 +57,7 @@ El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y
 
 ### Creaciones
 
-Se editan en el admin, en **Creaciones** (`/admin/creaciones`): el listado se busca por nombre o Código y se filtra por Categoría, Disponibilidad y los chips (Publicadas, Ocultas, Destacadas, «Sin stock y Publicadas» y «Publicadas sin fotos»). Cada Creación tiene su página por id (`/admin/creaciones/{id}`), porque el Código se puede cambiar; «Nueva Creación» abre la misma página vacía. No se borran: se ocultan. Cada guardado registra un Cambio de origen admin (`App\Creaciones`, en la misma transacción) y después regenera el snapshot de la landing, que cuenta las Publicadas de cada Categoría. La pestaña Historial y la tarjeta Fotos y Reels quedan como lugar para lo que viene.
+Se editan en el admin, en **Creaciones** (`/admin/creaciones`): el listado se busca por nombre o Código y se filtra por Categoría, Disponibilidad y los chips (Publicadas, Ocultas, Destacadas, «Sin stock y Publicadas» y «Publicadas sin fotos»). Cada Creación tiene su página por id (`/admin/creaciones/{id}`), porque el Código se puede cambiar; «Nueva Creación» abre la misma página vacía. No se borran: se ocultan. Cada guardado registra un Cambio de origen admin (`App\Creaciones`, en la misma transacción) y después regenera el snapshot de la landing, que cuenta las Publicadas de cada Categoría. La pestaña Historial (`/admin/creaciones/{id}/historial`) muestra sus Cambios del más nuevo al más viejo, con su origen (y el link a la Importación de la que vinieron) y cada valor anterior y nuevo, legible: la Clasificación como lista y los medios como miniaturas. Es solo lectura. La tarjeta Fotos y Reels queda como lugar para lo que viene.
 
 ### Categorías
 

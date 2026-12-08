@@ -7,6 +7,7 @@ namespace App\Importacion;
 use App\Cambios;
 use App\Catalogo;
 use App\Formato;
+use App\Valores;
 use App\Vistas;
 
 /**
@@ -26,20 +27,6 @@ final class VistaPrevia
         'con-errores' => Motor::ERROR,
         'sin-cambios' => Motor::SIN_CAMBIOS,
         'no-esta' => Motor::NO_ESTA,
-    ];
-
-    /** Cómo se nombra cada valor: en la tabla y en el detalle, y con su artículo en una oración. */
-    private const VALORES = [
-        'nombre' => ['Nombre', 'el nombre'],
-        'descripcion_corta' => ['Descripción corta', 'la descripción corta'],
-        'descripcion_larga' => ['Descripción larga', 'la descripción larga'],
-        'medidas' => ['Medidas', 'las medidas'],
-        'precio' => ['Precio', 'el precio'],
-        'estado' => ['Estado', 'el Estado'],
-        'disponibilidad' => ['Disponibilidad', 'la Disponibilidad'],
-        'destacada' => ['Destacada', 'si es Destacada'],
-        'clasificacion' => ['Clasificación', 'la Clasificación'],
-        'medios' => ['Fotos y Reels', 'las fotos'],
     ];
 
     /** Los textos largos no entran en el detalle de una fila: solo se dice que cambian. */
@@ -186,7 +173,7 @@ final class VistaPrevia
                 'tomar_la_fuente' => in_array($codigo, $seleccion['tomar_la_fuente'], true),
                 'decidida' => in_array($codigo, $seleccion['decididas'] ?? [], true),
                 'valores' => array_map(fn (string $valor, array $cambiado) => [
-                    'campo' => self::VALORES[$valor][0],
+                    'campo' => Valores::NOMBRES[$valor][0],
                     'ultimo_importado' => $this->texto($valor, $cambiado['ultimo_importado']),
                     'actual' => $this->texto($valor, $cambiado['actual']),
                     'origen' => self::origen($cambiado),
@@ -236,7 +223,7 @@ final class VistaPrevia
     {
         $partes = [];
         foreach ($valores as $valor => $cambiado) {
-            $partes[] = self::VALORES[$valor][0] . ': ' . (in_array($valor, self::LARGOS, true)
+            $partes[] = Valores::NOMBRES[$valor][0] . ': ' . (in_array($valor, self::LARGOS, true)
                 ? 'cambia'
                 : $this->texto($valor, $cambiado['actual']) . ' → ' . $this->texto($valor, $cambiado['fuente']));
         }
@@ -252,7 +239,7 @@ final class VistaPrevia
         $porOrigen = [];
         foreach ($valores as $valor => $cambiado) {
             if ($cambiado['decision'] === Motor::EN_CONFLICTO) {
-                $porOrigen[$cambiado['origen_actual']][] = self::VALORES[$valor][1];
+                $porOrigen[$cambiado['origen_actual']][] = Valores::NOMBRES[$valor][1];
             }
         }
         $quien = [];
