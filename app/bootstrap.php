@@ -6,6 +6,8 @@ use App\Admin\Navegacion;
 use App\Catalogo;
 use App\Database;
 use App\Images\ImageStore;
+use App\Importacion\Motor;
+use App\Importacion\Takeout;
 use App\Landing\Contenido;
 use App\Migrator;
 use App\Settings;
@@ -29,6 +31,9 @@ $container->set(Settings::class, $settings);
 $container->set(PDO::class, fn () => Database::connect($settings->db));
 $container->set(Migrator::class, fn (Container $c) => new Migrator($c->get(PDO::class), __DIR__ . '/migrations'));
 $container->set(ImageStore::class, fn () => new ImageStore($publicDir . '/uploads'));
+// Los archivos que sube el script del Takeout esperan en var/takeout hasta que se aplica la Importación
+$container->set(Takeout::class, fn (Container $c) => new Takeout($c->get(PDO::class), $publicDir . '/uploads', __DIR__ . '/var/takeout'));
+$container->set(Motor::class, fn (Container $c) => new Motor($c->get(PDO::class), [Motor::TAKEOUT => $c->get(Takeout::class)]));
 $container->set(Sitio::class, fn () => Sitio::load(__DIR__ . '/sitio.php'));
 // La landing lee el snapshot sin abrir conexión a la base: el PDO se pide solo si hay que regenerarlo
 $container->set(Contenido::class, fn (Container $c) => new Contenido(fn () => $c->get(PDO::class), __DIR__ . '/var/landing.php'));

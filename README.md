@@ -41,6 +41,21 @@ gh api 'repos/agch-dev/dicas-landing/contents/contenido.php' --jq .content | bas
 docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
 ```
 
+### API del Takeout
+
+El script local de la Importación de fotos llama a `/admin/api/importaciones/takeout` con `Authorization: Bearer <takeoutToken>` (de `config.php`; en local, `dev-takeout`). Sin sesión ni CSRF. Responde JSON y los errores van en `error`.
+
+| Pedido | Qué hace |
+|---|---|
+| `POST /admin/api/importaciones/takeout` | Abre la Importación (descarta la pendiente anterior y sus archivos). Devuelve `{"id"}` con 201. |
+| `GET …/hashes` | Los hashes que ya tiene cada Código, para no volver a procesar ni subir esos medios. |
+| `POST …/{id}/creaciones/{codigo}` | El conjunto completo de la Creación, en orden (fotos y después Reels), como multipart: `medios[i][tipo]` (`foto` o `reel`), `medios[i][hash]` (sha256 del original) y, solo si el servidor no tiene ese medio, sus archivos: `medios[i][grande]` y `medios[i][miniatura]` (WebP) o `medios[i][mp4]` (MP4) y `medios[i][poster]` (WebP). Hasta 20 MB por archivo y 100 archivos por pedido (`max_file_uploads`). Volver a subir un Código reemplaza su conjunto. |
+| `POST …/{id}/cerrar` | Arma el plan con el motor y la deja lista para la vista previa del admin. La Importación queda cerrada: ya no recibe subidas (409). Devuelve el tipo de cada Creación en el plan y sus errores. |
+
+Los archivos nuevos esperan en `app/var/takeout/<id>/` hasta que el admin aplica la Importación (pasan a `public/uploads/` antes de escribir cada Creación) o la descarta o vence (se borran).
+
+`config.php` necesita la clave `takeoutToken` (ver `config.example.php`): un `config.php` local anterior no arranca sin ella.
+
 ## Estructura
 
 ```
@@ -48,14 +63,14 @@ public/            → raíz web: index.php, .htaccess, logo, favicon, assets/ (
 app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
   routes.php       → todas las URLs de la app
   sitio.php        → identidad y contacto de DICAS (menú y pie del sitio público)
-  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), Importacion (motor de la Importación
-                     y lector de la planilla), Admin/ (navegación y mensajes del admin), procesado de fotos
+  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), Importacion (motor de la Importación,
+                     lector de la planilla y lado servidor del Takeout), Admin/ (navegación y mensajes del admin), procesado de fotos
   templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
                      layouts/admin.twig + admin/marco/ = sidebar, barra y panel del admin;
                      admin/componentes.twig = componentes del admin; landing/ = una sección por parcial;
                      components/ = piezas reutilizables; iconos/ = SVG de Tabler para icono())
   migrations/      → SQL versionado
-  var/             → archivos que genera la app (snapshot de la landing; no van a git)
+  var/             → archivos que genera la app (snapshot de la landing, área temporal del Takeout; no van a git)
 resources/css/     → entrada de Tailwind (tokens de colores y tipografía en @theme)
 tests/             → PHPUnit, contra MariaDB
 ```
@@ -115,6 +130,7 @@ En GitHub → Settings → Secrets and variables → Actions:
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | datos de MariaDB del hosting (`DB_PORT` opcional) |
 | `ADMIN_PASSWORD_HASH` | correr `php -r 'echo password_hash(rtrim(fgets(STDIN)), PASSWORD_DEFAULT), PHP_EOL;'`, escribir la clave + Enter y copiar la línea que empieza con `$2y$` |
 | `MIGRATE_TOKEN` | cualquier texto largo al azar, p.ej. `openssl rand -hex 32` |
+| `TAKEOUT_TOKEN` | opcional: otro texto largo al azar, el que usa el script del Takeout (sin él, su API queda cerrada) |
 
 | Variable | Ejemplo |
 |---|---|

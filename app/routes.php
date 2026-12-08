@@ -8,9 +8,11 @@ use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\FeriaController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MigrateController;
+use App\Http\Controllers\TakeoutController;
 use App\Http\Middleware\CsrfMiddleware;
 use App\Http\Middleware\MarcoAdmin;
 use App\Http\Middleware\RequireAdmin;
+use App\Http\Middleware\RequireTakeoutToken;
 use App\Http\Middleware\SessionMiddleware;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
@@ -40,6 +42,14 @@ return function (App $app): void {
             $private->get('/muestrario', [AdminController::class, 'muestrario'])->setName('admin.muestrario');
         })->add(RequireAdmin::class);
     })->add(MarcoAdmin::class)->add(CsrfMiddleware::class)->add(SessionMiddleware::class);
+
+    // API del admin para el script local del Takeout: token en vez de sesión, sin CSRF (ver RequireTakeoutToken)
+    $app->group('/admin/api/importaciones/takeout', function (RouteCollectorProxy $takeout) {
+        $takeout->post('', [TakeoutController::class, 'abrir']);
+        $takeout->get('/hashes', [TakeoutController::class, 'hashes']);
+        $takeout->post('/{id:[0-9]+}/creaciones/{codigo}', [TakeoutController::class, 'subir']);
+        $takeout->post('/{id:[0-9]+}/cerrar', [TakeoutController::class, 'cerrar']);
+    })->add(RequireTakeoutToken::class);
 
     // Lo llama el workflow de deploy después de subir los archivos
     $app->post('/_migrate', [MigrateController::class, 'run']);

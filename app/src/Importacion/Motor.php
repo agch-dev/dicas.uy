@@ -22,6 +22,8 @@ use Throwable;
  * - `avisos`: por Código;
  * - `fuente`: los valores que trajo la fuente por Código, tal como llegaron;
  * - `seleccion`: las Creaciones elegidas y aquellas en Discrepancia en las que se toma la fuente;
+ * - `cerrada`: si ya tiene plan. La planilla nace cerrada; el Takeout se abre para ir subiendo los medios y se
+ *   cierra al planear, y desde ahí ya no recibe más;
  * - al aplicar, `aplicadas` (Códigos) y `salteadas` (motivo por Código).
  */
 final class Motor
@@ -72,7 +74,11 @@ final class Motor
             throw new DomainException("«{$fuente}» no es una fuente de Importación.");
         }
         $this->vencer();
-        $vistaPrevia = $this->vistaPrevia($fuente, $lectura ?? ['creaciones' => [], 'errores' => [], 'avisos' => []]);
+        $vistaPrevia = $this->vistaPrevia(
+            $fuente,
+            $lectura ?? ['creaciones' => [], 'errores' => [], 'avisos' => []],
+            cerrada: $lectura !== null,
+        );
 
         [$id, $anterior] = $this->enTransaccion(function () use ($fuente, $archivo, $autor, $vistaPrevia) {
             $stmt = $this->db->prepare("SELECT id FROM importaciones WHERE fuente = ? AND estado = 'pendiente' FOR UPDATE");
@@ -94,7 +100,7 @@ final class Motor
     }
 
     /**
-     * Arma (o vuelve a armar) el plan de una Importación pendiente. La selección vuelve a empezar.
+     * Arma (o vuelve a armar) el plan de una Importación pendiente y la deja cerrada. La selección vuelve a empezar.
      *
      * @param array{
      *     creaciones: array<string, array<string, mixed>>,
@@ -106,12 +112,24 @@ final class Motor
     public function planear(int $id, array $lectura): void
     {
         $fuente = ($this->importacion($id) ?? throw new DomainException("No existe la Importación {$id}."))['fuente'];
-        $vistaPrevia = $this->vistaPrevia($fuente, $lectura);
+        $vistaPrevia = $this->vistaPrevia($fuente, $lectura, cerrada: true);
 
         $this->enTransaccion(function () use ($id, $vistaPrevia) {
             $this->bloquearPendiente($id);
             $this->guardarVistaPrevia($id, $vistaPrevia);
         });
+    }
+
+    /**
+     * Corre `$escribir` con la Importación pendiente bloqueada hasta el fin de su transacción: mientras tanto no se
+     * puede descartar, aplicar ni vencer. Si `$escribir` falla, se deshace lo que escribió en la base.
+     *
+     * @param callable(array): mixed $escribir recibe la Importación, con su `vista_previa`
+     * @throws ImportacionNoPendiente si no existe o ya no está pendiente
+     */
+    public function conPendiente(int $id, callable $escribir): mixed
+    {
+        return $this->enTransaccion(fn () => $escribir($this->bloquearPendiente($id)));
     }
 
     /**
@@ -181,7 +199,10 @@ final class Motor
                         $resumen['salteadas'][$codigo] = 'Cambió desde la vista previa.';
                         continue;
                     }
-                    $resultado = $this->escribir($id, $importacion['autor'], $plan, $valores, in_array($codigo, $tomarLaFuente, true));
+                    $resultado = $this->escribir(
+                        $id, $importacion['autor'], $plan, $valores, in_array($codigo, $tomarLaFuente, true),
+                        $this->gancho($importacion['fuente']), $codigo,
+                    );
                     $this->db->commit();
                 } catch (Throwable $e) {
                     $this->db->rollBack();
@@ -275,7 +296,7 @@ final class Motor
     }
 
     /** La vista previa de una lectura: el plan de cada Creación que trae y de las que están en la base y no en ella. */
-    private function vistaPrevia(string $fuente, array $lectura): array
+    private function vistaPrevia(string $fuente, array $lectura, bool $cerrada): array
     {
         $enLaBase = $this->db->query(
             'SELECT c.id, c.codigo, c.nombre, cat.slug AS categoria, sub.slug AS subcategoria
@@ -310,6 +331,7 @@ final class Motor
             'avisos' => $lectura['avisos'],
             'fuente' => $lectura['creaciones'],
             'seleccion' => self::seleccion([], []),
+            'cerrada' => $cerrada,
         ];
     }
 
@@ -412,13 +434,22 @@ final class Motor
 
     /**
      * Escribe una Creación del plan y registra su Cambio. En Discrepancia, los valores en conflicto se escriben
-     * solo si se tomó la fuente; si se mantiene lo actual, no se registra nada por ellos.
+     * solo si se tomó la fuente; si se mantiene lo actual, no se registra nada por ellos. Antes de escribir, el
+     * gancho de la fuente prepara lo suyo, dentro de la misma transacción.
      *
      * @return ?string el contador del resumen que suma, o null si no escribió nada
      */
-    private function escribir(int $importacion, string $autor, array $plan, array $valores, bool $tomarLaFuente): ?string
-    {
+    private function escribir(
+        int $importacion,
+        string $autor,
+        array $plan,
+        array $valores,
+        bool $tomarLaFuente,
+        ?Gancho $gancho,
+        string $codigo,
+    ): ?string {
         if ($plan['tipo'] === self::NUEVA) {
+            $gancho?->alEscribir($importacion, $codigo);
             $id = $this->catalogo->crear($valores, $valores['clasificacion'] ?? []);
             $this->cambios->registrar($id, Cambios::IMPORTACION, $autor, [], $plan['valores'], $importacion);
 
@@ -432,6 +463,7 @@ final class Motor
         if ($escritos === []) {
             return null;
         }
+        $gancho?->alEscribir($importacion, $codigo);
 
         $nuevos = array_map(fn (array $cambiado) => $cambiado['fuente'], $escritos);
         $this->catalogo->actualizar(
@@ -489,10 +521,10 @@ final class Motor
     {
         $stmt = $this->db->prepare('SELECT id, estado, ' . self::VENCIO . ' AS vencio FROM importaciones WHERE id = ? FOR UPDATE');
         $stmt->execute([$id]);
-        $fila = $stmt->fetch() ?: throw new DomainException("No existe la Importación {$id}.");
+        $fila = $stmt->fetch() ?: throw new ImportacionNoPendiente("No existe la Importación {$id}.");
         $estado = $fila['vencio'] && $fila['estado'] === 'pendiente' ? 'vencida' : $fila['estado'];
         if ($estado !== 'pendiente') {
-            throw new DomainException("La Importación {$id} está {$estado}: ya no se puede cambiar, aplicar ni descartar.");
+            throw new ImportacionNoPendiente("La Importación {$id} está {$estado}: ya no se puede cambiar, aplicar ni descartar.");
         }
 
         return $this->importacion($id);
@@ -508,8 +540,13 @@ final class Motor
         return $this->ganchos[$fuente] ?? null;
     }
 
+    /** Corre `$escribir` en una transacción, o en la del que llama si ya hay una abierta. */
     private function enTransaccion(callable $escribir): mixed
     {
+        if ($this->db->inTransaction()) {
+            return $escribir();
+        }
+
         $this->db->beginTransaction();
         try {
             $resultado = $escribir();

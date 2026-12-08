@@ -6,7 +6,9 @@ namespace Tests;
 
 use App\Cambios;
 use App\Catalogo;
+use App\Database;
 use App\Importacion\Gancho;
+use App\Importacion\ImportacionNoPendiente;
 use App\Importacion\Motor;
 use DomainException;
 use PDOException;
@@ -528,6 +530,74 @@ final class MotorTest extends BaseDeDatosTestCase
         $this->assertSame([['alAplicar', $importacion, ['ACC-001']]], $gancho->llamadas);
     }
 
+    public function testLaPlanillaNaceCerradaYElTakeoutSeCierraAlPlanear(): void
+    {
+        $planilla = $this->motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([]));
+        $takeout = $this->motor->abrir('takeout', null, 'Agustina');
+
+        $this->assertTrue($this->motor->importacion($planilla)['vista_previa']['cerrada']);
+        $this->assertFalse($this->motor->importacion($takeout)['vista_previa']['cerrada']);
+        $this->motor->planear($takeout, $this->lectura([]));
+        $this->assertTrue($this->motor->importacion($takeout)['vista_previa']['cerrada']);
+    }
+
+    public function testElGanchoPreparaCadaCreacionAntesDeEscribirlaYSiFallaSeSaltea(): void
+    {
+        $gancho = $this->gancho();
+        $motor = new Motor($this->db, ['planilla' => $gancho]);
+        $vistoAlEscribir = [];
+        $gancho->alEscribirHace = function (string $codigo) use (&$vistoAlEscribir) {
+            $vistoAlEscribir[$codigo] = [$this->db->inTransaction(), $this->catalogo->porCodigo($codigo)];
+            if ($codigo === 'ACC-002') {
+                throw new DomainException('No se pudo mover un archivo.');
+            }
+        };
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([
+            'ACC-001' => $this->creacion('ACC-001'),
+            'ACC-002' => $this->creacion('ACC-002'),
+        ]));
+
+        $resumen = $motor->aplicar($importacion, ['ACC-001', 'ACC-002']);
+
+        $this->assertSame([[$importacion, 'ACC-001'], [$importacion, 'ACC-002']], $gancho->escrituras);
+        $this->assertSame([true, null], $vistoAlEscribir['ACC-001'], 'Corre dentro de la transacción y antes de escribir.');
+        $this->assertSame(['ACC-002' => 'No se pudo mover un archivo.'], $resumen['salteadas']);
+        $this->assertNull($this->catalogo->porCodigo('ACC-002'));
+        $this->assertNotNull($this->catalogo->porCodigo('ACC-001'));
+    }
+
+    public function testConPendienteBloqueaLaImportacionYFallaSiYaNoEstaPendiente(): void
+    {
+        $importacion = $this->motor->abrir('takeout', null, 'Agustina');
+
+        $otra = Database::connect([
+            'host' => getenv('TEST_DB_HOST') ?: 'db',
+            'port' => (int) (getenv('TEST_DB_PORT') ?: 3306),
+            'name' => getenv('TEST_DB_NAME') ?: 'galeria_test',
+            'user' => getenv('TEST_DB_USER') ?: 'galeria',
+            'password' => getenv('TEST_DB_PASSWORD') ?: 'galeria',
+        ]);
+        $otra->exec('SET innodb_lock_wait_timeout = 1');
+
+        $visto = $this->motor->conPendiente($importacion, function (array $pendiente) use ($otra) {
+            try {
+                // Lo que haría descartar, abrir o vencer desde otro pedido
+                $otra->exec("UPDATE importaciones SET estado = 'descartada' WHERE id = {$pendiente['id']}");
+                $this->fail('Otra conexión no puede cambiar la Importación bloqueada.');
+            } catch (PDOException) {
+            }
+
+            return [$this->db->inTransaction(), $pendiente['id']];
+        });
+
+        $this->assertSame([true, $importacion], $visto);
+        $this->assertSame('pendiente', $this->motor->importacion($importacion)['estado']);
+        $this->assertFalse($this->db->inTransaction());
+        $this->motor->descartar($importacion);
+        $this->expectException(ImportacionNoPendiente::class);
+        $this->motor->conPendiente($importacion, fn () => null);
+    }
+
     public function testSoloSePlaneaUnaImportacionPendiente(): void
     {
         $importacion = $this->motor->abrir('takeout', null, 'Agustina');
@@ -635,7 +705,18 @@ final class MotorTest extends BaseDeDatosTestCase
     {
         return new class implements Gancho {
             public array $llamadas = [];
+            /** Las de alEscribir van aparte: hay una por Creación escrita */
+            public array $escrituras = [];
             public ?\Closure $alAplicarHace = null;
+            public ?\Closure $alEscribirHace = null;
+
+            public function alEscribir(int $importacion, string $codigo): void
+            {
+                $this->escrituras[] = [$importacion, $codigo];
+                if ($this->alEscribirHace !== null) {
+                    ($this->alEscribirHace)($codigo);
+                }
+            }
 
             public function alAplicar(int $importacion, array $aplicadas): void
             {

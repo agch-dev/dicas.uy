@@ -55,6 +55,7 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
           MIGRATE_TOKEN: ${{ secrets.MIGRATE_TOKEN }}
+          TAKEOUT_TOKEN: ${{ secrets.TAKEOUT_TOKEN }}
         run: php app/bin/make-config.php > app/config.php
 
       # Lo que se sube: el contenido de public/ más app/ adentro (protegida por su .htaccess)

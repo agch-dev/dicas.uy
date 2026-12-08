@@ -32,6 +32,8 @@ $config = [
     ],
     'adminPasswordHash' => $adminPasswordHash,
     'migrateToken' => $env('MIGRATE_TOKEN'),
+    // Opcional: sin TAKEOUT_TOKEN, la API del Takeout queda cerrada
+    'takeoutToken' => (string) getenv('TAKEOUT_TOKEN'),
 ];
 
 echo "<?php\n\nreturn " . var_export($config, true) . ";\n";
