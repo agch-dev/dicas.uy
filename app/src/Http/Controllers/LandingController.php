@@ -8,6 +8,7 @@ use App\Http\SesionAdmin;
 use App\Landing\Contenido;
 use App\Landing\DatosEstructurados;
 use App\Landing\Feria;
+use App\Landing\SinContenido;
 use App\Sitio;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -24,7 +25,12 @@ final class LandingController
 
     public function index(Request $request, Response $response): Response
     {
-        $documento = $this->contenido->documento();
+        try {
+            $documento = $this->contenido->documento();
+        } catch (SinContenido) {
+            // Todavía no se cargó el contenido desde el admin
+            return $this->view->render($response->withStatus(503)->withHeader('Retry-After', '3600'), 'landing/en-preparacion.twig');
+        }
         $feria = new Feria($documento['feria'], $this->sitio);
         $modo = $this->modo($request, $documento['modo']);
         $ahora = new \DateTimeImmutable();

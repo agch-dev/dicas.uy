@@ -91,7 +91,7 @@ final class Contenido
 
             $documento = $this->deLaBase();
             if ($documento === null) {
-                throw new SinContenido('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
+                throw new SinContenido('No hay contenido de la landing en la base: cargarlo en /admin/contenido');
             }
 
             return $this->publicar($documento);

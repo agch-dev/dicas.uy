@@ -6,9 +6,11 @@ namespace App\Http\Controllers;
 
 use App\Landing\Calendario;
 use App\Landing\Contenido;
+use App\Landing\SinContenido;
 use App\Sitio;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use Slim\Exception\HttpNotFoundException;
 
 final class FeriaController
 {
@@ -16,10 +18,18 @@ final class FeriaController
     {
     }
 
-    /** El .ics del botón «Agendar»: sale aunque la Feria ya haya pasado o la landing esté sin Feria */
+    /**
+     * El .ics del botón «Agendar»: sale aunque la Feria ya haya pasado o la landing esté sin Feria.
+     * Sin contenido todavía no hay Feria: 404.
+     */
     public function calendario(Request $request, Response $response): Response
     {
-        $calendario = new Calendario($this->contenido->documento()['feria'], $this->sitio);
+        try {
+            $feria = $this->contenido->documento()['feria'];
+        } catch (SinContenido) {
+            throw new HttpNotFoundException($request);
+        }
+        $calendario = new Calendario($feria, $this->sitio);
         $response->getBody()->write($calendario->ics(new \DateTimeImmutable()));
 
         return $response

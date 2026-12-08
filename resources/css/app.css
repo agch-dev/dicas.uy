@@ -573,6 +573,7 @@
 
     &.exito { background: var(--color-exito-fondo); color: var(--color-exito); }
     &.error { background: var(--color-error-fondo); color: var(--color-error); }
+    &.aviso { background: var(--color-aviso-fondo); color: var(--color-aviso); }
   }
 
   /* Ítem de la navegación: sidebar y panel del celular */
