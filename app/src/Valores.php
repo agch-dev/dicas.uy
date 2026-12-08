@@ -77,6 +77,55 @@ final class Valores
         };
     }
 
+    /**
+     * Un valor en su forma canónica, como se lee en el admin: la Disponibilidad y el Estado con su etiqueta, Destacada
+     * con Sí o No, la Clasificación como sus lugares separados por coma y los medios como cuántas fotos y Reels son.
+     * Lo vacío es «—».
+     *
+     * @param array<string, array{texto: string, corto: string}> $lugares como Catalogo::lugares, para la Clasificación
+     */
+    public static function texto(string $valor, mixed $dato, array $lugares = []): string
+    {
+        return match (true) {
+            $valor === 'destacada' => $dato ? 'Sí' : 'No',
+            $valor === 'estado' => Vistas::ESTADOS[$dato] ?? '—',
+            $valor === 'disponibilidad' => Vistas::DISPONIBILIDADES[$dato]['etiqueta'] ?? '—',
+            $valor === 'clasificacion' => $dato ? implode(', ', array_map(fn (array $lugar) => self::lugar($lugar, $lugares), $dato)) : '—',
+            $valor === 'medios' => self::medios($dato ?? []),
+            $dato === null => '—',
+            default => (string) $dato,
+        };
+    }
+
+    /**
+     * «Accesorios › Collares». Si la Categoría o la Subcategoría ya no existe, se nombra con su slug.
+     *
+     * @param array{0: string, 1: ?string} $lugar
+     * @param array<string, array{texto: string, corto: string}> $lugares como Catalogo::lugares
+     */
+    public static function lugar(array $lugar, array $lugares): string
+    {
+        [$categoria, $subcategoria] = $lugar;
+        $nombre = $lugares[$categoria]['texto'] ?? $categoria;
+        if ($subcategoria === null) {
+            return $nombre;
+        }
+
+        return $lugares["{$categoria}/{$subcategoria}"]['texto'] ?? "{$nombre} › {$subcategoria}";
+    }
+
+    /** «2 fotos y 1 Reel», o «sin fotos». */
+    private static function medios(array $medios): string
+    {
+        $cuantos = array_count_values(array_column($medios, 'tipo'));
+        $partes = array_filter([
+            ($cuantos['foto'] ?? 0) ? Formato::cantidad($cuantos['foto'], 'foto', 'fotos') : null,
+            ($cuantos['reel'] ?? 0) ? Formato::cantidad($cuantos['reel'], 'Reel', 'Reels') : null,
+        ]);
+
+        return $partes ? Formato::enumerar($partes) : 'sin fotos';
+    }
+
     /** Cómo se guardan los valores (y lo demás de la Importación y el historial) en columnas JSON. */
     public static function json(mixed $dato): string
     {

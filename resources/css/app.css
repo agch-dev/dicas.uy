@@ -2647,11 +2647,6 @@
     color: var(--color-tinta-suave);
   }
 
-  /* Cada origen con su color: el punto y la pill */
-  .cambio-admin { --origen: var(--color-exito); --origen-fondo: var(--color-exito-fondo); }
-  .cambio-importacion { --origen: var(--color-aviso); --origen-fondo: var(--color-aviso-fondo); }
-  .cambio-agente { --origen: var(--color-tinta); --origen-fondo: var(--color-neutro-fondo); }
-
   .cambio {
     display: flex;
     gap: 14px;
@@ -2665,14 +2660,14 @@
     align-items: center;
     width: 28px;
 
+    .pill {
+      display: flex;
+      padding: 7px;
+    }
+
     .icono {
-      box-sizing: content-box;
       width: 14px;
       height: 14px;
-      padding: 7px;
-      border-radius: 999px;
-      background: var(--origen-fondo);
-      color: var(--origen);
     }
 
     &::after {
@@ -2701,15 +2696,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 8px;
-  }
-
-  .pill-origen {
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--origen-fondo);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--origen);
   }
 
   .cambio-fecha {

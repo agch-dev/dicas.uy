@@ -37,8 +37,8 @@ final class VistaPrevia
     /** @var array<string, string> el nombre de cada Categoría por slug, en orden */
     private array $categorias = [];
 
-    /** @var array<string, array<string, string>> el nombre de cada Subcategoría por slug de Categoría y slug */
-    private array $subcategorias = [];
+    /** @var array<string, array{texto: string, corto: string}> los lugares de una Clasificación (ver Catalogo::lugares) */
+    private array $lugares;
 
     /**
      * @param array $importacion como la da Motor::importacion, con `vista_previa` y sus plazos
@@ -47,10 +47,8 @@ final class VistaPrevia
      */
     public function __construct(private array $importacion, array $estructura = [])
     {
-        foreach ($estructura as $categoria) {
-            $this->categorias[$categoria['slug']] = $categoria['nombre'];
-            $this->subcategorias[$categoria['slug']] = array_column($categoria['subcategorias'], 'nombre', 'slug');
-        }
+        $this->categorias = array_column($estructura, 'nombre', 'slug');
+        $this->lugares = Catalogo::lugaresDe($estructura);
     }
 
     /** @return list<array{filtro: string, texto: string, cantidad: int, tono: ?string}> */
@@ -174,10 +172,10 @@ final class VistaPrevia
                 'decidida' => in_array($codigo, $seleccion['decididas'] ?? [], true),
                 'valores' => array_map(fn (string $valor, array $cambiado) => [
                     'campo' => Valores::NOMBRES[$valor][0],
-                    'ultimo_importado' => $this->texto($valor, $cambiado['ultimo_importado']),
-                    'actual' => $this->texto($valor, $cambiado['actual']),
+                    'ultimo_importado' => Valores::texto($valor, $cambiado['ultimo_importado'], $this->lugares),
+                    'actual' => Valores::texto($valor, $cambiado['actual'], $this->lugares),
                     'origen' => self::origen($cambiado),
-                    'fuente' => $this->texto($valor, $cambiado['fuente']),
+                    'fuente' => Valores::texto($valor, $cambiado['fuente'], $this->lugares),
                     'en_conflicto' => $cambiado['decision'] === Motor::EN_CONFLICTO,
                 ], array_keys($plan['valores']), $plan['valores']),
             ] : null,
@@ -225,7 +223,7 @@ final class VistaPrevia
         foreach ($valores as $valor => $cambiado) {
             $partes[] = Valores::NOMBRES[$valor][0] . ': ' . (in_array($valor, self::LARGOS, true)
                 ? 'cambia'
-                : $this->texto($valor, $cambiado['actual']) . ' → ' . $this->texto($valor, $cambiado['fuente']));
+                : Valores::texto($valor, $cambiado['actual'], $this->lugares) . ' → ' . Valores::texto($valor, $cambiado['fuente'], $this->lugares));
         }
         $importados = array_filter($valores, fn (array $cambiado) => $cambiado['origen_actual'] === 'importacion');
 
@@ -254,42 +252,6 @@ final class VistaPrevia
         return ucfirst(implode(' y ', $quien)) . ' y ' . $this->la() . ' trae ' . ($cuantos === 1 ? 'otro' : 'otros');
     }
 
-    /** Un valor en su forma canónica (ver Valores), como se lee. */
-    private function texto(string $valor, mixed $dato): string
-    {
-        return match (true) {
-            $valor === 'destacada' => $dato ? 'Sí' : 'No',
-            $valor === 'estado' => Vistas::ESTADOS[$dato] ?? '—',
-            $valor === 'disponibilidad' => Vistas::DISPONIBILIDADES[$dato]['etiqueta'] ?? '—',
-            $valor === 'clasificacion' => $dato ? implode(', ', array_map($this->lugar(...), $dato)) : '—',
-            $valor === 'medios' => self::medios($dato ?? []),
-            $dato === null => '—',
-            default => (string) $dato,
-        };
-    }
-
-    /** @param array{0: string, 1: ?string} $lugar */
-    private function lugar(array $lugar): string
-    {
-        [$categoria, $subcategoria] = $lugar;
-        $texto = $this->categorias[$categoria] ?? $categoria;
-
-        return $subcategoria === null ? $texto : $texto . ' › ' . ($this->subcategorias[$categoria][$subcategoria] ?? $subcategoria);
-    }
-
-    private static function medios(array $medios): string
-    {
-        $cuantos = array_count_values(array_column($medios, 'tipo'));
-        $fotos = $cuantos['foto'] ?? 0;
-        $reels = $cuantos['reel'] ?? 0;
-        $partes = array_filter([
-            $fotos ? Formato::cantidad($fotos, 'foto', 'fotos') : null,
-            $reels ? Formato::cantidad($reels, 'Reel', 'Reels') : null,
-        ]);
-
-        return $partes ? Formato::enumerar($partes) : 'sin fotos';
-    }
-
     /** «admin, 12 dic»: de dónde vino el valor actual y cuándo; null si nunca se cambió. */
     private static function origen(array $cambiado): ?string
     {
@@ -297,7 +259,7 @@ final class VistaPrevia
             return null;
         }
 
-        return Cambios::ORIGENES[$cambiado['origen_actual']]
+        return Cambios::ORIGENES[$cambiado['origen_actual']]['etiqueta']
             . ($cambiado['fecha_actual'] !== null ? ', ' . Formato::fechaCorta($cambiado['fecha_actual']) : '');
     }
 

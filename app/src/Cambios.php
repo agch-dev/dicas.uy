@@ -13,8 +13,18 @@ final class Cambios
     public const ADMIN = 'admin';
     public const IMPORTACION = 'importacion';
     public const AGENTE = 'agente';
-    /** Cada origen con cómo se muestra («admin, 12 dic», «Último Cambio: 12 dic · Importación») */
-    public const ORIGENES = [self::ADMIN => 'admin', self::IMPORTACION => 'Importación', self::AGENTE => 'agente'];
+    /**
+     * Cada origen con cómo se muestra: su `etiqueta` en una oración («admin, 12 dic», «Último Cambio: 12 dic ·
+     * Importación») y, en el historial, el `tono` de su pill (ver ui.pill) y el `icono` de su punto (el de una
+     * Importación es el de su fuente, ver Fuente).
+     *
+     * @var array<string, array{etiqueta: string, tono: string, icono: ?string}>
+     */
+    public const ORIGENES = [
+        self::ADMIN => ['etiqueta' => 'admin', 'tono' => 'verde', 'icono' => 'user-edit'],
+        self::IMPORTACION => ['etiqueta' => 'Importación', 'tono' => 'ambar', 'icono' => null],
+        self::AGENTE => ['etiqueta' => 'agente', 'tono' => 'neutra', 'icono' => 'robot'],
+    ];
 
     /**
      * Los Cambios de una Creación que tocan un valor, del más reciente al más viejo. Parámetros: Creación y

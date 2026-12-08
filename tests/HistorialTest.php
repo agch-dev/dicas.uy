@@ -24,7 +24,8 @@ final class HistorialTest extends TestCase
         ])]);
 
         $this->assertSame('admin', $cambio['origen']);
-        $this->assertSame('Admin', $cambio['pill']);
+        $this->assertSame(['texto' => 'Admin', 'tono' => 'verde'], $cambio['pill']);
+        $this->assertSame('user-edit', $cambio['icono']);
         $this->assertSame('12 dic 2026, 18:40', $cambio['fecha']);
         $this->assertSame('Admin', $cambio['autor']);
         $this->assertNull($cambio['importacion']);
@@ -81,25 +82,33 @@ final class HistorialTest extends TestCase
         $this->assertSame([], $cambio['valores'][0]['nuevo']);
     }
 
-    public function testLosMediosSonMiniaturasConElArchivoQueTienenHoy(): void
+    public function testLosMediosSonMiniaturasDeLosArchivosQueEstanHoy(): void
     {
-        $hash = str_repeat('a', 64);
         $historial = [$this->cambio('importacion', [
             ['valor' => 'medios', 'anterior' => [], 'nuevo' => [
-                ['tipo' => 'foto', 'hash' => $hash],
+                ['tipo' => 'foto', 'hash' => str_repeat('a', 64)],
                 ['tipo' => 'reel', 'hash' => str_repeat('b', 64)],
+                ['tipo' => 'reel', 'hash' => str_repeat('c', 64)],
                 ['tipo' => 'foto', 'archivo' => 'subida-en-el-admin'],
+                ['tipo' => 'foto', 'archivo' => 'subida-y-borrada'],
             ]],
         ], importacion: ['id' => 7, 'fuente' => 'takeout', 'archivo' => null, 'fecha' => '2026-11-28 21:05:00'])];
 
-        $this->assertSame([str_repeat('a', 64), str_repeat('b', 64)], Historial::hashes($historial));
+        $this->assertSame([str_repeat('a', 64), str_repeat('b', 64), str_repeat('c', 64)], Historial::hashes($historial));
 
-        [$cambio] = (new Historial(self::LUGARES, [$hash => 'collar-1']))->cambios($historial);
+        $enDisco = ['collar-1-thumb.webp', 'collar-reel-poster.webp', 'subida-en-el-admin-thumb.webp'];
+        [$cambio] = (new Historial(
+            self::LUGARES,
+            [str_repeat('a', 64) => 'collar-1', str_repeat('b', 64) => 'collar-reel'],
+            fn (string $miniatura) => in_array($miniatura, $enDisco, true),
+        ))->cambios($historial);
 
         $this->assertSame(['campo' => 'Fotos y Reels', 'tipo' => 'medios', 'anterior' => [], 'nuevo' => [
-            ['tipo' => 'foto', 'archivo' => 'collar-1'],
-            ['tipo' => 'reel', 'archivo' => null],
-            ['tipo' => 'foto', 'archivo' => 'subida-en-el-admin'],
+            ['tipo' => 'foto', 'miniatura' => 'collar-1-thumb.webp'],
+            ['tipo' => 'reel', 'miniatura' => 'collar-reel-poster.webp'],
+            ['tipo' => 'reel', 'miniatura' => null],
+            ['tipo' => 'foto', 'miniatura' => 'subida-en-el-admin-thumb.webp'],
+            ['tipo' => 'foto', 'miniatura' => null],
         ]], $cambio['valores'][0]);
     }
 
@@ -110,7 +119,7 @@ final class HistorialTest extends TestCase
             $this->cambio('importacion', [], importacion: ['id' => 2, 'fuente' => 'takeout', 'archivo' => null, 'fecha' => '2026-11-28 21:05:00']),
         ]);
 
-        $this->assertSame('Importación', $planilla['pill']);
+        $this->assertSame(['texto' => 'Importación', 'tono' => 'ambar'], $planilla['pill']);
         $this->assertSame('file-spreadsheet', $planilla['icono']);
         $this->assertSame(['id' => 3, 'texto' => 'Planilla catalogo.ods · 3 dic'], $planilla['importacion']);
         $this->assertSame('library-photo', $takeout['icono']);
@@ -121,13 +130,14 @@ final class HistorialTest extends TestCase
     {
         [$cambio] = $this->historial([$this->cambio('agente', [])]);
 
-        $this->assertSame('Agente', $cambio['pill']);
+        $this->assertSame(['texto' => 'Agente', 'tono' => 'neutra'], $cambio['pill']);
+        $this->assertSame('robot', $cambio['icono']);
         $this->assertNull($cambio['importacion']);
     }
 
     private function historial(array $historial): array
     {
-        return (new Historial(self::LUGARES, []))->cambios($historial);
+        return (new Historial(self::LUGARES, [], fn () => true))->cambios($historial);
     }
 
     /**

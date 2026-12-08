@@ -26,7 +26,7 @@
         <p class="hidden items-center gap-2.5 text-[13px] text-tinta-suave lg:flex">
           <span class="font-mono">{{ creacion.codigo }}</span>
           {{ ui.pill(estados[creacion.estado]) }}
-          {% if ultimo_cambio %}<span>Último Cambio: {{ ultimo_cambio.fecha }} · {{ origenes[ultimo_cambio.origen] }}</span>{% endif %}
+          {% if ultimo_cambio %}<span>Último Cambio: {{ ultimo_cambio.fecha }} · {{ origenes[ultimo_cambio.origen].etiqueta }}</span>{% endif %}
         </p>
       {% endif %}
     </div>

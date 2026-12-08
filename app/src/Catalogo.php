@@ -140,8 +140,19 @@ final class Catalogo
      */
     public function lugares(): array
     {
+        return self::lugaresDe($this->estructura());
+    }
+
+    /**
+     * Como lugares, a partir de una estructura ya leída.
+     *
+     * @param list<array{nombre: string, slug: string, subcategorias: list<array{nombre: string, slug: string}>}> $estructura como estructura()
+     * @return array<string, array{texto: string, corto: string}>
+     */
+    public static function lugaresDe(array $estructura): array
+    {
         $lugares = [];
-        foreach ($this->estructura() as $categoria) {
+        foreach ($estructura as $categoria) {
             $lugares[$categoria['slug']] = ['texto' => $categoria['nombre'], 'corto' => $categoria['nombre']];
             foreach ($categoria['subcategorias'] as $sub) {
                 $lugares["{$categoria['slug']}/{$sub['slug']}"] = ['texto' => "{$categoria['nombre']} › {$sub['nombre']}", 'corto' => $sub['nombre']];

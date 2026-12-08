@@ -435,6 +435,7 @@ final class AdminImportacionTest extends BaseDeDatosTestCase
             $cambios,
             new Contenido(fn () => $this->db, sys_get_temp_dir() . '/no-existe.php'),
             fn () => $this->motor->anteriores(),
+            sys_get_temp_dir() . '/no-existe',
         ));
 
         AppFactory::setContainer($container);

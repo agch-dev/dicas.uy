@@ -37,7 +37,10 @@ final class CreacionesController
         'precio' => '', 'estado' => Catalogo::OCULTA, 'disponibilidad' => 'disponible', 'destacada' => false,
     ];
 
-    /** @param Closure(): list<array> $anteriores las Importaciones anteriores, como Motor::anteriores */
+    /**
+     * @param Closure(): list<array> $anteriores las Importaciones anteriores, como Motor::anteriores
+     * @param string $uploads la carpeta de los medios (public/uploads), para ver si sus miniaturas siguen ahí
+     */
     public function __construct(
         private Twig $view,
         private Creaciones $creaciones,
@@ -45,6 +48,7 @@ final class CreacionesController
         private Cambios $cambios,
         private Contenido $contenido,
         private Closure $anteriores,
+        private string $uploads,
     ) {
     }
 
@@ -90,7 +94,11 @@ final class CreacionesController
     {
         $creacion = $this->creacion($request, $args);
         $historial = $this->cambios->historial($creacion['id']);
-        $legible = new Historial($this->catalogo->lugares(), $this->catalogo->archivosDeMedios(Historial::hashes($historial)));
+        $legible = new Historial(
+            $this->catalogo->lugares(),
+            $this->catalogo->archivosDeMedios(Historial::hashes($historial)),
+            fn (string $miniatura) => is_file("{$this->uploads}/{$miniatura}"),
+        );
 
         return $this->view->render($response, 'admin/creacion-historial.twig', $this->cabecera($creacion) + [
             'historial' => $legible->cambios($historial),

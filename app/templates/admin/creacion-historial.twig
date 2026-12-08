@@ -26,9 +26,9 @@
       <span class="valor-medios">
         {% for medio in dato %}
           {% set que = medio.tipo == 'reel' ? 'Reel' : 'Foto' %}
-          {% if medio.archivo %}
+          {% if medio.miniatura %}
             <span class="miniatura-medio{{ medio.tipo == 'reel' ? ' reel' }}">
-              <img src="{{ base }}/uploads/{{ medio.archivo }}-{{ medio.tipo == 'reel' ? 'poster' : 'thumb' }}.webp" alt="{{ que }} {{ loop.index }}" loading="lazy" width="40" height="40">
+              <img src="{{ base }}/uploads/{{ medio.miniatura }}" alt="{{ que }} {{ loop.index }}" loading="lazy" width="40" height="40">
               {% if medio.tipo == 'reel' %}{{ icono('player-play') }}{% endif %}
             </span>
           {% else %}
@@ -42,6 +42,8 @@
   {% endif %}
 {% endmacro %}
 
+{% import 'admin/componentes.twig' as ui %}
+
 {% block content %}
   {% include 'admin/creacion/cabecera.twig' with { pestana: 'Historial' } %}
 
@@ -52,11 +54,12 @@
     {% if historial %}
       <ol class="linea-de-tiempo">
         {% for cambio in historial %}
-          <li class="cambio cambio-{{ cambio.origen }}">
-            <span class="cambio-punto">{{ icono(cambio.icono) }}</span>
+          <li class="cambio" data-origen="{{ cambio.origen }}">
+            {# El punto toma el color de la pill de su origen #}
+            <span class="cambio-punto"><span class="pill {{ cambio.pill.tono }}">{{ icono(cambio.icono) }}</span></span>
             <div class="cambio-contenido">
               <p class="cambio-cabeza">
-                <span class="pill-origen">{{ cambio.pill }}</span>
+                {{ ui.pill(cambio.pill.texto, cambio.pill.tono) }}
                 <span class="cambio-fecha">{{ cambio.fecha }} · {{ cambio.autor }}</span>
                 {% if cambio.importacion %}
                   <a href="{{ base }}/admin/creaciones/importacion/{{ cambio.importacion.id }}" class="link-importacion">{{ cambio.importacion.texto }} ↗</a>
