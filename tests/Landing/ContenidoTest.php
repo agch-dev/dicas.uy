@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Landing;
 
+use App\Catalogo;
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
 use App\Landing\TextosDelCatalogo;
@@ -33,7 +34,7 @@ final class ContenidoTest extends BaseDeDatosTestCase
 
         $this->contenido()->guardar($documento);
 
-        $this->assertSame($documento, require $this->snapshot);
+        $this->assertSame(self::publicado($documento), require $this->snapshot);
         $this->assertSame(['landing.lock', 'landing.php'], $this->archivosEnVar());
     }
 
@@ -44,7 +45,7 @@ final class ContenidoTest extends BaseDeDatosTestCase
 
         $this->db->exec('DROP TABLE landing_contenido');
 
-        $this->assertSame($documento, $this->contenido()->documento());
+        $this->assertSame(self::publicado($documento), $this->contenido()->documento());
     }
 
     public function testSiFaltaElSnapshotSeRegeneraDesdeLaBase(): void
@@ -53,9 +54,9 @@ final class ContenidoTest extends BaseDeDatosTestCase
         $this->contenido()->guardar($documento);
         unlink($this->snapshot);
 
-        $this->assertSame($documento, $this->contenido()->documento());
+        $this->assertSame(self::publicado($documento), $this->contenido()->documento());
         $this->assertFileExists($this->snapshot);
-        $this->assertSame($documento, require $this->snapshot);
+        $this->assertSame(self::publicado($documento), require $this->snapshot);
     }
 
     public function testRegenerarVuelveAPublicarElSnapshotDesdeLaBase(): void
@@ -66,7 +67,7 @@ final class ContenidoTest extends BaseDeDatosTestCase
 
         $this->contenido()->regenerar();
 
-        $this->assertSame($documento, require $this->snapshot);
+        $this->assertSame(self::publicado($documento), require $this->snapshot);
     }
 
     public function testRegenerarSinContenidoEnLaBaseNoHaceNada(): void
@@ -103,9 +104,9 @@ final class ContenidoTest extends BaseDeDatosTestCase
             $this->assertSame(['portada_feria.titulo' => 'Obligatorio.'], $e->errores);
         }
 
-        $this->assertSame($valido, require $this->snapshot);
+        $this->assertSame(self::publicado($valido), require $this->snapshot);
         unlink($this->snapshot);
-        $this->assertSame($valido, $this->contenido()->documento());
+        $this->assertSame(self::publicado($valido), $this->contenido()->documento());
     }
 
     public function testUnDocumentoDeAntesDeLosTextosDelCatalogoSeLeeConLosValoresPorDefecto(): void
@@ -138,7 +139,7 @@ final class ContenidoTest extends BaseDeDatosTestCase
         $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
 
         $this->contenido()->guardar($documento, vacios: ['catalogo.sobre', 'catalogo.como_comprar']);
-        $this->assertSame($documento, require $this->snapshot);
+        $this->assertSame(self::publicado($documento), require $this->snapshot);
 
         // Solo esos, y solo vacíos
         $documento['catalogo']['entrega'] = '';
@@ -211,6 +212,120 @@ final class ContenidoTest extends BaseDeDatosTestCase
 
         $this->assertSame('Feria de Otoño', $documento['feria']['titulo']);
         $this->assertSame('Feria de Otoño', (require $this->snapshot)['feria']['titulo']);
+    }
+
+    public function testElSnapshotGuardaDeCadaTarjetaElNombreElSlugLaImagenYLaCantidadDeSuCategoria(): void
+    {
+        $this->db->exec("UPDATE categorias SET imagen = 'flores52' WHERE slug = 'flores'");
+        $this->crearCreacion('FLO-001', 'flores', 'publicada');
+        $this->crearCreacion('FLO-002', 'flores', 'publicada');
+        $this->crearCreacion('FLO-003', 'flores', 'oculta');
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = [
+            ['categoria' => 'flores', 'texto' => 'De tela.'],
+            ['categoria' => 'objetos-utiles', 'texto' => 'Soportes.'],
+        ];
+
+        $this->contenido()->guardar($documento);
+
+        $this->assertSame([
+            ['categoria' => 'flores', 'texto' => 'De tela.', 'nombre' => 'Flores', 'slug' => 'flores', 'imagen' => 'flores52', 'cantidad' => 2],
+            ['categoria' => 'objetos-utiles', 'texto' => 'Soportes.', 'nombre' => 'Objetos útiles', 'slug' => 'objetos-utiles', 'imagen' => null, 'cantidad' => 0],
+        ], (require $this->snapshot)['creaciones']['categorias']);
+    }
+
+    public function testUnaCategoriaRepetidaOInexistenteNoSeGuardaYElSnapshotNoCambia(): void
+    {
+        $valido = DocumentoDePrueba::valido();
+        $this->contenido()->guardar($valido);
+
+        foreach (['repetida' => 'accesorios', 'inexistente' => 'ceramica'] as $caso => $slug) {
+            $invalido = $valido;
+            $invalido['creaciones']['categorias'][] = ['categoria' => $slug, 'texto' => 'Otra.'];
+            try {
+                $this->contenido()->guardar($invalido);
+                $this->fail("Tendría que haber rechazado la Categoría {$caso}");
+            } catch (DocumentoInvalido $e) {
+                $this->assertSame(['creaciones.categorias.1.categoria'], array_keys($e->errores), $caso);
+            }
+        }
+
+        $this->assertSame(self::publicado($valido), require $this->snapshot);
+    }
+
+    public function testRegenerarActualizaLasCantidadesSinGuardarElContenido(): void
+    {
+        $this->contenido()->guardar(DocumentoDePrueba::valido());
+        $publicada = $this->crearCreacion('ACC-001', 'accesorios', 'publicada');
+        $this->crearCreacion('ACC-002', 'accesorios', 'oculta');
+
+        $this->contenido()->regenerar();
+        $this->assertSame(1, (require $this->snapshot)['creaciones']['categorias'][0]['cantidad']);
+
+        (new Catalogo($this->db))->actualizar($publicada, ['estado' => 'oculta']);
+        $this->contenido()->regenerar();
+        $this->assertSame(0, (require $this->snapshot)['creaciones']['categorias'][0]['cantidad']);
+    }
+
+    public function testRenombrarUnaCategoriaYRegenerarCambiaElNombreEnLaLanding(): void
+    {
+        $this->contenido()->guardar(DocumentoDePrueba::valido());
+        $this->db->exec("UPDATE categorias SET nombre = 'Accesorios y bijou', imagen = 'acc52' WHERE slug = 'accesorios'");
+
+        $this->contenido()->regenerar();
+
+        $tarjeta = $this->contenido()->documento()['creaciones']['categorias'][0];
+        $this->assertSame(['Accesorios y bijou', 'accesorios', 'acc52'], [$tarjeta['nombre'], $tarjeta['slug'], $tarjeta['imagen']]);
+    }
+
+    public function testAntesDeMigrarLasTarjetasViejasSeRegeneranTalCual(): void
+    {
+        $viejas = [
+            ['nombre' => 'Accesorios', 'texto' => 'Collares.', 'foto' => 'ban-acc'],
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => 'ban-cem'],
+        ];
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = $viejas;
+        $this->guardarSinValidar($documento);
+
+        $this->contenido()->regenerar();
+
+        $this->assertSame($viejas, (require $this->snapshot)['creaciones']['categorias']);
+    }
+
+    public function testEnUnDocumentoMixtoSoloLasTarjetasMigradasTomanSuCategoria(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = [
+            ['categoria' => 'flores', 'texto' => 'De tela.'],
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => 'ban-cem'],
+        ];
+        $this->guardarSinValidar($documento);
+
+        $this->contenido()->regenerar();
+
+        $this->assertSame([
+            ['categoria' => 'flores', 'texto' => 'De tela.', 'nombre' => 'Flores', 'slug' => 'flores', 'imagen' => null, 'cantidad' => 0],
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => 'ban-cem'],
+        ], (require $this->snapshot)['creaciones']['categorias']);
+    }
+
+    /** El documento de prueba tal como queda publicado: su única tarjeta es Accesorios, sin imagen ni Creaciones */
+    private static function publicado(array $documento): array
+    {
+        $documento['creaciones']['categorias'] = [
+            ['categoria' => 'accesorios', 'texto' => 'Collares y bolsos.', 'nombre' => 'Accesorios', 'slug' => 'accesorios', 'imagen' => null, 'cantidad' => 0],
+        ];
+
+        return $documento;
+    }
+
+    private function crearCreacion(string $codigo, string $categoria, string $estado): int
+    {
+        return (new Catalogo($this->db))->crear(
+            ['codigo' => $codigo, 'nombre' => "Creación {$codigo}", 'estado' => $estado],
+            [['categoria' => $categoria, 'subcategoria' => null]],
+        );
     }
 
     /** Un documento tal como quedó guardado antes de que la validación pidiera lo que hoy pide */

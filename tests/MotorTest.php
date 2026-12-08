@@ -10,8 +10,10 @@ use App\Database;
 use App\Importacion\Gancho;
 use App\Importacion\ImportacionNoPendiente;
 use App\Importacion\Motor;
+use App\Landing\Contenido;
 use DomainException;
 use PDOException;
+use Tests\Landing\DocumentoDePrueba;
 use TypeError;
 
 final class MotorTest extends BaseDeDatosTestCase
@@ -752,6 +754,126 @@ final class MotorTest extends BaseDeDatosTestCase
     }
 
     /** Una lectura como la que da Planilla::leer. */
+    public function testUnaImportacionAplicadaRegeneraLaLandingUnaSolaVez(): void
+    {
+        $veces = 0;
+        $motor = new Motor($this->db, alCambiarElCatalogo: function () use (&$veces) {
+            $veces++;
+        });
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([
+            'ACC-001' => $this->creacion('ACC-001'),
+            'ACC-002' => $this->creacion('ACC-002'),
+        ]));
+
+        $motor->aplicar($importacion, ['ACC-001', 'ACC-002']);
+
+        $this->assertSame(1, $veces);
+    }
+
+    public function testUnaImportacionQueNoEscribeNadaNoRegeneraLaLanding(): void
+    {
+        $veces = 0;
+        $motor = new Motor($this->db, alCambiarElCatalogo: function () use (&$veces) {
+            $veces++;
+        });
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura(['ACC-001' => $this->creacion('ACC-001')]));
+
+        $motor->aplicar($importacion, []);
+
+        $this->assertSame(0, $veces);
+    }
+
+    public function testUnaImportacionQueAplicaCreacionesSinCambiosNoRegeneraLaLanding(): void
+    {
+        $primera = $this->motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura(['ACC-001' => $this->creacion('ACC-001')]));
+        $this->motor->aplicar($primera, ['ACC-001']);
+        $veces = 0;
+        $motor = new Motor($this->db, alCambiarElCatalogo: function () use (&$veces) {
+            $veces++;
+        });
+        $otra = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura(['ACC-001' => $this->creacion('ACC-001')]));
+
+        $motor->aplicar($otra, ['ACC-001']);
+
+        $this->assertSame(0, $veces);
+    }
+
+    public function testSiNoSePuedeRegenerarLaLandingLaImportacionQuedaAplicadaYSeAnota(): void
+    {
+        $log = sys_get_temp_dir() . '/motor-error-' . bin2hex(random_bytes(4)) . '.log';
+        ini_set('error_log', $log);
+        $motor = new Motor($this->db, alCambiarElCatalogo: fn () => throw new \RuntimeException('var/ no se puede escribir'));
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura(['ACC-001' => $this->creacion('ACC-001')]));
+
+        try {
+            $resumen = $motor->aplicar($importacion, ['ACC-001']);
+
+            $this->assertSame(1, $resumen['creadas']);
+            $this->assertSame('aplicada', $motor->importacion($importacion)['estado']);
+            $this->assertStringContainsString('var/ no se puede escribir', file_get_contents($log));
+        } finally {
+            ini_restore('error_log');
+            @unlink($log);
+        }
+    }
+
+    public function testSiAplicarFallaElErrorNoLoTapaLaRegeneracion(): void
+    {
+        $veces = 0;
+        $gancho = new class implements Gancho {
+            public function alEscribir(int $importacion, string $codigo): void
+            {
+                if ($codigo === 'ACC-002') {
+                    throw new \LogicException('Falló el gancho');
+                }
+            }
+
+            public function alAplicar(int $importacion, array $aplicadas): void
+            {
+            }
+
+            public function alDescartar(int $importacion): void
+            {
+            }
+        };
+        $motor = new Motor($this->db, ['planilla' => $gancho], function () use (&$veces) {
+            $veces++;
+            throw new \RuntimeException('Tampoco se pudo regenerar');
+        });
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([
+            'ACC-001' => $this->creacion('ACC-001'),
+            'ACC-002' => $this->creacion('ACC-002'),
+        ]));
+
+        try {
+            $motor->aplicar($importacion, ['ACC-001', 'ACC-002']);
+            $this->fail('Tendría que haber fallado');
+        } catch (\LogicException $e) {
+            $this->assertSame('Falló el gancho', $e->getMessage());
+        }
+        $this->assertSame(0, $veces, 'Si aplicar falla no se regenera.');
+    }
+
+    public function testPublicarUnaCreacionConUnaImportacionSubeLaCantidadEnLaLandingSinGuardarElContenido(): void
+    {
+        $snapshot = sys_get_temp_dir() . '/motor-landing-' . bin2hex(random_bytes(4)) . '/landing.php';
+        $contenido = new Contenido(fn () => $this->db, $snapshot);
+        $contenido->guardar(DocumentoDePrueba::valido());
+        $motor = new Motor($this->db, alCambiarElCatalogo: $contenido->regenerar(...));
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([
+            'ACC-001' => $this->creacion('ACC-001'),
+            'ACC-002' => $this->creacion('ACC-002', estado: 'oculta'),
+        ]));
+
+        try {
+            $motor->aplicar($importacion, ['ACC-001', 'ACC-002']);
+
+            $this->assertSame(1, (require $snapshot)['creaciones']['categorias'][0]['cantidad']);
+        } finally {
+            exec('rm -rf ' . escapeshellarg(dirname($snapshot)));
+        }
+    }
+
     private function lectura(array $creaciones, array $errores = [], array $avisos = []): array
     {
         return ['creaciones' => $creaciones, 'errores' => $errores, 'avisos' => $avisos];

@@ -308,6 +308,29 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertSame([SitioTest::sitio()->whatsappUrl()], array_values(array_unique($general)));
     }
 
+    public function testDesdeUnaCategoriaFeria2026LlevaALaSeccionFeriaDeLaLanding(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['modo'] = 'feria';
+        $this->contenido->guardar($documento);
+
+        [, $html] = $this->get('/catalogo/accesorios');
+
+        $this->assertSame(['/catalogo', '/#feria', '/#contacto', '/catalogo', '/#feria', '/#contacto'], $this->atributos($html, '//nav[@aria-label="Secciones"]//a', 'href'));
+        $this->assertSame(['Catálogo', 'Feria 2026', 'Contacto', 'Catálogo', 'Feria 2026', 'Contacto'], $this->textos($html, '//nav[@aria-label="Secciones"]//a'));
+    }
+
+    public function testSinFeriaElMenuDelCatalogoNoTieneLinkALaFeria(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['modo'] = 'sin feria';
+        $this->contenido->guardar($documento);
+
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertSame(['Catálogo', 'Contacto', 'Catálogo', 'Contacto'], $this->textos($html, '//nav[@aria-label="Secciones"]//a'));
+    }
+
     public function testElDetalleLlevaElTextoDeEntregaYLosLinksALosTextosDelCatalogo(): void
     {
         $documento = DocumentoDePrueba::valido();

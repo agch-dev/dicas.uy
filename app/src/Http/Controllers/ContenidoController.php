@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Admin\Mensajes;
-use App\Catalogo;
 use App\Http\Redirect;
 use App\Images\ImageStore;
 use App\Images\ImagenDemasiadoGrande;
@@ -34,6 +33,8 @@ final class ContenidoController
 
     /** La Creación con la que se muestra la vista previa de las plantillas de WhatsApp */
     private const CREACION_DE_EJEMPLO = ['nombre' => 'Collar de flores', 'codigo' => 'ACC-010', 'slug' => 'collar-de-flores'];
+
+    private ?array $categoriasPorSlug = null;
 
     /**
      * @param ImageStore $imagenes la de public/uploads/landing
@@ -78,7 +79,7 @@ final class ContenidoController
             }
 
             if ($erroresDeSubida) {
-                throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento));
+                throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento, categorias: array_keys($this->categoriasPorSlug())));
             }
             $this->contenido->guardar($documento);
         } catch (DocumentoInvalido $e) {
@@ -106,17 +107,6 @@ final class ContenidoController
     /** @param array<string, string> $errores los de Validacion::errores */
     private function formulario(Request $request, Response $response, array $documento, array $errores = [], ?string $error = null): Response
     {
-        // Hasta #40 la tarjeta solo tiene el nombre: se busca su Categoría por slug y, si no, por nombre
-        $categorias = [];
-        foreach (($this->categorias)() as $categoria) {
-            $categorias[$categoria['slug']] = $categoria;
-            $categorias[mb_strtolower($categoria['nombre'])] ??= $categoria;
-        }
-        $imagenesDeTarjetas = array_map(
-            fn (array $tarjeta) => ($categorias[Catalogo::slug($tarjeta['nombre'])] ?? $categorias[mb_strtolower($tarjeta['nombre'])] ?? null)['imagen'] ?? null,
-            $documento['creaciones']['categorias'],
-        );
-
         return $this->view->render($response, 'admin/contenido.twig', [
             'documento' => $documento,
             'errores' => $errores,
@@ -126,8 +116,14 @@ final class ContenidoController
             'vista_previa' => $this->vistaPrevia($documento['catalogo'], $ejemplo),
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
-            'imagenes_de_tarjetas' => $imagenesDeTarjetas,
+            'categorias' => $this->categoriasPorSlug(),
         ] + ($error !== null ? ['error' => $error] : []));
+    }
+
+    /** Las Categorías del Catálogo por slug, con su imagen: cada tarjeta de Creaciones elige una. Se piden una vez por pedido. */
+    private function categoriasPorSlug(): array
+    {
+        return $this->categoriasPorSlug ??= array_column(($this->categorias)(), null, 'slug');
     }
 
     /** La Creación de ejemplo con su `link` (en este sitio, como el del detalle), para la vista previa de las plantillas */

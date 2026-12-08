@@ -33,6 +33,12 @@ final class Feria
         return "Feria {$this->anio()}";
     }
 
+    /** El link del menú de todo el sitio ("Feria 2026"), o null si hoy no hay Feria (ver hayFeria) */
+    public function menuHoy(string $modo, \DateTimeImmutable $ahora): ?string
+    {
+        return $this->hayFeria($modo, $ahora) ? $this->menu() : null;
+    }
+
     /** "Feria Navideña · 20, 21 y 22 de noviembre": la etiqueta de la Portada con Feria */
     public function etiquetaPortada(): string
     {

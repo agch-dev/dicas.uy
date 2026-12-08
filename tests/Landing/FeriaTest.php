@@ -148,6 +148,15 @@ final class FeriaTest extends TestCase
         $this->feria(['2026-11-22'])->hayFeria('siempre', $this->montevideo('2026-11-21 12:00'));
     }
 
+    public function testElLinkDelMenuSoloEstaSiHayFeria(): void
+    {
+        $feria = $this->feria(['2026-11-22']);
+
+        $this->assertSame('Feria 2026', $feria->menuHoy('auto', $this->montevideo('2026-11-22 12:00')));
+        $this->assertNull($feria->menuHoy('auto', $this->montevideo('2026-11-23 00:00')));
+        $this->assertNull($feria->menuHoy('sin feria', $this->montevideo('2026-11-21 12:00')));
+    }
+
     private function montevideo(string $momento): \DateTimeImmutable
     {
         return new \DateTimeImmutable($momento, new \DateTimeZone('America/Montevideo'));

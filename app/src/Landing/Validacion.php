@@ -22,10 +22,11 @@ final class Validacion
     public const MODOS = ['auto', 'feria', 'sin feria'];
 
     /**
-     * Cada campo es un tipo ('texto', 'opcional', 'imagen', 'icono', 'fecha', 'hora', 'modo', 'plantilla') o una lista:
+     * Cada campo es un tipo ('texto', 'opcional', 'imagen', 'icono', 'fecha', 'hora', 'modo', 'plantilla', 'categoria') o una lista:
      * ['lista' => [mínimo, máximo o null], 'de' => campos de cada elemento].
      * Una imagen es el nombre base que devuelve ImageStore::storeLarge. Una plantilla es un texto obligatorio con los
-     * marcadores de TextosDelCatalogo. Formulario arma el documento con este mismo esquema.
+     * marcadores de TextosDelCatalogo. Una categoria es el slug de una Categoría del Catálogo: de ella salen el nombre
+     * y la imagen de la tarjeta (ver Contenido). Formulario arma el documento con este mismo esquema.
      */
     public const ESQUEMA = [
         'modo' => 'modo',
@@ -61,7 +62,7 @@ final class Validacion
         ],
         'creaciones' => [
             'intro' => 'texto',
-            'categorias' => ['lista' => [1, null], 'de' => ['nombre' => 'texto', 'texto' => 'texto', 'foto' => 'imagen']],
+            'categorias' => ['lista' => [1, null], 'de' => ['categoria' => 'categoria', 'texto' => 'texto']],
             'mas_antetitulo' => 'texto',
             'mas_texto' => 'texto',
             'mas_boton' => 'texto',
@@ -82,11 +83,29 @@ final class Validacion
     /**
      * @param list<string> $opcionales rutas de campos obligatorios que esta vez pueden quedar vacíos
      *        (la carga inicial: CargaInicial::VACIOS)
+     * @param ?list<string> $categorias los slugs de las Categorías del Catálogo, para exigir que cada tarjeta de
+     *        Creaciones tenga una que exista. Contenido::guardar siempre los pasa; sin ellos no se mira la base.
      * @return array<string, string> mensaje por campo con error ("feria.extras.0.titulo" => "Obligatorio."); vacío si es válido
      */
-    public static function errores(array $documento, array $opcionales = []): array
+    public static function errores(array $documento, array $opcionales = [], ?array $categorias = null): array
     {
         $errores = self::validarCampos(self::ESQUEMA, $documento, '', $opcionales);
+
+        // Cada Categoría va en una sola tarjeta, y tiene que existir en el Catálogo
+        $usadas = [];
+        foreach ($documento['creaciones']['categorias'] ?? [] as $i => $tarjeta) {
+            $ruta = "creaciones.categorias.{$i}.categoria";
+            $slug = $tarjeta['categoria'] ?? null;
+            if (isset($errores[$ruta]) || !is_string($slug)) {
+                continue;
+            }
+            if ($categorias !== null && !in_array($slug, $categorias, true)) {
+                $errores[$ruta] = 'No existe esa Categoría.';
+            } elseif (isset($usadas[$slug])) {
+                $errores[$ruta] = 'Ya está en otra tarjeta.';
+            }
+            $usadas[$slug] = true;
+        }
 
         // Las derivaciones de la Feria cuentan con días ordenados y sin repetir
         $dias = $documento['feria']['dias'] ?? [];
@@ -192,7 +211,7 @@ final class Validacion
             return null;
         }
         if ($texto === '') {
-            return 'Obligatorio.';
+            return $tipo === 'categoria' ? 'Elegí una Categoría.' : 'Obligatorio.';
         }
 
         return match ($tipo) {

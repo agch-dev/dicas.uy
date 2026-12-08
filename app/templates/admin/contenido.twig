@@ -2,8 +2,8 @@
   «Contenido del sitio»: el formulario del documento de contenido de la landing (ContenidoController).
   Frame «Admin – Contenido de la landing» de dicas.pen. Recibe documento, errores (Validacion::errores, por ruta
   "feria.extras.0.titulo"), avisos (Validacion::avisos, igual que errores pero no impiden guardar), iconos, derivado
-  (fechas, menu y hoy; null si los días tienen errores), imagenes_de_tarjetas (la imagen de la Categoría del Catálogo de
-  cada tarjeta de Creaciones, por posición; null = sin imagen), ejemplo (la Creación de la vista previa de las plantillas,
+  (fechas, menu y hoy; null si los días tienen errores), categorias (las Categorías del Catálogo por slug, con su imagen;
+  cada tarjeta de Creaciones elige una), ejemplo (la Creación de la vista previa de las plantillas,
   con su link), marcadores (TextosDelCatalogo::MARCADORES) y vista_previa (cada plantilla completada con esa Creación).
   Los campos se llaman como su ruta en el documento ("feria[extras][0][titulo]"); las imágenes nuevas llegan en
   archivo[<ruta>]. En las listas, las filas nuevas usan una clave inventada: el servidor respeta el orden, no la clave.
@@ -248,25 +248,13 @@
         {{ f.texto('creaciones.intro', 'Intro', c.intro, errores, 'textarea') }}
         <fieldset class="campo">
           <legend>Categorías</legend>
-          <p class="campo-ayuda">La imagen de cada tarjeta es la de su Categoría del Catálogo.</p>
+          <p class="campo-ayuda">El nombre y la imagen de cada tarjeta son los de su Categoría del Catálogo.</p>
           <div class="flex flex-col gap-1.5" data-lista>
-            {% for i, categoria in c.categorias %}
-              {% set ruta = 'creaciones.categorias.' ~ i %}
-              {% set imagen = imagenes_de_tarjetas[i] ?? null %}
-              <div class="fila-lista" data-fila>
-                {{ f.agarre() }}
-                {% if imagen %}
-                  <img src="{{ imagen_categoria(imagen) }}" alt="" class="miniatura-categoria">
-                {% else %}
-                  <span class="miniatura-categoria sin-imagen">Sin imagen <a href="{{ base }}/admin/categorias">Categorías</a></span>
-                {% endif %}
-                <input type="hidden" name="{{ f.nombre(ruta ~ '.foto')|trim }}" value="{{ categoria.foto }}">
-                {{ f.entrada(ruta ~ '.nombre', 'Nombre', categoria.nombre, errores) }}
-                {{ f.entrada(ruta ~ '.texto', 'Texto', categoria.texto, errores) }}
-                {{ f.quitar() }}
-              </div>
-              {{ f.errores_de_fila(ruta, ['nombre', 'texto', 'foto'], errores) }}
+            {% for i, tarjeta in c.categorias %}
+              {{ f.tarjeta_de_creaciones('creaciones.categorias.' ~ i, tarjeta, categorias, errores) }}
             {% endfor %}
+            <template>{{ f.tarjeta_de_creaciones('creaciones.categorias.__i__', { categoria: '', texto: '' }, categorias, {}) }}</template>
+            <button type="button" class="agregar" data-agregar>+ Agregar Categoría</button>
           </div>
           {{ f.error_de_lista('creaciones.categorias', errores) }}
         </fieldset>
@@ -327,6 +315,31 @@
     {{ _self.quitar() }}
   </div>
   {{ _self.errores_de_fila(ruta, ['icono', 'titulo', 'texto'], errores) }}
+{% endmacro %}
+
+{#
+  Una tarjeta de Creaciones: se arrastra, elige su Categoría del Catálogo (de ahí salen el nombre y la imagen, que se ve
+  en miniatura) y tiene su texto. Cada opción lleva su imagen para que admin-contenido.js cambie la miniatura al elegirla.
+#}
+{% macro tarjeta_de_creaciones(ruta, tarjeta, categorias, errores) %}
+  {% set id = ruta|replace({'.': '-'}) ~ '-categoria' %}
+  {% set error = errores[ruta ~ '.categoria'] ?? null %}
+  {% set imagen = (categorias[tarjeta.categoria] ?? {}).imagen ?? null %}
+  <div class="fila-lista" data-fila>
+    {{ _self.agarre() }}
+    <span data-miniatura-categoria>
+      <img src="{{ imagen ? imagen_categoria(imagen) }}" alt="" class="miniatura-categoria"{% if not imagen %} hidden{% endif %}>
+      <span class="miniatura-categoria sin-imagen"{% if imagen %} hidden{% endif %}>Sin imagen <a href="{{ base }}/admin/categorias">Categorías</a></span>
+    </span>
+    <label class="sr-only" for="{{ id }}">Categoría</label>
+    <select id="{{ id }}" name="{{ _self.nombre(ruta ~ '.categoria')|trim }}"{% if error %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
+      <option value="">Elegí una Categoría</option>
+      {% for slug, categoria in categorias %}<option value="{{ slug }}" data-imagen="{{ categoria.imagen ? imagen_categoria(categoria.imagen) }}"{% if slug == tarjeta.categoria %} selected{% endif %}>{{ categoria.nombre }}</option>{% endfor %}
+    </select>
+    {{ _self.entrada(ruta ~ '.texto', 'Texto', tarjeta.texto, errores) }}
+    {{ _self.quitar() }}
+  </div>
+  {{ _self.errores_de_fila(ruta, ['categoria', 'texto'], errores) }}
 {% endmacro %}
 
 {# Para reordenar: se arrastra con el mouse; con el teclado, flechas arriba y abajo #}

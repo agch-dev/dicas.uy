@@ -7,6 +7,7 @@ namespace App\Importacion;
 use App\Cambios;
 use App\Catalogo;
 use App\Valores;
+use Closure;
 use DomainException;
 use PDO;
 use PDOException;
@@ -53,8 +54,13 @@ final class Motor
     private Catalogo $catalogo;
     private Cambios $cambios;
 
-    /** @param array<string, Gancho> $ganchos por fuente */
-    public function __construct(private PDO $db, private array $ganchos = [])
+    /**
+     * @param array<string, Gancho> $ganchos por fuente
+     * @param ?Closure(): void $alCambiarElCatalogo se llama una vez por Importación aplicada que escribió alguna
+     *        Creación, después de escribirlas (la landing regenera su snapshot: Contenido::regenerar). Si falla,
+     *        se anota en el log y la Importación queda aplicada igual.
+     */
+    public function __construct(private PDO $db, private array $ganchos = [], private ?Closure $alCambiarElCatalogo = null)
     {
         $this->catalogo = new Catalogo($db);
         $this->cambios = new Cambios($db);
@@ -179,6 +185,7 @@ final class Motor
             'salteadas' => [],
         ];
         $aplicadas = [];
+        $escribio = false;
         try {
             foreach (array_unique($elegidas) as $codigo) {
                 $previsto = $vistaPrevia['creaciones'][$codigo] ?? null;
@@ -217,6 +224,7 @@ final class Motor
                 $aplicadas[] = $codigo;
                 if ($resultado !== null) {
                     $resumen[$resultado]++;
+                    $escribio = true;
                 }
                 if ($plan['tipo'] === self::DISCREPANCIA) {
                     $resumen['en_discrepancia']++;
@@ -237,7 +245,24 @@ final class Motor
             $this->gancho($importacion['fuente'])?->alAplicar($id, $aplicadas);
         }
 
+        if ($escribio) {
+            $this->avisarQueCambioElCatalogo($id);
+        }
+
         return $resumen;
+    }
+
+    /** Las Creaciones ya quedaron escritas: si lo que sigue falla, se anota y no se deshace nada. */
+    private function avisarQueCambioElCatalogo(int $importacion): void
+    {
+        if ($this->alCambiarElCatalogo === null) {
+            return;
+        }
+        try {
+            ($this->alCambiarElCatalogo)();
+        } catch (Throwable $e) {
+            error_log("No se pudo regenerar el snapshot de la landing después de aplicar la Importación {$importacion}: " . $e);
+        }
     }
 
     /** Descarta la Importación pendiente sin escribir nada. */

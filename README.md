@@ -43,6 +43,16 @@ docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
 
 Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante. Las imágenes que se suben ahí también van a `public/uploads/landing/` (hasta 40 megapíxeles), y las reemplazadas se borran. Si la publicación falla, se borran las recién subidas; si el formulario vuelve con errores, se conservan para no tener que elegirlas de nuevo, así que una subida que nunca se llega a guardar queda en la carpeta sin que nada la use.
 
+Las tarjetas de Creaciones de la landing eligen una Categoría del Catálogo cada una (sin repetir) y tienen su texto; el nombre y la imagen 5:2 son los de la Categoría. El snapshot guarda de cada tarjeta el nombre, el slug, la imagen y la cantidad de Creaciones Publicadas de su Categoría, así la landing no consulta la base. Por eso el snapshot se regenera (`Contenido::regenerar()`) también cuando cambia el Catálogo: una vez por Importación aplicada que escribió alguna Creación y al guardar una Categoría. Si la regeneración falla, lo guardado queda y el error va al log. Lo que cambie una Creación desde el admin o desde un agente tiene que llamarlo después de guardar.
+
+El documento guardado antes de eso tenía las tarjetas con nombre y foto. Se migra una sola vez después de desplegar:
+
+```sh
+docker compose exec php php app/bin/migrar-tarjetas-de-creaciones.php
+```
+
+Cada tarjeta pasa a la Categoría que se llama como ella («Cemento» → Decoración), y su foto pasa a ser la imagen de esa Categoría (recortada al centro en 5:2 con `ImageStore::storeRecorte`, como en el admin de Categorías) si la Categoría todavía no tiene una. Si alguna tarjeta no tiene Categoría, avisa y no migra nada. Correrlo de nuevo no hace nada. La carga inicial hace lo mismo antes de guardar. Hasta que corre, las tarjetas viejas se publican tal cual al regenerar el snapshot y la landing las muestra como antes (foto, nombre y texto, sin link).
+
 El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y «Cómo comprar» (al pie de `/catalogo`, en `#sobre` y `#como-comprar`), el texto de entrega del detalle y las plantillas del mensaje de WhatsApp de cada Creación (`{nombre}`, `{codigo}` y `{link}`; una para Sin stock). Son texto plano: una línea en blanco separa párrafos. Un documento guardado antes de que existiera la sección toma los valores por defecto (`TextosDelCatalogo::POR_DEFECTO`): «Sobre nuestras creaciones» y «Cómo comprar» quedan vacíos, y hasta que se carguen no se muestran ni el bloque ni sus links desde el detalle. La carga inicial también los deja vacíos. Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
 
 ### Categorías

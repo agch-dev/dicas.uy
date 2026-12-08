@@ -29,7 +29,8 @@
       // Una clave que no choque con las de las filas existentes: el servidor respeta el orden, no la clave
       const html = lista.querySelector(':scope > template').innerHTML.replaceAll('__i__', `n${++nuevas}`);
       agregar.insertAdjacentHTML('beforebegin', html);
-      agregar.previousElementSibling.querySelector('input')?.focus();
+      const fila = agregar.previousElementSibling;
+      (fila.querySelector('select[name$="[categoria]"]') ?? fila.querySelector('input'))?.focus();
       actualizar(lista);
       return;
     }
@@ -90,6 +91,17 @@
     const select = e.target.closest('.selector-icono select');
     if (select) {
       select.parentElement.querySelectorAll('[data-icono]').forEach((el) => { el.hidden = el.dataset.icono !== select.value; });
+      return;
+    }
+
+    // Tarjeta de Creaciones: la miniatura es la imagen de la Categoría elegida, o «Sin imagen»
+    const categoria = e.target.closest('[data-fila] select[name$="[categoria]"]');
+    if (categoria) {
+      const imagen = categoria.selectedOptions[0]?.dataset.imagen ?? '';
+      const [img, sinImagen] = categoria.closest('[data-fila]').querySelector('[data-miniatura-categoria]').children;
+      img.src = imagen;
+      img.hidden = imagen === '';
+      sinImagen.hidden = imagen !== '';
       return;
     }
 
