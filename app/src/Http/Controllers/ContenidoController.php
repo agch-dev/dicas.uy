@@ -34,6 +34,8 @@ final class ContenidoController
     /** La Creación con la que se muestra la vista previa de las plantillas de WhatsApp */
     private const CREACION_DE_EJEMPLO = ['nombre' => 'Collar de flores', 'codigo' => 'ACC-010', 'slug' => 'collar-de-flores'];
 
+    private ?array $categoriasPorSlug = null;
+
     /**
      * @param ImageStore $imagenes la de public/uploads/landing
      * @param Closure(): list<array{nombre: string, slug: string, imagen: ?string}> $categorias las del Catálogo
@@ -77,8 +79,7 @@ final class ContenidoController
             }
 
             if ($erroresDeSubida) {
-                $categorias = array_column(($this->categorias)(), 'slug');
-                throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento, categorias: $categorias));
+                throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento, categorias: array_keys($this->categoriasPorSlug())));
             }
             $this->contenido->guardar($documento);
         } catch (DocumentoInvalido $e) {
@@ -115,8 +116,14 @@ final class ContenidoController
             'vista_previa' => $this->vistaPrevia($documento['catalogo'], $ejemplo),
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
-            'categorias' => array_column(($this->categorias)(), null, 'slug'),
+            'categorias' => $this->categoriasPorSlug(),
         ] + ($error !== null ? ['error' => $error] : []));
+    }
+
+    /** Las Categorías del Catálogo por slug, con su imagen: cada tarjeta de Creaciones elige una. Se piden una vez por pedido. */
+    private function categoriasPorSlug(): array
+    {
+        return $this->categoriasPorSlug ??= array_column(($this->categorias)(), null, 'slug');
     }
 
     /** La Creación de ejemplo con su `link` (en este sitio, como el del detalle), para la vista previa de las plantillas */

@@ -68,9 +68,9 @@ final class MigracionDeTarjetasTest extends BaseDeDatosTestCase
         $imagenes = $this->db->query("SELECT slug, imagen FROM categorias WHERE slug IN ('accesorios', 'flores') ORDER BY slug")->fetchAll(\PDO::FETCH_KEY_PAIR);
         $this->assertSame('ya-tenia', $imagenes['flores'], 'Una Categoría que ya tiene imagen la conserva.');
         $this->assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $imagenes['accesorios']);
-        // 1000 × 600 → el recorte 5:2 más grande, al centro: 1000 × 400; la chica, de 800 de ancho
+        // 1000 × 600 → el recorte 5:2 más grande, al centro: 1000 × 400; la chica (la que usa imagen_categoria(n, 'chica')), de 800
         $this->assertSame([1000, 400], array_slice(getimagesize("{$this->dir}/uploads/categorias/{$imagenes['accesorios']}.webp"), 0, 2));
-        $this->assertSame([800, 320], array_slice(getimagesize("{$this->dir}/uploads/categorias/{$imagenes['accesorios']}-thumb.webp"), 0, 2));
+        $this->assertSame([800, 320], array_slice(getimagesize("{$this->dir}/uploads/categorias/{$imagenes['accesorios']}-chica.webp"), 0, 2));
         $this->assertSame($imagenes['accesorios'], (require $this->snapshot)['creaciones']['categorias'][0]['imagen']);
     }
 
@@ -93,6 +93,21 @@ final class MigracionDeTarjetasTest extends BaseDeDatosTestCase
         $this->assertSame($tarjetas, $this->guardado()['creaciones']['categorias']);
         $this->assertSame(0, (int) $this->db->query('SELECT COUNT(*) FROM categorias WHERE imagen IS NOT NULL')->fetchColumn());
         $this->assertFileDoesNotExist($this->snapshot);
+    }
+
+    public function testEnUnDocumentoMixtoLasTarjetasYaMigradasQuedanComoEstan(): void
+    {
+        $this->guardarViejo([
+            ['categoria' => 'flores', 'texto' => 'De tela.'],
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => ''],
+        ]);
+
+        $this->migracion()->correr();
+
+        $this->assertSame([
+            ['categoria' => 'flores', 'texto' => 'De tela.'],
+            ['categoria' => 'decoracion', 'texto' => 'Portavelas.'],
+        ], $this->guardado()['creaciones']['categorias']);
     }
 
     public function testUnDocumentoYaMigradoNoCambia(): void
@@ -136,7 +151,7 @@ final class MigracionDeTarjetasTest extends BaseDeDatosTestCase
             $this->db,
             new Contenido(fn () => $this->db, $this->snapshot),
             "{$this->dir}/uploads/landing",
-            "{$this->dir}/uploads/categorias",
+            new ImageStore("{$this->dir}/uploads/categorias"),
         );
     }
 

@@ -26,12 +26,14 @@ final class LandingController
     {
         $documento = $this->contenido->documento();
         $feria = new Feria($documento['feria'], $this->sitio);
-        $conFeria = $feria->hayFeria($this->modo($request, $documento['modo']), new \DateTimeImmutable());
+        $modo = $this->modo($request, $documento['modo']);
+        $ahora = new \DateTimeImmutable();
+        $conFeria = $feria->hayFeria($modo, $ahora);
 
         return $this->view->render($response, 'landing/index.twig', [
             'contenido' => $documento,
             'con_feria' => $conFeria,
-            'menu_feria' => $conFeria ? $feria->menu() : null,
+            'menu_feria' => $feria->menuHoy($modo, $ahora),
             'og_image' => DatosEstructurados::imagenJpg($this->sitio, $conFeria ? $feria->folleto() : $documento['sitio']['foto_compartir']),
             'json_ld' => DatosEstructurados::json($this->sitio, $documento, $conFeria ? $feria : null),
             'feria' => $feria,

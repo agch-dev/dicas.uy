@@ -217,10 +217,23 @@ final class LandingTest extends TestCase
 
         $this->assertMatchesRegularExpression('#<p[^>]*>Dicas y sus productos</p>\s*<h2[^>]*>Un poco de todo, hecho por mí.</h2>\s*<p[^>]*>Cada material abre una posibilidad.</p>#', $seccion);
         $this->assertSame(3, substr_count($seccion, '<article'));
-        $this->assertMatchesRegularExpression('#<a href="/catalogo/accesorios"[^>]*>\s*<img src="/uploads/categorias/acc52.webp" alt="" width="1600" height="640" loading="lazy"[^>]*>\s*<h3[^>]*>Accesorios</h3>\s*<p[^>]*>Collares y bolsos.</p>\s*<span[^>]*text-acento[^>]*>Ver en el Catálogo · 38 piezas<svg.*?</svg></span>\s*</a>#s', $seccion);
+        $this->assertMatchesRegularExpression('#<a href="/catalogo/accesorios"[^>]*>\s*<img src="/uploads/categorias/acc52.webp" srcset="/uploads/categorias/acc52-chica.webp 800w, /uploads/categorias/acc52.webp 1600w" sizes="[^"]+" alt="" width="1600" height="640" loading="lazy"[^>]*>\s*<h3[^>]*>Accesorios</h3>\s*<p[^>]*>Collares y bolsos.</p>\s*<span[^>]*text-acento[^>]*>Ver en el Catálogo · 38 piezas<svg.*?</svg></span>\s*</a>#s', $seccion);
         // Sin imagen, el placeholder de arpillera con el nombre, como en /catalogo; con 0 piezas, sin la cantidad
         $this->assertMatchesRegularExpression('#<a href="/catalogo/flores"[^>]*>\s*<span class="fondo-placeholder[^"]*">\s*<span data-placeholder[^>]*>Flores</span>\s*</span>\s*<h3[^>]*>Flores</h3>.*?>Ver en el Catálogo<svg.*?</svg></span>\s*</a>#s', $seccion);
         $this->assertStringContainsString('>Ver en el Catálogo · 1 pieza<svg', $seccion);
+    }
+
+    public function testUnaTarjetaSinMigrarSeVeComoAntesDe40(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'sin feria', 'creaciones' => ['categorias' => [
+            self::tarjeta('flores', 'Flores', 'De tela.', null, 3),
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => 'ban-cem'],
+        ]]]);
+        $seccion = $this->seccionCreaciones($html);
+
+        $this->assertSame(2, substr_count($seccion, '<article'));
+        $this->assertSame(1, substr_count($seccion, '<a href="/catalogo/'));
+        $this->assertMatchesRegularExpression('#<article>\s*<img src="/uploads/landing/ban-cem.webp" alt="Cemento"[^>]*>\s*<h3[^>]*>Cemento</h3>\s*<p[^>]*>Portavelas.</p>\s*</article>#', $seccion);
     }
 
     public function testElCierreDeCreacionesLlevaAlCatalogoYNoAInstagram(): void

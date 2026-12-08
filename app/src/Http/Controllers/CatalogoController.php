@@ -64,7 +64,7 @@ final class CatalogoController
         ] + $textos + $this->menu());
     }
 
-    /** El link a la Feria del menú («Feria 2026»), como en la landing: solo si hoy hay Feria */
+    /** El link a la Feria del menú («Feria 2026»), como en la landing (Feria::menuHoy) */
     private function menu(): array
     {
         try {
@@ -72,9 +72,7 @@ final class CatalogoController
         } catch (SinContenido) {
             return ['menu_feria' => null];
         }
-        $feria = new Feria($documento['feria'], $this->sitio);
-
-        return ['menu_feria' => $feria->hayFeria($documento['modo'], new \DateTimeImmutable()) ? $feria->menu() : null];
+        return ['menu_feria' => (new Feria($documento['feria'], $this->sitio))->menuHoy($documento['modo'], new \DateTimeImmutable())];
     }
 
     /**

@@ -58,7 +58,7 @@ $documento = CargaInicial::convertir($viejo, function (string $ruta, bool $conJp
 
 $db = Database::connect($settings->db);
 $contenido = new Contenido(fn () => $db, dirname(__DIR__) . '/var/landing.php');
-$migracion = new MigracionDeTarjetas($db, $contenido, $publicDir . '/uploads/landing', $publicDir . '/uploads/categorias');
+$migracion = new MigracionDeTarjetas($db, $contenido, $publicDir . '/uploads/landing', new ImageStore($publicDir . '/uploads/categorias'));
 try {
     $documento = $migracion->convertir($documento);
 } catch (TarjetasSinCategoria $e) {

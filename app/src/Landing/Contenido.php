@@ -113,7 +113,8 @@ final class Contenido
         });
     }
 
-    private function deLaBase(): ?array
+    /** El documento tal como está guardado en la base, sin los datos de las Categorías; null si no hay */
+    public function deLaBase(): ?array
     {
         $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
 
@@ -128,14 +129,19 @@ final class Contenido
 
     /**
      * Cada tarjeta de Creaciones con el nombre, el slug, la imagen y la cantidad de su Categoría.
-     * Una tarjeta cuya Categoría ya no existe no se publica.
+     * Una tarjeta cuya Categoría ya no existe no se publica. Una tarjeta vieja, sin Categoría (antes de correr
+     * MigracionDeTarjetas), se publica tal cual: la landing la muestra como antes de #40.
      */
     private function conCategorias(array $documento): array
     {
         $categorias = array_column($this->categorias(), null, 'slug');
         $tarjetas = [];
         foreach ($documento['creaciones']['categorias'] ?? [] as $tarjeta) {
-            $categoria = $categorias[$tarjeta['categoria'] ?? ''] ?? null;
+            if (!isset($tarjeta['categoria'])) {
+                $tarjetas[] = $tarjeta;
+                continue;
+            }
+            $categoria = $categorias[$tarjeta['categoria']] ?? null;
             if ($categoria !== null) {
                 $tarjetas[] = $tarjeta + [
                     'nombre' => $categoria['nombre'],

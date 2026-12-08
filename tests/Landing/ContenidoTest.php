@@ -278,6 +278,38 @@ final class ContenidoTest extends BaseDeDatosTestCase
         $this->assertSame(['Accesorios y bijou', 'accesorios', 'acc52'], [$tarjeta['nombre'], $tarjeta['slug'], $tarjeta['imagen']]);
     }
 
+    public function testAntesDeMigrarLasTarjetasViejasSeRegeneranTalCual(): void
+    {
+        $viejas = [
+            ['nombre' => 'Accesorios', 'texto' => 'Collares.', 'foto' => 'ban-acc'],
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => 'ban-cem'],
+        ];
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = $viejas;
+        $this->guardarSinValidar($documento);
+
+        $this->contenido()->regenerar();
+
+        $this->assertSame($viejas, (require $this->snapshot)['creaciones']['categorias']);
+    }
+
+    public function testEnUnDocumentoMixtoSoloLasTarjetasMigradasTomanSuCategoria(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = [
+            ['categoria' => 'flores', 'texto' => 'De tela.'],
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => 'ban-cem'],
+        ];
+        $this->guardarSinValidar($documento);
+
+        $this->contenido()->regenerar();
+
+        $this->assertSame([
+            ['categoria' => 'flores', 'texto' => 'De tela.', 'nombre' => 'Flores', 'slug' => 'flores', 'imagen' => null, 'cantidad' => 0],
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => 'ban-cem'],
+        ], (require $this->snapshot)['creaciones']['categorias']);
+    }
+
     /** El documento de prueba tal como queda publicado: su única tarjeta es Accesorios, sin imagen ni Creaciones */
     private static function publicado(array $documento): array
     {

@@ -12,6 +12,7 @@
 declare(strict_types=1);
 
 use App\Database;
+use App\Images\ImageStore;
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
 use App\Landing\MigracionDeTarjetas;
@@ -28,7 +29,7 @@ $migracion = new MigracionDeTarjetas(
     $db,
     new Contenido(fn () => $db, dirname(__DIR__) . '/var/landing.php'),
     $publicDir . '/uploads/landing',
-    $publicDir . '/uploads/categorias',
+    new ImageStore($publicDir . '/uploads/categorias'),
 );
 
 try {
