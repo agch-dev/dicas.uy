@@ -464,9 +464,13 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         [$status, $html] = $this->get('/admin/contenido');
 
         $this->assertSame(200, $status);
-        $this->assertStringContainsString('Todavía no hay contenido cargado: completalo y guardá para publicar la landing.', $html);
+        $this->assertStringContainsString('Todavía no hay contenido cargado: completalo y guardá para publicar la landing. Las tarjetas de Creaciones eligen Categorías del Catálogo: si no hay ninguna, creala primero en Categorías.', $html);
         $this->assertStringContainsString('name="feria[titulo]" value=""', $html);
         $this->assertMatchesRegularExpression('#<input type="radio" name="modo" value="sin feria" checked>#', $html);
+        $this->assertStringContainsString('name="feria[dias][0][fecha]" value=""', $html);
+        $this->assertStringNotContainsString('feria[dias][1]', $html);
+        $this->assertStringContainsString('name="feria[extras][0][titulo]" value=""', $html);
+        $this->assertStringNotContainsString('feria[extras][1]', $html);
         $this->assertStringContainsString('name="portada_sin_feria[datos][1][principal]" value=""', $html);
         $this->assertStringNotContainsString('portada_sin_feria[datos][2]', $html);
         $this->assertStringContainsString('name="portada_sin_feria[polaroids][2][texto]" value=""', $html);

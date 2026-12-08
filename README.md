@@ -41,7 +41,7 @@ gh api 'repos/agch-dev/dicas-landing/contents/contenido.php' --jq .content | bas
 docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
 ```
 
-Sin acceso por SSH (el hosting no lo tiene), el primer contenido se carga a mano desde el admin: sin contenido, **Contenido del sitio** abre el formulario vacío (con los textos del Catálogo por defecto) y el primer guardado válido crea la fila y el snapshot. Mientras tanto `/` responde 503 con «Sitio en preparación»; el Catálogo funciona igual.
+Sin acceso por SSH (el hosting no lo tiene), el primer contenido se carga a mano desde el admin. Primero hay que revisar **Categorías** (y sus imágenes): cada tarjeta de Creaciones de la landing elige una, y para guardar tiene que haber al menos una tarjeta. Después, sin contenido, **Contenido del sitio** abre el formulario vacío (con los textos del Catálogo por defecto) y el primer guardado válido crea la fila y el snapshot. Mientras tanto `/` responde 503 con «Sitio en preparación»; el Catálogo funciona igual.
 
 Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante. Las imágenes que se suben ahí también van a `public/uploads/landing/` (hasta 40 megapíxeles), y las reemplazadas se borran. Si la publicación falla, se borran las recién subidas; si el formulario vuelve con errores, se conservan para no tener que elegirlas de nuevo, así que una subida que nunca se llega a guardar queda en la carpeta sin que nada la use.
 

@@ -19,16 +19,17 @@ final class Formulario
     }
 
     /**
-     * El documento del que parte el formulario cuando todavía no hay contenido: todo vacío, las listas de cantidad
-     * fija con sus elementos vacíos, sin Feria y con los textos del Catálogo por defecto.
+     * El documento del que parte el formulario cuando todavía no hay contenido: todo vacío, cada lista con su mínimo
+     * de filas vacías, sin Feria y con los textos del Catálogo por defecto. Las tarjetas de Creaciones empiezan sin
+     * ninguna: cada una elige una Categoría del Catálogo, que puede no tener todavía.
      */
     public static function vacio(): array
     {
-        $documento = self::campos(Validacion::ESQUEMA, []);
-        $documento['modo'] = 'sin feria';
+        $documento = self::conMinimos(Validacion::ESQUEMA, self::campos(Validacion::ESQUEMA, []));
+        $documento['modo'] = Validacion::MODOS[2]; // sin feria
         $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
 
-        return self::conListasFijas(Validacion::ESQUEMA, $documento);
+        return $documento;
     }
 
     /** @return array<string, string> las imágenes del documento por ruta ("feria.folleto" => nombre base) */
@@ -80,12 +81,12 @@ final class Formulario
         return $imagenes;
     }
 
-    private static function conListasFijas(array $campos, array $valores): array
+    private static function conMinimos(array $campos, array $valores): array
     {
         foreach ($campos as $nombre => $regla) {
             if (is_array($regla) && !isset($regla['lista'])) {
-                $valores[$nombre] = self::conListasFijas($regla, $valores[$nombre]);
-            } elseif (is_array($regla) && $regla['lista'][0] === $regla['lista'][1]) {
+                $valores[$nombre] = self::conMinimos($regla, $valores[$nombre]);
+            } elseif (is_array($regla) && !in_array('categoria', $regla['de'], true)) {
                 $valores[$nombre] = array_fill(0, $regla['lista'][0], self::campos($regla['de'], []));
             }
         }

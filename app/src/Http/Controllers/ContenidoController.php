@@ -34,7 +34,8 @@ final class ContenidoController
     private const CREACION_DE_EJEMPLO = ['nombre' => 'Collar de flores', 'codigo' => 'ACC-010', 'slug' => 'collar-de-flores'];
 
     /** Sin contenido (el hosting no tiene SSH para la carga inicial), el primero se carga acá */
-    private const SIN_CONTENIDO = 'Todavía no hay contenido cargado: completalo y guardá para publicar la landing.';
+    private const SIN_CONTENIDO = 'Todavía no hay contenido cargado: completalo y guardá para publicar la landing.'
+        . ' Las tarjetas de Creaciones eligen Categorías del Catálogo: si no hay ninguna, creala primero en Categorías.';
 
     private ?array $categoriasPorSlug = null;
 

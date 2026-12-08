@@ -124,11 +124,9 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
         );
     }
 
-    /** @return array{int, string} */
     public function testSinContenidoLaLandingAvisaQueElSitioEstaEnPreparacion(): void
     {
-        $this->db->exec('DELETE FROM landing_contenido');
-        unlink("{$this->dir}/var/landing.php");
+        $this->sinContenido();
 
         [$status, $html] = $this->get('/');
 
@@ -138,6 +136,23 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('<a href="/catalogo"', $html);
     }
 
+    public function testSinContenidoElCalendarioDeLaFeriaNoExiste(): void
+    {
+        $this->sinContenido();
+
+        [$status] = $this->get('/feria.ics');
+
+        $this->assertSame(404, $status);
+    }
+
+    /** La base recién creada: ni fila en landing_contenido ni snapshot */
+    private function sinContenido(): void
+    {
+        $this->db->exec('DELETE FROM landing_contenido');
+        unlink("{$this->dir}/var/landing.php");
+    }
+
+    /** @return array{int, string} */
     private function get(string $path): array
     {
         $response = $this->app->handle((new ServerRequestFactory())->createServerRequest('GET', $path));
