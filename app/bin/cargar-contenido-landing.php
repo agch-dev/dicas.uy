@@ -65,4 +65,4 @@ try {
 }
 
 echo "Contenido guardado y snapshot publicado en app/var/landing.php\n";
-echo "Faltan «Sobre nuestras creaciones» y «Cómo comprar»: hasta que se carguen, /catalogo no los muestra.\n";
+echo "Faltan «Sobre nuestras creaciones» y «Cómo comprar»: los carga app/bin/cargar-textos-web.php.\n";

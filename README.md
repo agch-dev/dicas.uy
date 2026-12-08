@@ -43,7 +43,13 @@ docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
 
 Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante. Las imágenes que se suben ahí también van a `public/uploads/landing/` (hasta 40 megapíxeles), y las reemplazadas se borran. Si la publicación falla, se borran las recién subidas; si el formulario vuelve con errores, se conservan para no tener que elegirlas de nuevo, así que una subida que nunca se llega a guardar queda en la carpeta sin que nada la use.
 
-El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y «Cómo comprar» (al pie de `/catalogo`, en `#sobre` y `#como-comprar`), el texto de entrega del detalle y las plantillas del mensaje de WhatsApp de cada Creación (`{nombre}`, `{codigo}` y `{link}`; una para Sin stock). Son texto plano: una línea en blanco separa párrafos. Un documento guardado antes de que existiera la sección toma los valores por defecto (`TextosDelCatalogo::POR_DEFECTO`): «Sobre nuestras creaciones» y «Cómo comprar» quedan vacíos, y hasta que se carguen no se muestran ni el bloque ni sus links desde el detalle. La carga inicial también los deja vacíos. Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
+El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y «Cómo comprar» (al pie de `/catalogo`, en `#sobre` y `#como-comprar`), el texto de entrega del detalle y las plantillas del mensaje de WhatsApp de cada Creación (`{nombre}`, `{codigo}` y `{link}`; una para Sin stock). Son texto plano: una línea en blanco separa párrafos. Un documento guardado antes de que existiera la sección toma los valores por defecto (`TextosDelCatalogo::POR_DEFECTO`): «Sobre nuestras creaciones» y «Cómo comprar» quedan vacíos, y hasta que se carguen no se muestran ni el bloque ni sus links desde el detalle. La carga inicial también los deja vacíos: los completa, junto con las intros de Categorías y Subcategorías, la carga de los textos web de la planilla (`app/seeds/textos_web.php`), que solo llena lo vacío y se puede correr de nuevo sin cambiar nada:
+
+```sh
+docker compose exec php php app/bin/cargar-textos-web.php
+```
+
+Si todavía no hay contenido de la landing, carga las intros y avisa que falta correrlo otra vez después de `cargar-contenido-landing.php`. Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
 
 ### Categorías
 
