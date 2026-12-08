@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Catalogo;
+use App\Landing\CargaInicial;
 use App\Landing\Contenido;
+use App\Landing\TextosDelCatalogo;
+use App\Landing\TextosWeb;
 use App\Sitio;
 use App\Vistas;
 use DI\Container;
@@ -342,6 +345,23 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         );
         $this->assertCount(1, $this->nodos($html, '//*[@id="sobre"]//p[1]/br'));
         $this->assertSame(['Escribime por WhatsApp.'], $this->textos($html, '//*[@id="como-comprar"]//p'));
+    }
+
+    public function testDespuesDeLaCargaDeLosTextosWebElInicioMuestraLosDosTextosGenerales(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
+        $this->contenido->guardar($documento, vacios: CargaInicial::VACIOS);
+        $this->assertCount(0, $this->nodos($this->get('/catalogo')[1], '//*[@data-textos-catalogo]'));
+
+        (new TextosWeb($this->db, $this->contenido))->cargar(require __DIR__ . '/../app/seeds/textos_web.php');
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertSame('Una forma de crear, muchas propuestas diferentes.', $this->textos($html, '//*[@id="sobre"]//p')[0]);
+        $this->assertSame(
+            ['Los precios son en pesos uruguayos. No se realizan envíos al exterior del Uruguay.'],
+            $this->textos($html, '//*[@id="como-comprar"]//p'),
+        );
     }
 
     public function testLosTextosDelCatalogoSeMuestranEscapados(): void
