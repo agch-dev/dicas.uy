@@ -67,7 +67,7 @@ final class ContenidoTest extends BaseDeDatosTestCase
 
         $this->contenido()->regenerar();
 
-        $this->assertSame($documento, require $this->snapshot);
+        $this->assertSame(self::publicado($documento), require $this->snapshot);
     }
 
     public function testRegenerarSinContenidoEnLaBaseNoHaceNada(): void
@@ -276,13 +276,6 @@ final class ContenidoTest extends BaseDeDatosTestCase
 
         $tarjeta = $this->contenido()->documento()['creaciones']['categorias'][0];
         $this->assertSame(['Accesorios y bijou', 'accesorios', 'acc52'], [$tarjeta['nombre'], $tarjeta['slug'], $tarjeta['imagen']]);
-    }
-
-    public function testRegenerarSinContenidoEnLaBaseNoHaceNada(): void
-    {
-        $this->contenido()->regenerar();
-
-        $this->assertFileDoesNotExist($this->snapshot);
     }
 
     /** El documento de prueba tal como queda publicado: su única tarjeta es Accesorios, sin imagen ni Creaciones */
