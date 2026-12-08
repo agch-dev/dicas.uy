@@ -1,9 +1,9 @@
 -- Una corrida de Importación (planilla o Takeout). Nada se escribe en el Catálogo hasta aplicarla;
--- `vista_previa` guarda lo que se mostró y el resumen se completa al aplicar.
+-- `vista_previa` guarda lo que se mostró y el resumen se completa al aplicar. La del Takeout se abre por API, sin archivo.
 CREATE TABLE importaciones (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     fuente ENUM('planilla', 'takeout') NOT NULL,
-    archivo VARCHAR(255) NOT NULL,
+    archivo VARCHAR(255) NULL,
     estado ENUM('pendiente', 'aplicada', 'descartada', 'vencida') NOT NULL DEFAULT 'pendiente',
     vista_previa JSON NULL,
     creadas SMALLINT UNSIGNED NOT NULL DEFAULT 0,

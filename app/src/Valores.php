@@ -10,16 +10,26 @@ namespace App;
  */
 final class Valores
 {
-    public const CAMPOS = [
-        'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
-        'estado', 'disponibilidad', 'destacada',
-    ];
+    /** Los valores que se cargan a mano pero no trae ninguna Importación, que empareja las Creaciones por Código. */
+    public const SOLO_ADMIN = ['codigo'];
+
+    /** Los nombres de todos los valores del historial: los campos de Catalogo::CAMPOS, la Clasificación y los medios. */
+    public static function todos(): array
+    {
+        return [...Catalogo::CAMPOS, 'clasificacion', 'medios'];
+    }
+
+    /** Los valores que puede traer una Importación y en los que puede haber Discrepancia: todos menos SOLO_ADMIN. */
+    public static function importables(): array
+    {
+        return array_values(array_diff(self::todos(), self::SOLO_ADMIN));
+    }
 
     /** @param array $creacion como la devuelve Catalogo::porCodigo, con `clasificacion` y `medios` */
     public static function de(array $creacion): array
     {
         $valores = [];
-        foreach (self::CAMPOS as $campo) {
+        foreach (Catalogo::CAMPOS as $campo) {
             $valores[$campo] = self::canonico($campo, $creacion[$campo] ?? null);
         }
         $valores['clasificacion'] = array_map(
@@ -38,17 +48,25 @@ final class Valores
     }
 
     /**
-     * La forma canónica de un valor: `destacada` es booleano y un texto vacío es null.
-     * La Clasificación (lista de pares [categoría, subcategoría]) y los medios (lista de {tipo, hash})
-     * ya llegan canónicos y solo se reindexan.
+     * La forma canónica de un valor: `destacada` es booleano y un texto vacío es null, también dentro de una lista.
+     * La Clasificación (lista de pares [categoría, subcategoría]) y los medios (lista de {tipo, hash}, o
+     * {tipo, archivo} si se subió desde el admin) llegan en orden y solo se reindexan.
      */
     public static function canonico(string $valor, mixed $dato): mixed
     {
         return match (true) {
             $valor === 'destacada' => (bool) $dato,
             is_string($dato) => trim($dato) === '' ? null : $dato,
-            is_array($dato) => array_values($dato),
+            is_array($dato) => self::reindexar(array_map(fn ($parte) => self::canonico('', $parte), $dato)),
             default => $dato,
         };
+    }
+
+    /** Las listas se reindexan; los objetos ({tipo, hash}) conservan sus claves. */
+    private static function reindexar(array $dato): array
+    {
+        $claves = array_keys($dato);
+
+        return array_filter($claves, 'is_int') === $claves ? array_values($dato) : $dato;
     }
 }

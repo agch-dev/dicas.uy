@@ -26,6 +26,7 @@ final class ValoresTest extends BaseDeDatosTestCase
 
         $this->assertSame(
             [
+                'codigo' => 'ACC-001',
                 'nombre' => 'Cartera de corbatas',
                 'descripcion_corta' => null,
                 'descripcion_larga' => null,
@@ -43,6 +44,17 @@ final class ValoresTest extends BaseDeDatosTestCase
                 ],
             ],
             Valores::de($catalogo->porCodigo('ACC-001')),
+        );
+    }
+
+    public function testElCodigoEsUnValorDelHistorialPeroNoSeImporta(): void
+    {
+        $this->assertSame(
+            [
+                'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
+                'estado', 'disponibilidad', 'destacada', 'clasificacion', 'medios',
+            ],
+            Valores::importables(),
         );
     }
 }

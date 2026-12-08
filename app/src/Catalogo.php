@@ -10,7 +10,8 @@ use PDO;
 /** Las Creaciones del Catálogo, sus Categorías y su Clasificación, para el sitio público y el admin. */
 final class Catalogo
 {
-    private const CAMPOS = [
+    /** Las columnas de `creaciones` que se cargan a mano o por Importación (el slug se genera). */
+    public const CAMPOS = [
         'codigo', 'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
         'estado', 'disponibilidad', 'destacada',
     ];
