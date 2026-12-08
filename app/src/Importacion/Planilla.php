@@ -44,6 +44,8 @@ final class Planilla
 
     private const PRINCIPAL = ['si', 'sí'];
 
+    private const MIME = 'application/vnd.oasis.opendocument.spreadsheet';
+
     /**
      * @param list<array{nombre: string, slug: string, subcategorias: list<array{nombre: string, slug: string}>}> $estructura
      *        las Categorías con todas sus Subcategorías, como las da Catalogo::estructura()
@@ -157,6 +159,10 @@ final class Planilla
                 throw new DomainException('El archivo no es una planilla .ods.');
             }
             try {
+                // Todo documento OpenDocument dice su tipo en la entrada `mimetype` (un .xlsx también es un zip)
+                if ($zip->getFromName('mimetype') !== self::MIME) {
+                    throw new DomainException('El archivo no es una planilla .ods.');
+                }
                 $contenido = $zip->getFromName('content.xml');
                 if ($contenido === false) {
                     throw new DomainException('El archivo no es una planilla .ods.');

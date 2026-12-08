@@ -1,0 +1,190 @@
+{#
+  La Importación pendiente de una fuente (ImportacionController::vistaPrevia). Frame «Admin – Importación (vista
+  previa)» de dicas.pen; solo de computadora: en el celular solo tiene que poder usarse.
+  Recibe `fuente`, `fuentes` (los textos de cada una, Fuente::TEXTOS), `filtro`, `importacion` (null si no hay
+  pendiente), `nombre`, `subida`, `contadores`, `grupos`,
+  `avisos_sueltos` y `resumen` (de VistaPrevia), `otras_pendientes` (las fuentes que también tienen una) y `anteriores`.
+  Cada casilla y cada elección de una Discrepancia se guarda en el momento (admin-importacion.js); «Aplicar» usa lo
+  guardado.
+#}
+{% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+
+{% set url = base ~ '/admin/creaciones/importacion' %}
+{% set titulo = importacion ? 'Importación de ' ~ nombre : 'Importación' %}
+{% set volver = { href: base ~ '/admin/creaciones', texto: 'Creaciones' } %}
+{% set encabezado = false %}
+{% set cerrada = resumen.cerrada ?? false %}
+{% set textos = fuentes[fuente] %}
+
+{% block content %}
+  {% include 'admin/importacion/arriba.twig' with { activa: 'Pendiente' } %}
+
+  <div class="flex flex-wrap items-center gap-1.5">
+    <nav class="fuentes" aria-label="Fuente">
+      {% for valor, f in fuentes %}
+        <a href="{{ url }}?fuente={{ valor }}" class="fuente"{% if valor == fuente %} aria-current="page"{% endif %}>
+          {{- icono(f.icono) }}{{ f.etiqueta -}}
+          {% if valor in otras_pendientes %}<span class="fuente-pendiente" title="Tiene una Importación pendiente"></span>{% endif -%}
+        </a>
+      {% endfor %}
+    </nav>
+    {% if fuente == 'planilla' and importacion %}
+      <a href="{{ url }}/subir" class="ml-3 text-[13px] text-acento hover:underline">Subir otra planilla…</a>
+    {% endif %}
+  </div>
+
+  {% if not importacion %}
+    <header class="flex flex-col gap-1">
+      <h1 class="font-titulos text-[26px] leading-tight font-medium lg:text-[30px]">Importación</h1>
+      <p class="text-[13px] text-tinta-suave">No hay ninguna Importación {{ textos.de }} pendiente.</p>
+    </header>
+    {% if fuente == 'planilla' %}
+      {% include 'admin/importacion/formulario.twig' %}
+    {% else %}
+      <section class="tarjeta lg:max-w-[560px]">
+        <h2 class="tarjeta-titulo">Fotos del Takeout</h2>
+        <p class="text-sm text-tinta-suave">Se suben desde la computadora con el script <code>app/bin/importar-takeout.php</code> (ver README). Cuando termina, la Importación aparece acá para revisarla y aplicarla.</p>
+      </section>
+    {% endif %}
+  {% else %}
+    <header class="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-3">
+      <div class="flex min-w-0 flex-1 flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="font-titulos text-[26px] leading-tight font-medium lg:text-[30px]">{{ titulo }}</h1>
+          {{ ui.pill(cerrada ? 'Pendiente · sin aplicar' : 'Subiendo fotos', 'ambar') }}
+        </div>
+        <p class="text-[13px] text-tinta-suave">
+          {%- if cerrada -%}
+            Subida el {{ subida }} · Nada se escribe hasta tocar «Aplicar». Tus elecciones se guardan solas: podés salir y seguir después. Vence {{ resumen.vence }}.
+          {%- else -%}
+            Empezó el {{ subida }} · El script del Takeout todavía está subiendo las fotos: cuando termine, vas a poder revisarlas y aplicarlas. Vence {{ resumen.vence }}.
+          {%- endif -%}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 lg:flex-nowrap lg:gap-3">
+        <form method="post" action="{{ url }}/{{ importacion.id }}/descartar" onsubmit="return confirm('¿Descartar la Importación? No se escribe nada.')">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button class="boton boton-secundario">Descartar</button>
+        </form>
+        <form id="aplicar" method="post" action="{{ url }}/{{ importacion.id }}/aplicar">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+        </form>
+        <button form="aplicar" class="boton boton-primario" data-aplicar{% if cerrada %} data-cerrada{% endif %}{% if not cerrada or resumen.seleccionadas == 0 %} disabled{% endif %}>
+          {{- icono('check') }}<span>Aplicar <span data-seleccionadas>{{ resumen.seleccionadas }}</span> <span data-creaciones>{{ resumen.seleccionadas == 1 ? 'Creación' : 'Creaciones' }}</span></span>
+        </button>
+      </div>
+    </header>
+
+    {% if not cerrada %}
+      <section class="tarjeta">
+        <h2 class="tarjeta-titulo">Subiendo fotos…</h2>
+        <p class="text-sm text-tinta-suave">Cuando el script cierre la Importación, acá vas a ver qué cambia en cada Creación. Recargá la página para ver si ya terminó.</p>
+      </section>
+    {% else %}
+      <div class="deslizable -mx-4 px-4 lg:mx-0 lg:px-0">
+        {{ ui.contadores(contadores|map(c => c|merge({ href: url ~ '?fuente=' ~ fuente ~ (c.filtro == 'todas' ? '' : '&filtro=' ~ c.filtro), activo: c.filtro == filtro }))) }}
+      </div>
+
+      {% if avisos_sueltos %}
+        <section class="tarjeta gap-1.5">
+          <h2 class="text-[13px] font-semibold">Avisos {{ textos.de }}</h2>
+          {% for codigo, avisos in avisos_sueltos %}
+            <p class="text-[13px] text-aviso"><span class="font-mono">{{ codigo }}</span>: {{ avisos|join(' ') }}</p>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% set filas = grupos|reduce((todas, g) => todas|merge(g.filas), []) %}
+      {% set hay_discrepancias = filas|filter(f => f.discrepancia)|length > 0 %}
+      <div class="barra-seleccion">
+        <label class="flex items-center gap-3.5">
+          <input type="checkbox" class="casilla" data-todas aria-label="Elegir todas las que se ven"{% if not filas|filter(f => f.elegible)|length %} disabled{% endif %}>
+          <span><span data-seleccionadas>{{ resumen.seleccionadas }}</span> de {{ resumen.elegibles }} seleccionadas</span>
+        </label>
+        {% if hay_discrepancias %}
+          <span class="flex-1"></span>
+          <span class="text-tinta-suave">Discrepancias:</span>
+          <button type="button" class="boton-masivo" data-todas-eleccion="mantener">Mantener todo lo actual</button>
+          <button type="button" class="boton-masivo" data-todas-eleccion="fuente">Tomar todo {{ textos.de }}</button>
+        {% endif %}
+      </div>
+      <p class="mensaje error" role="alert" data-error-seleccion hidden></p>
+
+      <div class="lista-importacion" data-seleccion="{{ url }}/{{ importacion.id }}/seleccion" data-csrf="{{ csrf }}">
+        {% for grupo in grupos %}
+          <h2 class="grupo-importacion">{{ grupo.categoria }}</h2>
+          <ul>
+            {% for fila in grupo.filas %}
+              <li class="fila-importacion{{ fila.discrepancia ? ' fila-discrepancia' }}" data-codigo="{{ fila.codigo }}">
+                <div class="fila-importacion-cabeza">
+                  {% if fila.elegible %}
+                    <input type="checkbox" name="elegidas[]" value="{{ fila.codigo }}"{% if fila.elegida %} checked{% endif %} class="casilla" aria-label="Elegir {{ fila.codigo }}">
+                  {% else %}
+                    <span class="casilla-vacia" aria-hidden="true"></span>
+                  {% endif %}
+                  <span class="fila-codigo">{{ fila.codigo }}</span>
+                  <span class="fila-nombre">{{ fila.nombre ?? '—' }}</span>
+                  <span class="fila-pill">{{ ui.pill(fila.pill.texto, fila.pill.tono) }}</span>
+                  <span class="fila-detalle">
+                    {{- fila.detalle -}}
+                    {% for aviso in fila.avisos %}<span class="fila-aviso">{{ aviso }}</span>{% endfor -%}
+                  </span>
+                  {% if fila.discrepancia %}
+                    <fieldset class="eleccion">
+                      <legend class="sr-only">Qué hacer con {{ fila.codigo }}</legend>
+                      <label><input type="radio" name="eleccion[{{ fila.codigo }}]" value="mantener"{% if not fila.discrepancia.tomar_la_fuente %} checked{% endif %}><span>Mantener lo actual</span></label>
+                      <label><input type="radio" name="eleccion[{{ fila.codigo }}]" value="fuente"{% if fila.discrepancia.tomar_la_fuente %} checked{% endif %}><span>Tomar {{ textos.la }}</span></label>
+                    </fieldset>
+                  {% endif %}
+                </div>
+                {% if fila.medios %}
+                  <div class="fila-medios">
+                    {% for medio in fila.medios %}
+                      <span class="miniatura-medio{{ medio.tipo == 'reel' ? ' reel' }}">
+                        <img src="{{ url }}/{{ importacion.id }}/medios/{{ fila.codigo|url_encode }}/{{ medio.posicion }}" alt="{{ medio.tipo == 'reel' ? 'Reel' : 'Foto' }} {{ medio.posicion + 1 }} de {{ fila.codigo }}" loading="lazy" width="48" height="48">
+                        {% if medio.tipo == 'reel' %}{{ icono('player-play') }}{% endif %}
+                      </span>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+                {% if fila.discrepancia %}
+                  <div class="tabla-discrepancia-contenedor">
+                    <table class="tabla-discrepancia">
+                      <thead>
+                        <tr>
+                          <th scope="col">Campo</th>
+                          <th scope="col">Último importado</th>
+                          <th scope="col">Actual</th>
+                          <th scope="col">En {{ textos.la }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for valor in fila.discrepancia.valores %}
+                          <tr class="{{ valor.en_conflicto ? 'en-conflicto' : 'se-sobrescribe' }}">
+                            <td class="valor-campo">{{ valor.campo }}</td>
+                            <td class="valor-importado">{{ valor.ultimo_importado }}</td>
+                            <td class="valor-actual">{{ valor.actual }} {% if valor.origen %}<span class="valor-origen">{{ valor.origen }}</span>{% endif %}<span class="se-queda">✓ se queda</span></td>
+                            <td class="valor-fuente">{{ valor.fuente }}<span class="se-queda">✓ se queda</span></td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="px-5 py-4 text-sm text-tinta-suave">No hay Creaciones con este filtro.</p>
+        {% endfor %}
+      </div>
+      <p class="text-xs text-tinta-suave">Mostrando {{ filas|length }} de {{ contadores[0].cantidad }} · agrupadas por Clasificación principal</p>
+      <p class="sr-only" role="status" data-estado-seleccion></p>
+    {% endif %}
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ base }}/assets/admin-importacion.js" defer></script>
+{% endblock %}

@@ -1,0 +1,15 @@
+{# El formulario para subir la planilla: en «Subir planilla» y en la Importación cuando no hay ninguna pendiente. #}
+{% import 'admin/componentes.twig' as ui %}
+<form class="tarjeta lg:max-w-[560px]" method="post" action="{{ base }}/admin/creaciones/importacion/subir" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2 class="tarjeta-titulo">Subir planilla</h2>
+  {{ ui.campo({
+    nombre: 'planilla',
+    etiqueta: 'Planilla del catálogo (.ods)',
+    tipo: 'file',
+    error: errores.planilla ?? null,
+    requerido: true,
+    ayuda: 'Con las hojas Productos y Clasificación. Nada se escribe hasta que revises la vista previa y toques «Aplicar». Si había otra Importación de la planilla pendiente, la reemplaza.',
+  }) }}
+  <div><button class="boton boton-primario">{{ icono('upload') }}Subir y ver la vista previa</button></div>
+</form>

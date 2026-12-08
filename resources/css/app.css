@@ -1711,3 +1711,536 @@
     }
   }
 }
+
+/* Admin – Importación (admin/importacion/*.twig) y su aviso en Creaciones. Valores de los frames «Admin – Importación
+   (vista previa)», «Admin – Creaciones», «Admin Mobile – Creaciones» y «Admin Mobile – Creaciones (⋯)» */
+@layer components {
+  .pill.suave { background: var(--color-neutro-fondo); color: var(--color-tinta-suave); }
+
+  /* Pendiente / Anteriores: control segmentado de links */
+  .opciones {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 8px;
+    background: #EDE8E1;
+  }
+
+  .opcion {
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    &[aria-current="page"] {
+      background: var(--color-blanco);
+      font-weight: 600;
+      color: var(--color-tinta);
+    }
+  }
+
+  /* Planilla / Fotos (Takeout) */
+  .fuentes {
+    display: flex;
+    gap: 6px;
+  }
+
+  .fuente {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+
+    &[aria-current="page"] {
+      background: var(--color-blanco);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+      font-weight: 600;
+      color: var(--color-tinta);
+    }
+  }
+
+  .fuente-pendiente {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-dorado);
+  }
+
+  /* Casilla: tinta con el tilde blanco cuando está marcada */
+  .casilla {
+    flex: none;
+    display: grid;
+    place-content: center;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: 1.5px solid color-mix(in srgb, var(--color-tinta) 35%, transparent);
+    border-radius: 4px;
+    background: var(--color-blanco);
+    appearance: none;
+    cursor: pointer;
+
+    &::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      background: var(--color-blanco);
+      clip-path: polygon(14% 44%, 0 59%, 40% 100%, 100% 22%, 85% 8%, 39% 70%);
+      transform: scale(0);
+    }
+
+    &:checked,
+    &:indeterminate {
+      border-color: var(--color-tinta);
+      background: var(--color-tinta);
+    }
+
+    &:checked::before {
+      transform: scale(1);
+    }
+
+    &:indeterminate::before {
+      height: 2px;
+      clip-path: none;
+      transform: scale(1);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-acento);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.4;
+    }
+  }
+
+  .casilla-vacia {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .barra-seleccion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    font-size: 13px;
+  }
+
+  .boton-masivo {
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--color-blanco);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+    font-size: 13px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-admin-gris);
+    }
+  }
+
+  .lista-importacion {
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
+    border-radius: 10px;
+    background: var(--color-blanco);
+  }
+
+  .grupo-importacion {
+    padding: 10px 20px;
+    background: var(--color-admin-gris);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--color-tinta-suave);
+
+    & + ul,
+    &:not(:first-child) {
+      border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+    }
+  }
+
+  .fila-importacion {
+    border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+  }
+
+  .fila-importacion-cabeza {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 20px;
+
+    @variant max-lg {
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      padding: 12px 16px;
+    }
+  }
+
+  .fila-codigo {
+    flex: none;
+    width: 80px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+  }
+
+  .fila-nombre {
+    flex: none;
+    width: 260px;
+    font-size: 14px;
+    font-weight: 600;
+
+    @variant max-lg {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
+  }
+
+  .fila-pill {
+    flex: none;
+  }
+
+  .fila-detalle {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    @variant max-lg {
+      flex-basis: 100%;
+      padding-left: 30px;
+    }
+  }
+
+  .fila-aviso {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-aviso);
+  }
+
+  /* Discrepancia: borde acento y la elección «Mantener lo actual» / «Tomar la planilla» */
+  .fila-discrepancia {
+    border-top: 1px solid var(--color-acento);
+    border-left: 3px solid var(--color-acento);
+    background: #FDF8F6;
+  }
+
+  .eleccion {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 6px;
+    background: var(--color-papel);
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+
+    span {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    input:checked + span {
+      background: var(--color-blanco);
+      font-weight: 600;
+    }
+
+    input:focus-visible + span {
+      outline: 2px solid var(--color-acento);
+    }
+
+    @variant max-lg {
+      margin-left: 30px;
+    }
+  }
+
+  /* Campo | último importado | actual | en la fuente. Lo que va a quedar, en verde */
+  .tabla-discrepancia-contenedor {
+    overflow-x: auto;
+    padding: 0 20px 14px 66px;
+
+    @variant max-lg {
+      padding: 0 16px 12px;
+    }
+  }
+
+  .tabla-discrepancia {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+
+    th {
+      padding: 6px 12px 6px 0;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--color-tinta-suave);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 8px 12px 8px 0;
+      border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+      vertical-align: top;
+      color: var(--color-tinta-suave);
+    }
+
+    th:first-child,
+    .valor-campo {
+      width: 130px;
+    }
+
+    .valor-campo {
+      font-weight: 600;
+      color: var(--color-tinta);
+    }
+
+    .valor-fuente {
+      color: var(--color-tinta);
+    }
+
+    .valor-origen {
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .valor-origen::before {
+      content: "(";
+    }
+
+    .valor-origen::after {
+      content: ")";
+    }
+
+    .se-queda {
+      display: none;
+      margin-left: 8px;
+      white-space: nowrap;
+    }
+  }
+
+  .fila-discrepancia:has(input[value="mantener"]:checked) .en-conflicto .valor-actual,
+  .fila-discrepancia:has(input[value="fuente"]:checked) .en-conflicto .valor-fuente,
+  .se-sobrescribe .valor-fuente {
+    font-weight: 600;
+    color: var(--color-exito);
+
+    .se-queda {
+      display: inline;
+    }
+  }
+
+  .miniatura-medio {
+    position: relative;
+    flex: none;
+
+    img {
+      width: 48px;
+      height: 48px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: var(--color-neutro-fondo);
+    }
+
+    .icono {
+      position: absolute;
+      inset: 0;
+      width: 18px;
+      height: 18px;
+      margin: auto;
+      color: var(--color-blanco);
+      filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.5));
+    }
+  }
+
+  .fila-medios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 20px 12px 66px;
+
+    @variant max-lg {
+      padding: 0 16px 12px 46px;
+    }
+  }
+
+  /* Aviso de Importación pendiente arriba de Creaciones */
+  .aviso-pendiente {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid #C9A24A66;
+    border-radius: 10px;
+    background: #FBF3E2;
+
+    > .icono {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      color: #8A6A1F;
+    }
+
+    @variant max-lg {
+      gap: 10px;
+      padding: 10px 12px;
+
+      > .icono {
+        width: 18px;
+        height: 18px;
+      }
+    }
+  }
+
+  .aviso-pendiente-texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    @variant max-lg {
+      gap: 1px;
+    }
+  }
+
+  .aviso-pendiente-titulo {
+    font-size: 14px;
+    font-weight: 600;
+
+    @variant max-lg {
+      font-size: 13px;
+    }
+  }
+
+  .aviso-pendiente-detalle {
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    @variant max-lg {
+      font-size: 12px;
+    }
+  }
+
+  .aviso-pendiente-descartar {
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-tinta);
+      text-decoration: underline;
+    }
+  }
+
+  .aviso-pendiente-continuar {
+    flex: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-acento);
+  }
+
+  .aviso-pendiente .boton-primario {
+    gap: 6px;
+    padding: 8px 14px;
+
+    .icono {
+      width: 14px;
+      height: 14px;
+      color: var(--color-blanco);
+    }
+  }
+
+  /* Hoja del «⋯» en el celular (popover), abajo */
+  .hoja {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 10px 16px 28px;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    background: var(--color-blanco);
+
+    &:popover-open {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    &::backdrop {
+      background: #1E171180;
+    }
+  }
+
+  .hoja-agarre {
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-tinta) 15%, transparent);
+  }
+
+  .hoja-opcion {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 4px;
+
+    > .icono:first-child {
+      width: 20px;
+      height: 20px;
+    }
+
+    > .icono:last-child {
+      width: 16px;
+      height: 16px;
+      color: color-mix(in srgb, var(--color-tinta-suave) 50%, transparent);
+    }
+  }
+
+  .hoja-opcion-texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .hoja-opcion-titulo {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .hoja-opcion-detalle {
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+  }
+}

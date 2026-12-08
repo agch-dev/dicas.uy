@@ -8,9 +8,11 @@ use App\Categorias;
 use App\Database;
 use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
+use App\Http\Controllers\CreacionesController;
 use App\Images\ImageStore;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
+use App\Importacion\VistaPrevia;
 use App\Landing\Contenido;
 use App\Migrator;
 use App\Settings;
@@ -61,7 +63,11 @@ $container->set(CategoriasController::class, fn (Container $c) => new Categorias
 ));
 $container->set(Navegacion::class, fn (Container $c) => new Navegacion(
     fn () => $c->get(Catalogo::class)->total(),
-    fn () => false, // la Importación pendiente llega con las pantallas de la Importación (#33)
+    fn () => VistaPrevia::avisos($c->get(Motor::class)),
+));
+$container->set(CreacionesController::class, fn (Container $c) => new CreacionesController(
+    $c->get(Twig::class),
+    fn () => $c->get(Motor::class)->anteriores(),
 ));
 $container->set(Twig::class, fn (Container $c) => Vistas::crear(
     $c->get(Sitio::class),

@@ -301,6 +301,18 @@ final class PlanillaTest extends TestCase
     }
 
     /** ONLYOFFICE declara una columna de más (16385) y PhpSpreadsheet no abre el archivo tal cual. */
+    public function testUnZipQueNoEsUnOdsNoSePuedeLeer(): void
+    {
+        $base = tempnam(sys_get_temp_dir(), 'planilla');
+        $archivo = "{$base}.xlsx";
+        array_push($this->archivos, $base, $archivo);
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx(new Spreadsheet()))->save($archivo);
+
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('El archivo no es una planilla .ods.');
+        $this->leer($archivo);
+    }
+
     public function testLeeUnaPlanillaConColumnasDeclaradasDeMas(): void
     {
         $archivo = $this->planilla([$this->producto('ACC-001')], [$this->lugar('ACC-001')]);
