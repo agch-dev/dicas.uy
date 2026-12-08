@@ -26,7 +26,7 @@
         <p class="hidden items-center gap-2.5 text-[13px] text-tinta-suave lg:flex">
           <span class="font-mono">{{ creacion.codigo }}</span>
           {{ ui.pill(estados[creacion.estado]) }}
-          {% if ultimo_cambio %}<span>Último Cambio: {{ ultimo_cambio.fecha }} · {{ origenes[ultimo_cambio.origen] }}</span>{% endif %}
+          {% if ultimo_cambio %}<span>Último Cambio: {{ ultimo_cambio.fecha }} · {{ origenes[ultimo_cambio.origen].etiqueta }}</span>{% endif %}
         </p>
       {% endif %}
     </div>
@@ -43,7 +43,6 @@
     </div>
   </div>
   {% if creacion %}
-    {# El Historial es de #35: por ahora su pestaña lleva a un lugar vacío #}
     {{ ui.pestanas([
       { texto: 'Datos', href: base ~ '/admin/creaciones/' ~ creacion.id },
       { texto: 'Historial · ' ~ cambios ~ (cambios == 1 ? ' Cambio' : ' Cambios'), href: base ~ '/admin/creaciones/' ~ creacion.id ~ '/historial' },

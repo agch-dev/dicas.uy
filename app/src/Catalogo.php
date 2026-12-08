@@ -140,8 +140,19 @@ final class Catalogo
      */
     public function lugares(): array
     {
+        return self::lugaresDe($this->estructura());
+    }
+
+    /**
+     * Como lugares, a partir de una estructura ya leída.
+     *
+     * @param list<array{nombre: string, slug: string, subcategorias: list<array{nombre: string, slug: string}>}> $estructura como estructura()
+     * @return array<string, array{texto: string, corto: string}>
+     */
+    public static function lugaresDe(array $estructura): array
+    {
         $lugares = [];
-        foreach ($this->estructura() as $categoria) {
+        foreach ($estructura as $categoria) {
             $lugares[$categoria['slug']] = ['texto' => $categoria['nombre'], 'corto' => $categoria['nombre']];
             foreach ($categoria['subcategorias'] as $sub) {
                 $lugares["{$categoria['slug']}/{$sub['slug']}"] = ['texto' => "{$categoria['nombre']} › {$sub['nombre']}", 'corto' => $sub['nombre']];
@@ -231,6 +242,26 @@ final class Catalogo
     public function porId(int $id): ?array
     {
         return $this->una('id', (string) $id);
+    }
+
+    /**
+     * El archivo de cada medio que llegó por el Takeout, por el hash de su original (el que guarda el historial).
+     * Los hashes que ya no tiene ningún medio no están.
+     *
+     * @param list<string> $hashes
+     * @return array<string, string>
+     */
+    public function archivosDeMedios(array $hashes): array
+    {
+        if ($hashes === []) {
+            return [];
+        }
+        $stmt = $this->db->prepare(
+            'SELECT hash, archivo FROM medios WHERE hash IN (' . implode(', ', array_fill(0, count($hashes), '?')) . ')'
+        );
+        $stmt->execute(array_values($hashes));
+
+        return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
     }
 
     /**

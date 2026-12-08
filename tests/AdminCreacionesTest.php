@@ -9,6 +9,7 @@ use App\Cambios;
 use App\Catalogo;
 use App\Creaciones;
 use App\Http\Controllers\CreacionesController;
+use App\Importacion\Motor;
 use App\Landing\Contenido;
 use App\Settings;
 use App\Sitio;
@@ -340,16 +341,96 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('Se guardó «Collar de flores en tela», pero no se pudo actualizar el sitio', $html);
     }
 
-    public function testElHistorialTieneSuPestanaParaCuandoLlegue(): void
+    public function testUnaCreacionImportadaYDespuesEditadaMuestraLosDosCambiosConSuOrigen(): void
     {
-        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $motor = new Motor($this->db);
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Admin', ['creaciones' => ['ACC-001' => [
+            'codigo' => 'ACC-001', 'nombre' => 'Collar de flores en tela', 'descripcion_corta' => null, 'descripcion_larga' => null,
+            'medidas' => null, 'precio' => '$850', 'estado' => 'publicada', 'disponibilidad' => 'por_encargo',
+            'clasificacion' => [['categoria' => 'accesorios', 'subcategoria' => 'collares-gargantillas-y-panuelos']],
+        ]], 'errores' => [], 'avisos' => []]);
+        $motor->aplicar($importacion, ['ACC-001']);
+        $id = $this->catalogo->porCodigo('ACC-001')['id'];
+        $this->post("/admin/creaciones/{$id}", $this->formulario([
+            'precio' => '$890', 'disponibilidad' => 'disponible', 'clasificacion' => ['oportunidades', 'accesorios/collares-gargantillas-y-panuelos'],
+        ]));
 
         [$status, $html] = $this->get("/admin/creaciones/{$id}/historial");
 
         $this->assertSame(200, $status);
-        $this->assertMatchesRegularExpression('#class="pestana" aria-current="page">Historial · 1 Cambio</a>#', $html);
-        $this->assertMatchesRegularExpression('#<section class="tarjeta[^"]*" id="historial"#', $html);
+        $this->assertMatchesRegularExpression('#class="pestana" aria-current="page">Historial · 2 Cambios</a>#', $html);
+        $this->assertStringContainsString('Cada Cambio guarda los valores anteriores y nuevos. Por ahora no se puede deshacer.', $html);
+        $this->assertStringNotContainsString('>Guardar</button>', $html, 'el Historial es solo lectura');
+
+        // Del más nuevo al más viejo: primero el del admin, después el de la Importación, cada uno con su pill
+        preg_match_all('#<li class="cambio" data-origen="(\w+)">#', $html, $origenes);
+        $this->assertSame(['admin', 'importacion'], $origenes[1]);
+        $this->assertStringContainsString('<span class="pill verde">Admin</span>', $html);
+        $this->assertStringContainsString('<span class="pill ambar">Importación</span>', $html);
+        $this->assertMatchesRegularExpression(
+            '#<a href="/admin/creaciones/importacion/' . $importacion . '" class="link-importacion">Planilla catalogo.ods · \d+ \w+ ' . '#u',
+            $html,
+        );
+
+        // Los valores, legibles: la Disponibilidad con su etiqueta y la Clasificación como lista con nombres
+        $this->assertMatchesRegularExpression('#<del>\s*<span class="valor-texto">Por encargo</span>\s*</del>.*?<ins>\s*<span class="valor-texto">Disponible</span>\s*</ins>#s', $html);
+        $this->assertMatchesRegularExpression('#<del>\s*<span class="valor-texto">\$850</span>\s*</del>.*?<ins>\s*<span class="valor-texto">\$890</span>\s*</ins>#s', $html);
+        $this->assertMatchesRegularExpression('#<li>Oportunidades</li>\s*<li>Accesorios › Collares, gargantillas y pañuelos</li>#', $html);
+        $this->assertStringNotContainsString('por_encargo', $html);
+        $this->assertStringNotContainsString('collares-gargantillas', $html);
+    }
+
+    public function testLosMediosDelHistorialSonMiniaturasDeLosArchivosQueSiguenEnDisco(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'collar-1', 'hash' => str_repeat('a', 64)]]);
+        $this->enUploads('collar-1-thumb.webp', 'subida-thumb.webp');
+        $this->cambios->registrar($id, Cambios::IMPORTACION, 'Admin', ['medios' => []], [
+            'medios' => [['tipo' => 'foto', 'hash' => str_repeat('a', 64)], ['tipo' => 'reel', 'hash' => str_repeat('b', 64)]],
+        ], $this->importacion('takeout', null));
+        $this->cambios->registrar($id, Cambios::ADMIN, 'Admin', ['medios' => []], [
+            'medios' => [['tipo' => 'foto', 'archivo' => 'subida'], ['tipo' => 'foto', 'archivo' => 'subida-y-borrada']],
+        ]);
+
+        [, $html] = $this->get("/admin/creaciones/{$id}/historial");
+
+        $this->assertStringContainsString('<img src="/uploads/collar-1-thumb.webp"', $html);
+        $this->assertStringContainsString('<img src="/uploads/subida-thumb.webp"', $html);
+        $this->assertStringContainsString('aria-label="Reel que ya no está"', $html, 'del Takeout, sin medio con ese hash');
+        $this->assertStringContainsString('aria-label="Foto que ya no está"', $html, 'subida desde el admin, sin su archivo');
+        $this->assertStringNotContainsString('subida-y-borrada', $html);
+        $this->assertMatchesRegularExpression('#class="link-importacion">Fotos \(Takeout\) · #', $html);
+    }
+
+    public function testUnCambioDeUnAgenteLlevaSuPillNeutra(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $this->cambios->registrar($id, Cambios::AGENTE, 'Agente', ['precio' => null], ['precio' => '$900']);
+
+        [, $html] = $this->get("/admin/creaciones/{$id}/historial");
+
+        $this->assertStringContainsString('<span class="pill neutra">Agente</span>', $html);
+    }
+
+    public function testElHistorialDeUnaCreacionQueNoExisteDa404(): void
+    {
         $this->assertSame(404, $this->get('/admin/creaciones/9999/historial')[0]);
+    }
+
+    private function importacion(string $fuente = 'planilla', ?string $archivo = 'catalogo.ods'): int
+    {
+        $this->db->prepare("INSERT INTO importaciones (fuente, archivo, estado, autor) VALUES (?, ?, 'aplicada', 'Admin')")
+            ->execute([$fuente, $archivo]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    private function enUploads(string ...$archivos): void
+    {
+        @mkdir("{$this->dir}/uploads");
+        foreach ($archivos as $archivo) {
+            touch("{$this->dir}/uploads/{$archivo}");
+        }
     }
 
     /** @param list<array{0: string, 1: ?string}> $clasificacion */
@@ -424,6 +505,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
             $this->cambios,
             $this->contenido(),
             fn () => [],
+            "{$this->dir}/uploads",
         ));
 
         AppFactory::setContainer($container);

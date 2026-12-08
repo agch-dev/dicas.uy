@@ -2245,8 +2245,9 @@
   }
 }
 
-/* Admin – Creaciones (admin/creaciones.twig, admin/creacion.twig y admin/creacion/*.twig). Valores de los frames
-   «Admin – Creaciones», «Admin – Creación (Datos)», «Admin Mobile – Creaciones» y «Admin Mobile – Editar Creación» */
+/* Admin – Creaciones (admin/creaciones.twig, admin/creacion.twig, admin/creacion-historial.twig y admin/creacion/*.twig).
+   Valores de los frames «Admin – Creaciones», «Admin – Creación (Datos)», «Admin – Creación (Historial)»,
+   «Admin Mobile – Creaciones» y «Admin Mobile – Editar Creación» */
 @layer components {
   /* Búsqueda, chips y selectores, arriba del listado */
   .filtros-creaciones {
@@ -2629,6 +2630,182 @@
     option {
       font-weight: 400;
       color: var(--color-tinta);
+    }
+  }
+
+  /* Pestaña Historial de una Creación (frame «Admin – Creación (Historial)»): línea de tiempo de Cambios */
+  .historial {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 760px;
+    padding-block: 8px;
+  }
+
+  .historial-nota {
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+  }
+
+  .cambio {
+    display: flex;
+    gap: 14px;
+  }
+
+  /* El punto con el ícono del origen y, debajo, la línea hasta el Cambio anterior (el último no la lleva) */
+  .cambio-punto {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 28px;
+
+    .pill {
+      display: flex;
+      padding: 7px;
+    }
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+
+    &::after {
+      content: "";
+      flex: 1;
+      width: 2px;
+      background: color-mix(in srgb, var(--color-tinta) 10%, transparent);
+    }
+  }
+
+  .cambio:last-child .cambio-punto::after {
+    display: none;
+  }
+
+  .cambio-contenido {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 0 24px;
+  }
+
+  .cambio-cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .cambio-fecha {
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+  }
+
+  .link-importacion {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--color-acento);
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    @variant max-lg {
+      flex-basis: 100%;
+      margin-left: 0;
+    }
+  }
+
+  /* Una fila por valor: campo | anterior tachado → nuevo. En el celular, el campo arriba y los valores debajo */
+  .cambio-valores {
+    padding: 4px 12px;
+    border-radius: 6px;
+    background: var(--color-admin-gris);
+    font-size: 13px;
+  }
+
+  .cambio-valor {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr) 14px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding-block: 8px;
+
+    & + & {
+      border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    @variant max-lg {
+      grid-template-columns: 14px minmax(0, 1fr);
+      gap: 4px 8px;
+
+      dt,
+      .valor-anterior {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  .valor-anterior {
+    color: var(--color-tinta-suave);
+
+    .valor-medios {
+      opacity: 0.55;
+    }
+  }
+
+  /* Las medidas y las descripciones conservan sus renglones */
+  .valor-texto {
+    white-space: pre-line;
+  }
+
+  .valor-nuevo {
+    ins {
+      text-decoration: none;
+    }
+  }
+
+  .valor-flecha {
+    display: flex;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  .valor-lista {
+    padding-left: 1.4em;
+    list-style: decimal;
+  }
+
+  .valor-medios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .miniatura-medio img,
+    .sin-archivo {
+      width: 40px;
+      height: 40px;
+    }
+
+    .sin-archivo {
+      display: flex;
+      border-radius: 6px;
+      background: var(--color-neutro-fondo);
+
+      .icono {
+        color: var(--color-tinta-suave);
+        filter: none;
+      }
     }
   }
 }

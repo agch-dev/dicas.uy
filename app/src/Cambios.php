@@ -13,8 +13,18 @@ final class Cambios
     public const ADMIN = 'admin';
     public const IMPORTACION = 'importacion';
     public const AGENTE = 'agente';
-    /** Cada origen con cómo se muestra («admin, 12 dic», «Último Cambio: 12 dic · Importación») */
-    public const ORIGENES = [self::ADMIN => 'admin', self::IMPORTACION => 'Importación', self::AGENTE => 'agente'];
+    /**
+     * Cada origen con cómo se muestra: su `etiqueta` en una oración («admin, 12 dic», «Último Cambio: 12 dic ·
+     * Importación») y, en el historial, el `tono` de su pill (ver ui.pill) y el `icono` de su punto (el de una
+     * Importación es el de su fuente, ver Fuente).
+     *
+     * @var array<string, array{etiqueta: string, tono: string, icono: ?string}>
+     */
+    public const ORIGENES = [
+        self::ADMIN => ['etiqueta' => 'admin', 'tono' => 'verde', 'icono' => 'user-edit'],
+        self::IMPORTACION => ['etiqueta' => 'Importación', 'tono' => 'ambar', 'icono' => null],
+        self::AGENTE => ['etiqueta' => 'agente', 'tono' => 'neutra', 'icono' => 'robot'],
+    ];
 
     /**
      * Los Cambios de una Creación que tocan un valor, del más reciente al más viejo. Parámetros: Creación y
@@ -128,10 +138,17 @@ final class Cambios
         ];
     }
 
-    /** Los Cambios de la Creación, del más reciente al más viejo, con `valores` decodificados. */
+    /**
+     * Los Cambios de la Creación, del más reciente al más viejo, con `valores` decodificados y, para nombrar su
+     * Importación, `importacion_fuente`, `importacion_archivo` e `importacion_fecha` (null si no vino de una).
+     */
     public function historial(int $creacion): array
     {
-        $stmt = $this->db->prepare('SELECT * FROM cambios WHERE creacion_id = ? ORDER BY id DESC');
+        $stmt = $this->db->prepare(
+            'SELECT c.*, i.fuente AS importacion_fuente, i.archivo AS importacion_archivo, i.created_at AS importacion_fecha
+             FROM cambios c LEFT JOIN importaciones i ON i.id = c.importacion_id
+             WHERE c.creacion_id = ? ORDER BY c.id DESC'
+        );
         $stmt->execute([$creacion]);
 
         return array_map(fn (array $cambio) => $this->decodificado($cambio), $stmt->fetchAll());

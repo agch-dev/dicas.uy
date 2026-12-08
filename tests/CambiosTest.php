@@ -113,6 +113,20 @@ final class CambiosTest extends BaseDeDatosTestCase
         $this->assertSame($importacion, $this->cambios->historial($this->creacion)[1]['importacion_id']);
     }
 
+    public function testElHistorialTraeDeCadaCambioSuImportacionParaNombrarla(): void
+    {
+        $importacion = $this->importacion('takeout', null);
+        $this->cambios->registrar($this->creacion, Cambios::IMPORTACION, 'Agustina', ['precio' => null], ['precio' => '$ 900'], $importacion);
+        $this->cambios->registrar($this->creacion, Cambios::ADMIN, 'Admin', ['precio' => '$ 900'], ['precio' => '$ 950']);
+
+        [$admin, $importado] = $this->cambios->historial($this->creacion);
+
+        $this->assertSame('takeout', $importado['importacion_fuente']);
+        $this->assertNull($importado['importacion_archivo']);
+        $this->assertNotNull($importado['importacion_fecha']);
+        $this->assertNull($admin['importacion_fuente']);
+    }
+
     public function testUnCambioDeUnaImportacionTieneQueDecirDeQueImportacionViene(): void
     {
         $this->expectException(DomainException::class);
