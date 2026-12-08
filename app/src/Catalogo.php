@@ -167,6 +167,7 @@ final class Catalogo
 
     /**
      * Crea una Creación y devuelve su id. El slug se genera acá, a partir del nombre, y no cambia después.
+     * Si ya hay una transacción abierta (por ejemplo, para registrar su Cambio), corre dentro de ella.
      *
      * @param array<string, mixed> $datos columnas de `creaciones` (codigo y nombre obligatorios)
      * @param list<array{categoria: string, subcategoria: ?string}> $clasificacion slugs, la primera es la principal
@@ -182,29 +183,92 @@ final class Catalogo
         }
         $datos['slug'] = $this->slugLibre($datos['nombre']);
 
-        $this->db->beginTransaction();
-        try {
+        return $this->enTransaccion(function () use ($datos, $clasificacion) {
             $columnas = implode(', ', array_keys($datos));
             $marcas = implode(', ', array_fill(0, count($datos), '?'));
             $this->db->prepare("INSERT INTO creaciones ({$columnas}) VALUES ({$marcas})")
-                ->execute(array_map(fn ($valor) => is_bool($valor) ? (int) $valor : $valor, array_values($datos)));
+                ->execute(self::paraLaBase(array_values($datos)));
             $id = (int) $this->db->lastInsertId();
+            $this->guardarClasificacion($id, $clasificacion);
 
-            $insertar = $this->db->prepare(
-                'INSERT INTO clasificaciones (creacion_id, categoria_id, subcategoria_id, posicion) VALUES (?, ?, ?, ?)'
-            );
-            foreach (array_values($clasificacion) as $posicion => $lugar) {
-                [$categoriaId, $subcategoriaId] = $this->idsDe($lugar['categoria'], $lugar['subcategoria'] ?? null);
-                $insertar->execute([$id, $categoriaId, $subcategoriaId, $posicion]);
+            return $id;
+        });
+    }
+
+    /**
+     * Cambia los valores de una Creación. Solo se tocan las columnas que vienen en `$datos`, y la Clasificación
+     * y los medios si no son null; cada uno se reemplaza entero. El slug no cambia.
+     *
+     * @param array<string, mixed> $datos columnas de `creaciones`
+     * @param ?list<array{categoria: string, subcategoria: ?string}> $clasificacion slugs, la primera es la principal
+     * @param ?list<array{tipo: string, archivo: string, hash: ?string}> $medios en orden: las fotos y después los Reels
+     */
+    public function actualizar(int $id, array $datos, ?array $clasificacion = null, ?array $medios = null): void
+    {
+        $datos = array_intersect_key($datos, array_flip(self::CAMPOS));
+        if (array_key_exists('nombre', $datos) && trim((string) $datos['nombre']) === '') {
+            throw new DomainException('La Creación necesita un nombre.');
+        }
+        if ($clasificacion === []) {
+            throw new DomainException('La Creación necesita al menos una Clasificación.');
+        }
+
+        $this->enTransaccion(function () use ($id, $datos, $clasificacion, $medios) {
+            if ($datos !== []) {
+                $columnas = implode(', ', array_map(fn ($columna) => "{$columna} = ?", array_keys($datos)));
+                $this->db->prepare("UPDATE creaciones SET {$columnas} WHERE id = ?")
+                    ->execute([...self::paraLaBase(array_values($datos)), $id]);
             }
+            if ($clasificacion !== null) {
+                $this->db->prepare('DELETE FROM clasificaciones WHERE creacion_id = ?')->execute([$id]);
+                $this->guardarClasificacion($id, $clasificacion);
+            }
+            if ($medios !== null) {
+                $this->db->prepare('DELETE FROM medios WHERE creacion_id = ?')->execute([$id]);
+                $insertar = $this->db->prepare(
+                    'INSERT INTO medios (creacion_id, tipo, archivo, hash, posicion) VALUES (?, ?, ?, ?, ?)'
+                );
+                foreach (array_values($medios) as $posicion => $medio) {
+                    $insertar->execute([$id, $medio['tipo'], $medio['archivo'], $medio['hash'] ?? null, $posicion]);
+                }
+            }
+        });
+    }
 
+    /** Corre `$escribir` en una transacción, o en la del que llama si ya hay una abierta. */
+    private function enTransaccion(callable $escribir): mixed
+    {
+        if ($this->db->inTransaction()) {
+            return $escribir();
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $resultado = $escribir();
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
             throw $e;
         }
 
-        return $id;
+        return $resultado;
+    }
+
+    /** @param list<array{categoria: string, subcategoria: ?string}> $clasificacion */
+    private function guardarClasificacion(int $id, array $clasificacion): void
+    {
+        $insertar = $this->db->prepare(
+            'INSERT INTO clasificaciones (creacion_id, categoria_id, subcategoria_id, posicion) VALUES (?, ?, ?, ?)'
+        );
+        foreach (array_values($clasificacion) as $posicion => $lugar) {
+            [$categoriaId, $subcategoriaId] = $this->idsDe($lugar['categoria'], $lugar['subcategoria'] ?? null);
+            $insertar->execute([$id, $categoriaId, $subcategoriaId, $posicion]);
+        }
+    }
+
+    private static function paraLaBase(array $valores): array
+    {
+        return array_map(fn ($valor) => is_bool($valor) ? (int) $valor : $valor, $valores);
     }
 
     private function una(string $columna, string $valor): ?array

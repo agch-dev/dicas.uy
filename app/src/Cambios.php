@@ -66,7 +66,7 @@ final class Cambios
         $this->db->prepare(
             'INSERT INTO cambios (creacion_id, origen, importacion_id, autor, valores) VALUES (?, ?, ?, ?, ?)'
         )->execute([
-            $creacion, $origen, $importacion, $autor, json_encode($valores, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            $creacion, $origen, $importacion, $autor, Valores::json($valores),
         ]);
     }
 
@@ -91,6 +91,18 @@ final class Cambios
         return $this->ultimo($creacion, $valor)['origen'] ?? null;
     }
 
+    /**
+     * El origen y la fecha del último Cambio que tocó ese valor; null si ninguno lo tocó.
+     *
+     * @return ?array{origen: string, fecha: string}
+     */
+    public function ultimoCambio(int $creacion, string $valor): ?array
+    {
+        $ultimo = $this->ultimo($creacion, $valor);
+
+        return $ultimo === null ? null : ['origen' => $ultimo['origen'], 'fecha' => $ultimo['fecha']];
+    }
+
     /** Los Cambios de la Creación, del más reciente al más viejo, con `valores` decodificados. */
     public function historial(int $creacion): array
     {
@@ -100,14 +112,14 @@ final class Cambios
         return array_map(fn (array $cambio) => $this->decodificado($cambio), $stmt->fetchAll());
     }
 
-    /** @return ?array{origen: string, nuevo: mixed} el último Cambio (de ese origen, si se pide) que tocó el valor */
+    /** @return ?array{origen: string, fecha: string, nuevo: mixed} el último Cambio (de ese origen, si se pide) que tocó el valor */
     private function ultimo(int $creacion, string $valor, ?string $origen = null): ?array
     {
         $stmt = $this->db->prepare(
             self::QUE_TOCAN . ($origen !== null ? ' AND origen = ?' : '') . ' ORDER BY id DESC LIMIT 1'
         );
         $stmt->execute([
-            $creacion, json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            $creacion, Valores::json($valor),
             ...($origen !== null ? [$origen] : []),
         ]);
         $cambio = $stmt->fetch();
@@ -118,7 +130,7 @@ final class Cambios
 
         $tocado = array_column($this->decodificado($cambio)['valores'], null, 'valor')[$valor];
 
-        return ['origen' => $cambio['origen'], 'nuevo' => $tocado['nuevo']];
+        return ['origen' => $cambio['origen'], 'fecha' => $cambio['created_at'], 'nuevo' => $tocado['nuevo']];
     }
 
     private function decodificado(array $cambio): array
