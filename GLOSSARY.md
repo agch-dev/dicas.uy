@@ -9,7 +9,7 @@ A single handmade piece (or model of piece) made by DICAS, identified by its Có
 _Avoid_: Producto, item, pieza
 
 **Código**:
-The stable identifier of a Creación, prefixed by its Categoría's code (`ACC-`, `FLOR-`...). It is how imports and photos are matched to a Creación.
+The stable identifier of a Creación (e.g. `ACC-001`). It is how imports and photos are matched to a Creación. Its prefix is the maker's own organisation and need not match the Creación's Categoría.
 _Avoid_: SKU, id
 
 **Categoría**:
@@ -20,11 +20,25 @@ _Avoid_: Sección
 A group inside a Categoría (e.g. Accesorios → Bolsos y carteras).
 _Avoid_: Subsección
 
+**Clasificación**:
+The ordered list of places a Creación appears in, each a Categoría with an optional Subcategoría. The first one is its Clasificación principal; the order expresses relevance.
+
 **Clasificación principal**:
-The one Categoría/Subcategoría a Creación primarily belongs to. A Creación can also appear in other Categorías or Subcategorías.
+The first entry of a Creación's Clasificación.
 
 **Oportunidades**:
-The Categoría that gathers Creaciones offered at a specially reduced price (last units, discontinued pieces, small imperfections).
+The Categoría for Creaciones the maker wants to clear from stock (last units, discontinued pieces, small imperfections), often moved there from another Categoría. Their price is shown as is, without a previous price.
+
+**Destacada**:
+A Creación given priority within its Clasificación principal.
+
+**Publicada / Oculta**:
+Whether a Creación is visible in the Catálogo. A draft is simply an Oculta Creación.
+_Avoid_: borrador, visible, no visible
+
+**Disponibilidad**:
+Whether a Creación can be had now: Disponible, Por encargo or Sin stock. It is shown as a label and never hides a Creación by itself.
+_Avoid_: stock, No disponible
 
 **Catálogo**:
 The section of the site where visitors browse Creaciones by Categoría and see each one's detail. Not a shop: there is no cart or online payment; enquiries go to WhatsApp.
