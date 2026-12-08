@@ -7,6 +7,7 @@ namespace Tests\Images;
 use App\Images\ImageStore;
 use App\Images\ImagenDemasiadoGrande;
 use PHPUnit\Framework\TestCase;
+use Slim\Psr7\UploadedFile;
 
 final class ImageStoreTest extends TestCase
 {
@@ -37,6 +38,23 @@ final class ImageStoreTest extends TestCase
 
         $this->assertSame(["{$nombre}.jpg", "{$nombre}.webp"], $this->archivos());
         $this->assertSame([632, 250, IMAGETYPE_JPEG], array_slice(getimagesize("{$this->dir}/{$nombre}.jpg"), 0, 3));
+    }
+
+    public function testUnaFotoDeUnaCreacionGuardaLaGrandeYUnaMiniatura3a4(): void
+    {
+        $nombre = (new ImageStore($this->dir))->store($this->subida($this->png(2400, 1200)));
+
+        $this->assertSame(["{$nombre}-thumb.webp", "{$nombre}.webp"], $this->archivos());
+        $this->assertSame([1600, 800, IMAGETYPE_WEBP], array_slice(getimagesize("{$this->dir}/{$nombre}.webp"), 0, 3));
+        $this->assertSame([600, 800, IMAGETYPE_WEBP], array_slice(getimagesize("{$this->dir}/{$nombre}-thumb.webp"), 0, 3));
+    }
+
+    private function subida(string $bytes): UploadedFile
+    {
+        $ruta = tempnam(sys_get_temp_dir(), 'subida-');
+        file_put_contents($ruta, $bytes);
+
+        return new UploadedFile($ruta, 'foto.png', 'image/png', strlen($bytes), UPLOAD_ERR_OK);
     }
 
     private function archivos(): array

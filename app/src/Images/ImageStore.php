@@ -10,10 +10,10 @@ use Psr\Http\Message\UploadedFileInterface;
 /**
  * Guarda cada foto en dos versiones WebP livianas, sin importar cuánto pese la original:
  *   {nombre}.webp        grande, para el detalle de la Creación
- *   {nombre}-thumb.webp  cuadrada, para la grilla
+ *   {nombre}-thumb.webp  3:4 (600×800, recortada), para las grillas y el admin
  * Las imágenes de la landing usan solo la grande (storeLarge), y el folleto y la foto para compartir
  * también en {nombre}.jpg, porque og:image no siempre acepta WebP.
- * Un recorte (storeRecorte, la imagen 5:2 de una Categoría) no tiene miniatura cuadrada:
+ * Un recorte (storeRecorte, la imagen 5:2 de una Categoría) no tiene miniatura 3:4:
  *   {nombre}.webp        hasta 1600 de ancho
  *   {nombre}-chica.webp  hasta 800 de ancho, para el celular
  */
@@ -23,7 +23,9 @@ final class ImageStore
     public const LARGE_SIZE = 1600;
     public const LARGE_QUALITY = 80;
     public const THUMB_QUALITY = 75;
-    private const THUMB_SIZE = 600;
+    /** La miniatura 3:4 de cada foto de una Creación; el script del Takeout la recorta igual. */
+    public const THUMB_WIDTH = 600;
+    public const THUMB_HEIGHT = 800;
     private const RECORTE_CHICO = 800;
 
     /** Más que esto no se decodifica: una imagen chica en bytes puede pedirle a GD gigas de memoria */
@@ -51,7 +53,7 @@ final class ImageStore
 
         try {
             $this->manager->read($original)
-                ->cover(self::THUMB_SIZE, self::THUMB_SIZE)
+                ->cover(self::THUMB_WIDTH, self::THUMB_HEIGHT)
                 ->toWebp(quality: self::THUMB_QUALITY)
                 ->save("{$this->dir}/{$name}-thumb.webp");
         } catch (\Throwable $e) {
