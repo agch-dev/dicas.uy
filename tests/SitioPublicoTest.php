@@ -86,6 +86,15 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
         $this->assertStringEndsWith('<!-- falta el ícono "no-existe" en app/templates/iconos --></p>', $html);
     }
 
+    public function testLasImagenesDeLaLandingSalenDeUploads(): void
+    {
+        $twig = Vistas::crear(SitioTest::sitio(), base: '/galeria', cache: false)->getEnvironment();
+
+        $html = $twig->createTemplate("{{ imagen_landing('ban-acc') }} {{ imagen_landing('folleto', 'jpg') }}")->render();
+
+        $this->assertSame('/galeria/uploads/landing/ban-acc.webp /galeria/uploads/landing/folleto.jpg', $html);
+    }
+
     public function testElFiltroConInstagramConvierteLosUsuariosEnLinks(): void
     {
         $twig = Vistas::crear(SitioTest::sitio(), base: '', cache: false)->getEnvironment();

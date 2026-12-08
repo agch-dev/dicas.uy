@@ -2,13 +2,13 @@
 <section id="creaciones" class="{{ panel }} px-5 py-8 lg:p-14">
   <p class="mb-2 font-mano text-[26px] leading-[1.2] text-acento lg:mb-3.5 lg:text-[32px]">Dicas y sus productos</p>
   <h2 class="text-[34px] leading-[1.06] tracking-[-1px] lg:text-[clamp(40px,3.9vw,56px)]">Un poco de todo, hecho por mí.</h2>
-  <p class="mt-5 max-w-[640px] text-[16px] leading-[25px] text-tinta-suave lg:text-[18px] lg:leading-[28px]">{{ c.creaciones.intro }}</p>
+  <p class="mt-5 max-w-[640px] text-[16px] leading-[25px] text-tinta-suave lg:text-[18px] lg:leading-[28px]">{{ contenido.creaciones.intro }}</p>
   <hr class="my-8 border-linea lg:my-12">
 
   <div class="grid gap-x-10 gap-y-9 min-[768px]:grid-cols-2 lg:gap-y-14">
-    {% for categoria in c.creaciones.categorias %}
+    {% for categoria in contenido.creaciones.categorias %}
       <article>
-        <img src="{{ base }}/uploads/landing/{{ categoria.foto }}.webp" alt="{{ categoria.nombre }}" width="632" height="250" loading="lazy" class="aspect-[632/250] w-full rounded-lg object-cover">
+        <img src="{{ imagen_landing(categoria.foto) }}" alt="{{ categoria.nombre }}" width="632" height="250" loading="lazy" class="aspect-[632/250] w-full rounded-lg object-cover">
         <h3 class="mt-4 mb-3 text-[24px] leading-[1.2] lg:text-[26px]">{{ categoria.nombre }}</h3>
         <p class="text-[15px] leading-[23px] text-tinta-suave lg:text-[16px] lg:leading-[25px]">{{ categoria.texto }}</p>
       </article>
@@ -19,11 +19,11 @@
 
   <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
     <div class="lg:max-w-[560px]">
-      <p class="mb-1.5 font-mano text-[26px] leading-[1.2] text-acento lg:mb-2 lg:text-[30px]">{{ c.creaciones.mas_antetitulo }}</p>
-      <p class="text-[16px] leading-[1.55] text-tinta-suave lg:text-[18px]">{{ c.creaciones.mas_texto }}</p>
+      <p class="mb-1.5 font-mano text-[26px] leading-[1.2] text-acento lg:mb-2 lg:text-[30px]">{{ contenido.creaciones.mas_antetitulo }}</p>
+      <p class="text-[16px] leading-[1.55] text-tinta-suave lg:text-[18px]">{{ contenido.creaciones.mas_texto }}</p>
     </div>
     <div class="flex flex-col items-center gap-2.5">
-      {% include 'components/boton.twig' with { href: sitio.instagramUrl, texto: c.creaciones.mas_boton, variante: 'principal', icono: 'brand-instagram', icono_final: 'arrow-up-right', externo: true, clase: 'w-full lg:w-auto' } only %}
+      {% include 'components/boton.twig' with { href: sitio.instagramUrl, texto: contenido.creaciones.mas_boton, variante: 'principal', icono: 'brand-instagram', icono_final: 'arrow-up-right', externo: true, clase: 'w-full lg:w-auto' } only %}
       <p class="text-[14px] text-tinta-suave">en @{{ sitio.instagram }}</p>
     </div>
   </div>

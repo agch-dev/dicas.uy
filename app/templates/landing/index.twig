@@ -1,7 +1,7 @@
 {% extends 'layouts/sitio.twig' %}
 
 {% block meta %}
-  <meta name="description" content="{{ c.sitio.descripcion }}">
+  <meta name="description" content="{{ contenido.sitio.descripcion }}">
   <link rel="canonical" href="{{ sitio.url }}/">
 
   {# Cómo se ve el link al compartirlo (WhatsApp, Instagram, Facebook...) #}
@@ -9,7 +9,7 @@
   <meta property="og:locale" content="es_UY">
   <meta property="og:site_name" content="{{ sitio.nombre }}">
   <meta property="og:title" content="{{ sitio.titulo }}">
-  <meta property="og:description" content="{{ c.sitio.descripcion }}">
+  <meta property="og:description" content="{{ contenido.sitio.descripcion }}">
   <meta property="og:url" content="{{ sitio.url }}/">
   <meta property="og:image" content="{{ og_image }}">
   <meta name="twitter:card" content="summary_large_image">

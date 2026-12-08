@@ -235,6 +235,18 @@ final class LandingTest extends TestCase
         $this->assertStringContainsString('Artesana invitada: <a href="https://www.instagram.com/decomar.uy/" target="_blank" rel="noopener">@decomar.uy</a></strong>Más propuestas.', $html);
     }
 
+    public function testElBotonAgendarBajaElCalendarioDeLaFeria(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'feria']);
+        $this->assertSame(1, preg_match('#<a href="([^"]*)"[^>]* download>\s*<svg.*?</svg>Agendar</a>#s', $html, $m));
+
+        [$status, $ics, $tipo] = $this->get($m[1]);
+
+        $this->assertSame(200, $status);
+        $this->assertSame('text/calendar; charset=utf-8', $tipo);
+        $this->assertStringStartsWith("BEGIN:VCALENDAR\r\n", $ics);
+    }
+
     public function testElCuadroDeContactoCambiaElAntetituloSegunLaFeria(): void
     {
         [, $conFeria] = $this->get('/', ['modo' => 'feria']);
@@ -275,7 +287,7 @@ final class LandingTest extends TestCase
         return json_decode($m[1], true, flags: JSON_THROW_ON_ERROR);
     }
 
-    /** @return array{int, string} */
+    /** @return array{int, string, string} estado, cuerpo y Content-Type */
     private function get(string $path, array $cambios = [], bool $admin = false): array
     {
         $documento = DocumentoDePrueba::valido();
@@ -287,9 +299,9 @@ final class LandingTest extends TestCase
         $container = new Container();
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
         $container->set(Sitio::class, SitioTest::sitio());
-        // Si la landing consultara la base, el test falla
         // La sesión del admin se lee de la cookie: la del test tiene sesión de admin solo si $admin
         $container->set(SesionAdmin::class, new SesionAdmin(fn () => ['admin' => $admin]));
+        // Si la landing consultara la base, el test falla
         $container->set(Contenido::class, new Contenido(fn () => throw new \LogicException('La landing consultó la base'), $this->snapshot));
 
         AppFactory::setContainer($container);
@@ -302,6 +314,6 @@ final class LandingTest extends TestCase
         parse_str((string) parse_url($path, PHP_URL_QUERY), $query);
         $response = $app->handle($request->withQueryParams($query)->withCookieParams([session_name() => 'sesion-de-prueba']));
 
-        return [$response->getStatusCode(), (string) $response->getBody()];
+        return [$response->getStatusCode(), (string) $response->getBody(), $response->getHeaderLine('Content-Type')];
     }
 }

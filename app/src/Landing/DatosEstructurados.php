@@ -12,7 +12,8 @@ use App\Sitio;
  */
 final class DatosEstructurados
 {
-    public static function json(array $documento, Sitio $sitio, bool $conFeria): string
+    /** @param ?Feria $feria la Feria si la landing la muestra; sin Feria, null */
+    public static function json(Sitio $sitio, array $documento, ?Feria $feria): string
     {
         $negocio = [
             '@type' => 'LocalBusiness',
@@ -29,8 +30,7 @@ final class DatosEstructurados
         ];
         $grafo = [$negocio];
 
-        if ($conFeria) {
-            $feria = new Feria($documento['feria'], $sitio);
+        if ($feria !== null) {
             $dias = $feria->dias();
             $grafo[] = [
                 '@type' => 'Event',
@@ -40,7 +40,7 @@ final class DatosEstructurados
                 'endDate' => end($dias)['cierra']->format('c'),
                 'eventStatus' => 'https://schema.org/EventScheduled',
                 'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
-                'image' => [self::imagenJpg($sitio, $documento['feria']['folleto'])],
+                'image' => [self::imagenJpg($sitio, $feria->folleto())],
                 'isAccessibleForFree' => true,
                 'location' => [
                     '@type' => 'Place',
@@ -66,6 +66,6 @@ final class DatosEstructurados
     /** URL absoluta del JPG de una imagen de la landing: og:image no siempre acepta WebP */
     public static function imagenJpg(Sitio $sitio, string $imagen): string
     {
-        return "{$sitio->url}/uploads/landing/{$imagen}.jpg";
+        return $sitio->url . Imagen::ruta($imagen, 'jpg');
     }
 }

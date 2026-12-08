@@ -94,6 +94,12 @@ final class Feria
         return "{$this->feria['barrio']}, {$this->sitio->ciudad()}";
     }
 
+    /** Nombre base de la imagen del folleto (ver Imagen) */
+    public function folleto(): string
+    {
+        return $this->feria['folleto'];
+    }
+
     /** El link de Maps cargado o, si no hay, una búsqueda de la dirección completa */
     public function mapaUrl(): string
     {
@@ -104,7 +110,7 @@ final class Feria
 
     /**
      * Cada día listo para mostrar en los horarios de la sección Feria: "20" / "Viernes" / "de noviembre" / "17 a 20 hs",
-     * con la apertura y el cierre en Montevideo (para el schema).
+     * con la apertura y el cierre en Montevideo (para el schema y el .ics).
      * @return list<array{numero: string, nombre: string, mes: string, horario: string, abre: \DateTimeImmutable, cierra: \DateTimeImmutable}>
      */
     public function dias(): array

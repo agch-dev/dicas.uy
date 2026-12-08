@@ -12,8 +12,6 @@ use App\Sitio;
  */
 final class Calendario
 {
-    private const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-
     private Feria $derivada;
 
     /** @param array{titulo: string, dias: list<array{fecha: string, abre: string, cierra: string}>, calle: string, esquina?: string, barrio: string, mapa_url?: string} $feria */
@@ -41,12 +39,9 @@ final class Calendario
             'X-WR-CALNAME:' . self::texto($titulo),
         ];
 
-        $zona = new \DateTimeZone($this->sitio->zonaHoraria);
-        foreach ($this->feria['dias'] as $dia) {
-            $abre = new \DateTimeImmutable("{$dia['fecha']} {$dia['abre']}", $zona);
-            $cierra = new \DateTimeImmutable("{$dia['fecha']} {$dia['cierra']}", $zona);
-            $descripcion = self::DIAS[(int) $abre->format('w')] . " {$abre->format('j')}, "
-                . self::hora($abre) . ' a ' . self::hora($cierra) . " hs. Instagram: @{$this->sitio->instagram}";
+        foreach ($this->derivada->dias() as $dia) {
+            ['abre' => $abre, 'cierra' => $cierra] = $dia;
+            $descripcion = "{$dia['nombre']} {$dia['numero']}, {$dia['horario']}. Instagram: @{$this->sitio->instagram}";
 
             array_push(
                 $lineas,
@@ -70,12 +65,6 @@ final class Calendario
     private static function utc(\DateTimeImmutable $fecha): string
     {
         return $fecha->setTimezone(new \DateTimeZone('UTC'))->format('Ymd\THis\Z');
-    }
-
-    /** '17:00' → '17', '19:30' → '19:30' */
-    private static function hora(\DateTimeImmutable $hora): string
-    {
-        return $hora->format('i') === '00' ? $hora->format('G') : $hora->format('G:i');
     }
 
     /** Escapa lo que el formato .ics trata como especial */

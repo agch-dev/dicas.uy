@@ -29,27 +29,14 @@ final class LandingController
         $conFeria = $feria->hayFeria($this->modo($request, $documento['modo']), new \DateTimeImmutable());
 
         return $this->view->render($response, 'landing/index.twig', [
-            'c' => $documento,
+            'contenido' => $documento,
             'con_feria' => $conFeria,
             'menu_feria' => $conFeria ? $feria->menu() : null,
-            'og_image' => DatosEstructurados::imagenJpg($this->sitio, $conFeria ? $documento['feria']['folleto'] : $documento['sitio']['foto_compartir']),
-            'json_ld' => DatosEstructurados::json($documento, $this->sitio, $conFeria),
+            'og_image' => DatosEstructurados::imagenJpg($this->sitio, $conFeria ? $feria->folleto() : $documento['sitio']['foto_compartir']),
+            'json_ld' => DatosEstructurados::json($this->sitio, $documento, $conFeria ? $feria : null),
             'feria' => $feria,
-            'portada' => $conFeria ? $this->portadaConFeria($documento['portada_feria'], $feria) : $documento['portada_sin_feria'],
+            'portada' => $conFeria ? $documento['portada_feria'] : $documento['portada_sin_feria'],
         ]);
-    }
-
-    /** La etiqueta y los dos datos de la Portada con Feria salen de los días y la dirección de la Feria */
-    private function portadaConFeria(array $portada, Feria $feria): array
-    {
-        return [
-            ...$portada,
-            'etiqueta' => $feria->etiquetaPortada(),
-            'datos' => [
-                ['icono' => 'calendar', ...$feria->datoFechas()],
-                ['icono' => 'map-pin', ...$feria->datoDireccion()],
-            ],
-        ];
     }
 
     /** El modo del contenido o, si el admin pidió la vista previa de una versión, ese */

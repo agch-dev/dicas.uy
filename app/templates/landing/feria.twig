@@ -1,6 +1,6 @@
 {# Feria (solo con Feria): horarios de cada día, «Dónde» y extras #}
 <section id="feria" class="{{ panel }} mt-7 px-5 py-8 lg:mt-10 lg:p-14">
-  <p class="mb-2 font-mano text-[26px] leading-[1.2] text-acento lg:mb-3.5 lg:text-[32px]">{{ c.feria.antetitulo }}</p>
+  <p class="mb-2 font-mano text-[26px] leading-[1.2] text-acento lg:mb-3.5 lg:text-[32px]">{{ contenido.feria.antetitulo }}</p>
   <h2 class="text-[34px] leading-[1.06] tracking-[-1px] lg:text-[clamp(40px,3.9vw,56px)]">{{ feria.tituloConAnio }}</h2>
 
   <div class="mt-7 grid gap-5 lg:mt-12 lg:grid-cols-12 lg:gap-x-6">
@@ -28,7 +28,7 @@
       </div>
 
       <ul class="flex flex-col gap-[18px] px-1 pt-7 pb-2 lg:pt-6">
-        {% for extra in c.feria.extras %}
+        {% for extra in contenido.feria.extras %}
           {% include 'components/extra.twig' %}
         {% endfor %}
       </ul>
