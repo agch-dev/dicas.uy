@@ -11,4 +11,5 @@ return [
     'telefonoVisible' => '098 796918',
     'whatsappMensaje' => '¡Hola! Vi la página de DICAS y quería consultarte por ',
     'zona' => 'Malvín, Montevideo',
+    'zonaHoraria' => 'America/Montevideo',
 ];

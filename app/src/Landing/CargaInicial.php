@@ -12,6 +12,22 @@ use Closure;
  */
 final class CargaInicial
 {
+    private const FOTOS_URL = 'https://dicas.uy';
+
+    /**
+     * "/fotos/ban_acc.jpg" → "https://dicas.uy/fotos/ban_acc.jpg". Solo acepta rutas de /fotos/,
+     * así el script no baja nada de otro lado aunque contenido.php traiga otra cosa.
+     * @throws \InvalidArgumentException
+     */
+    public static function urlDeFoto(string $ruta): string
+    {
+        if (!str_starts_with($ruta, '/fotos/') || str_contains($ruta, '@') || str_contains($ruta, '..') || str_contains($ruta, '://')) {
+            throw new \InvalidArgumentException("La foto «{$ruta}» no es una ruta de /fotos/");
+        }
+
+        return self::FOTOS_URL . $ruta;
+    }
+
     /**
      * @param Closure(string $ruta, bool $conJpg): string $importarImagen recibe la ruta vieja ("/fotos/ban_acc.jpg")
      *        y devuelve el nombre base de la imagen procesada. Se llama una vez por imagen.

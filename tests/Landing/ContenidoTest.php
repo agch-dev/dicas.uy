@@ -6,19 +6,16 @@ namespace Tests\Landing;
 
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
-use PDO;
-use PHPUnit\Framework\TestCase;
+use Tests\BaseDeDatosTestCase;
 
-final class ContenidoTest extends TestCase
+final class ContenidoTest extends BaseDeDatosTestCase
 {
-    private PDO $db;
     private string $dir;
     private string $snapshot;
 
     protected function setUp(): void
     {
-        $this->db = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $this->db->exec('CREATE TABLE landing_contenido (id INTEGER PRIMARY KEY, documento TEXT NOT NULL)');
+        parent::setUp();
 
         $this->dir = sys_get_temp_dir() . '/landing-' . bin2hex(random_bytes(4));
         $this->snapshot = "{$this->dir}/var/landing.php";
@@ -26,9 +23,7 @@ final class ContenidoTest extends TestCase
 
     protected function tearDown(): void
     {
-        array_map('unlink', glob("{$this->dir}/var/*") ?: []);
-        @rmdir("{$this->dir}/var");
-        @rmdir($this->dir);
+        exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
     public function testGuardarPublicaElSnapshot(): void
@@ -38,7 +33,7 @@ final class ContenidoTest extends TestCase
         $this->contenido()->guardar($documento);
 
         $this->assertSame($documento, require $this->snapshot);
-        $this->assertSame([basename($this->snapshot)], array_values(array_diff(scandir(dirname($this->snapshot)), ['.', '..'])));
+        $this->assertSame(['landing.lock', 'landing.php'], $this->archivosEnVar());
     }
 
     public function testLaLandingLeeSoloElSnapshot(): void
@@ -72,6 +67,7 @@ final class ContenidoTest extends TestCase
         unlink($this->snapshot);
 
         $this->assertSame('Feria de Otoño', $this->contenido()->documento()['feria']['titulo']);
+        $this->assertSame(1, (int) $this->db->query('SELECT COUNT(*) FROM landing_contenido')->fetchColumn());
     }
 
     public function testUnDocumentoInvalidoNoSeGuardaYElSnapshotNoCambia(): void
@@ -91,6 +87,74 @@ final class ContenidoTest extends TestCase
         $this->assertSame($valido, require $this->snapshot);
         unlink($this->snapshot);
         $this->assertSame($valido, $this->contenido()->documento());
+    }
+
+    public function testSinFilaEnLaBaseNoHayLanding(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('cargar-contenido-landing.php');
+
+        $this->contenido()->documento();
+    }
+
+    public function testSiNoSePuedePublicarFallaSinDejarTemporales(): void
+    {
+        // Un directorio en el lugar del snapshot hace fallar el rename
+        mkdir($this->snapshot, 0755, true);
+
+        try {
+            $this->contenido()->guardar(DocumentoDePrueba::valido());
+            $this->fail('Tendría que haber fallado al publicar');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('landing.php', $e->getMessage());
+        }
+
+        $this->assertSame(['landing.lock', 'landing.php'], $this->archivosEnVar());
+        $this->assertDirectoryExists($this->snapshot);
+    }
+
+    public function testSiNoSePuedeCrearElDirectorioDelSnapshotFalla(): void
+    {
+        mkdir($this->dir);
+        touch("{$this->dir}/var");
+
+        $this->expectException(\RuntimeException::class);
+
+        $this->contenido()->guardar(DocumentoDePrueba::valido());
+    }
+
+    public function testUnaRegeneracionNoPisaElSnapshotQuePublicaOtroProcesoMientrasEspera(): void
+    {
+        $viejo = DocumentoDePrueba::valido();
+        $this->contenido()->guardar($viejo);
+        unlink($this->snapshot);
+        $nuevo = $viejo;
+        $nuevo['feria']['titulo'] = 'Feria de Otoño';
+
+        // Otro proceso toma el lock (como un guardar() en curso) y publica el documento nuevo antes de soltarlo
+        $tomado = "{$this->dir}/tomado";
+        $otro = proc_open([PHP_BINARY, '-r', sprintf(
+            '$l = fopen(%s, "c"); flock($l, LOCK_EX); touch(%s); usleep(300000); file_put_contents(%s, %s); flock($l, LOCK_UN);',
+            var_export("{$this->dir}/var/landing.lock", true),
+            var_export($tomado, true),
+            var_export($this->snapshot, true),
+            var_export('<?php return ' . var_export($nuevo, true) . ';', true),
+        )], [], $pipes);
+        for ($i = 0; $i < 100 && !is_file($tomado); $i++) {
+            usleep(20000);
+        }
+        $this->assertFileExists($tomado);
+
+        $documento = $this->contenido()->documento();
+        proc_close($otro);
+
+        $this->assertSame('Feria de Otoño', $documento['feria']['titulo']);
+        $this->assertSame('Feria de Otoño', (require $this->snapshot)['feria']['titulo']);
+    }
+
+    private function archivosEnVar(): array
+    {
+        return array_values(array_diff(scandir(dirname($this->snapshot)), ['.', '..']));
     }
 
     private function contenido(): Contenido

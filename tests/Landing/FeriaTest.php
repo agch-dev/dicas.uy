@@ -6,6 +6,7 @@ namespace Tests\Landing;
 
 use App\Landing\Feria;
 use PHPUnit\Framework\TestCase;
+use Tests\SitioTest;
 
 final class FeriaTest extends TestCase
 {
@@ -117,6 +118,14 @@ final class FeriaTest extends TestCase
         $this->assertFalse($feria->hayFeria('sin feria', $this->montevideo('2026-11-21 12:00')));
     }
 
+    public function testUnModoDesconocidoEsUnError(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('siempre');
+
+        $this->feria(['2026-11-22'])->hayFeria('siempre', $this->montevideo('2026-11-21 12:00'));
+    }
+
     private function montevideo(string $momento): \DateTimeImmutable
     {
         return new \DateTimeImmutable($momento, new \DateTimeZone('America/Montevideo'));
@@ -132,6 +141,6 @@ final class FeriaTest extends TestCase
             'esquina' => 'Almería',
             'barrio' => 'Malvín',
             ...$cambios,
-        ], 'Montevideo');
+        ], SitioTest::sitio());
     }
 }

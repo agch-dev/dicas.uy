@@ -8,6 +8,7 @@ use App\Landing\CargaInicial;
 use App\Landing\Feria;
 use App\Landing\Validacion;
 use PHPUnit\Framework\TestCase;
+use Tests\SitioTest;
 
 /** El contenido.php de dicas-landing (commit ef08892) pasado al documento nuevo. */
 final class CargaInicialTest extends TestCase
@@ -34,7 +35,7 @@ final class CargaInicialTest extends TestCase
 
     public function testLasDerivacionesReproducenLoQueHoyEstaEscritoAMano(): void
     {
-        $feria = new Feria($this->documento['feria'], 'Montevideo');
+        $feria = new Feria($this->documento['feria'], SitioTest::sitio());
 
         $this->assertSame('Feria Navideña', $this->documento['feria']['titulo']);
         $this->assertSame($this->viejo['feria']['titulo'], $feria->tituloConAnio());
@@ -109,5 +110,24 @@ final class CargaInicialTest extends TestCase
             ['/fotos/ban_ninos.jpg', false],
             ['/fotos/ban_navi.jpg', false],
         ], $this->imagenes);
+    }
+
+    public function testLaUrlDeUnaFotoEsDeDicasUy(): void
+    {
+        $this->assertSame('https://dicas.uy/fotos/ban_acc.jpg', CargaInicial::urlDeFoto('/fotos/ban_acc.jpg'));
+        $this->assertSame('https://dicas.uy/fotos/Feria2026_posteo.png', CargaInicial::urlDeFoto('/fotos/Feria2026_posteo.png'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['/otra/ban_acc.jpg'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['fotos/ban_acc.jpg'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/fotos/../app/config.php'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/fotos/@evil.example/x.jpg'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['https://evil.example/fotos/x.jpg'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/fotos/x.jpg?u=file://etc/passwd'])]
+    public function testRechazaRutasQueNoSonDeFotos(string $ruta): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        CargaInicial::urlDeFoto($ruta);
     }
 }

@@ -27,15 +27,23 @@ final class Contenido
             return require $this->snapshot;
         }
 
-        $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
-        if ($json === false) {
-            throw new \RuntimeException('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
-        }
+        return $this->conLock(function (): array {
+            // Mientras esperábamos el lock, un guardar() u otro pedido pudo haberlo publicado
+            clearstatcache(true, $this->snapshot);
+            if (is_file($this->snapshot)) {
+                return require $this->snapshot;
+            }
 
-        $documento = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
-        $this->publicar($documento);
+            $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
+            if ($json === false) {
+                throw new \RuntimeException('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
+            }
 
-        return $documento;
+            $documento = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+            $this->publicar($documento);
+
+            return $documento;
+        });
     }
 
     /**
@@ -49,25 +57,70 @@ final class Contenido
             throw new DocumentoInvalido($errores);
         }
 
-        // REPLACE funciona igual en MariaDB y en SQLite (los tests)
-        ($this->db)()->prepare('REPLACE INTO landing_contenido (id, documento) VALUES (?, ?)')
-            ->execute([self::ID, json_encode($documento, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+        $this->conLock(function () use ($documento): void {
+            ($this->db)()->prepare(
+                'INSERT INTO landing_contenido (id, documento) VALUES (?, ?)
+                 ON DUPLICATE KEY UPDATE documento = VALUES(documento)'
+            )->execute([self::ID, json_encode($documento, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
 
-        $this->publicar($documento);
+            $this->publicar($documento);
+        });
     }
 
-    /** Escribe el snapshot de forma atómica: nadie llega a leer un archivo a medio escribir */
+    /**
+     * Guardar y regenerar pasan de a uno por un lock en var/: así una regeneración que leyó la fila
+     * antes de un guardar() no pisa el snapshot nuevo.
+     */
+    private function conLock(Closure $accion): mixed
+    {
+        $dir = dirname($this->snapshot);
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+            throw new \RuntimeException("No se pudo crear {$dir}");
+        }
+
+        $lock = @fopen("{$dir}/landing.lock", 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            throw new \RuntimeException("No se pudo tomar el lock de {$dir}/landing.lock");
+        }
+
+        try {
+            return $accion();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /**
+     * Escribe el snapshot de forma atómica: un temporal en el mismo directorio (para que rename sea atómico)
+     * que se renombra solo si quedó entero. Nadie llega a leer un archivo vacío o a medio escribir.
+     */
     private function publicar(array $documento): void
     {
         $dir = dirname($this->snapshot);
-        if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
+        $php = "<?php\n\n// Generado al guardar el contenido de la landing. No editar a mano.\n\nreturn " . var_export($documento, true) . ";\n";
+
+        // Si no puede crear el archivo en $dir, tempnam usa el temp del sistema (con un aviso): para nosotros es un error
+        $temporal = @tempnam($dir, 'landing-');
+        if ($temporal === false || dirname($temporal) !== realpath($dir)) {
+            if ($temporal !== false) {
+                @unlink($temporal);
+            }
+            throw new \RuntimeException("No se pudo crear un archivo temporal en {$dir}");
         }
 
-        $temporal = tempnam($dir, 'landing-');
-        file_put_contents($temporal, "<?php\n\n// Generado al guardar el contenido de la landing. No editar a mano.\n\nreturn " . var_export($documento, true) . ";\n");
-        chmod($temporal, 0644);
-        rename($temporal, $this->snapshot);
+        try {
+            if (@file_put_contents($temporal, $php) !== strlen($php)) {
+                throw new \RuntimeException("No se pudo escribir {$temporal}");
+            }
+            chmod($temporal, 0644);
+            if (!@rename($temporal, $this->snapshot)) {
+                throw new \RuntimeException("No se pudo publicar {$this->snapshot}");
+            }
+        } catch (\RuntimeException $e) {
+            @unlink($temporal);
+            throw $e;
+        }
 
         if (function_exists('opcache_invalidate')) {
             opcache_invalidate($this->snapshot, true);

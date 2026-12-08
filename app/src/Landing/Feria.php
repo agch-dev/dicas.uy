@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace App\Landing;
 
+use App\Sitio;
+
 /**
  * Lo que se deriva de la sección `feria` del contenido de la landing: nada de esto se escribe a mano.
  */
 final class Feria
 {
-    public const ZONA = 'America/Montevideo';
-
     // En minúscula: solo el primero de una frase lleva mayúscula ("Vie 20 a dom 22")
     private const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
     private const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
 
     /** @param array{titulo: string, dias: list<array{fecha: string, abre: string, cierra: string}>, calle: string, esquina?: string, barrio: string, mapa_url?: string} $feria */
-    public function __construct(private array $feria, private string $ciudad)
+    public function __construct(private array $feria, private Sitio $sitio)
     {
     }
 
@@ -80,7 +80,7 @@ final class Feria
     {
         $calle = $this->esquina() !== '' ? "{$this->feria['calle']} esq. {$this->esquina()}" : $this->feria['calle'];
 
-        return "{$calle}, {$this->feria['barrio']}, {$this->ciudad}";
+        return "{$calle}, {$this->feria['barrio']}, {$this->sitio->ciudad()}";
     }
 
     /** El link de Maps cargado o, si no hay, una búsqueda de la dirección completa */
@@ -100,7 +100,8 @@ final class Feria
         return match ($modo) {
             'feria' => true,
             'sin feria' => false,
-            'auto' => $ahora->setTimezone(new \DateTimeZone(self::ZONA))->format('Y-m-d') <= end($this->feria['dias'])['fecha'],
+            'auto' => $ahora->setTimezone(new \DateTimeZone($this->sitio->zonaHoraria))->format('Y-m-d') <= end($this->feria['dias'])['fecha'],
+            default => throw new \InvalidArgumentException("Modo desconocido: «{$modo}» (tiene que ser uno de Validacion::MODOS)"),
         };
     }
 
@@ -118,7 +119,7 @@ final class Feria
     private function fechas(): array
     {
         return array_map(
-            fn (array $dia) => new \DateTimeImmutable($dia['fecha'], new \DateTimeZone(self::ZONA)),
+            fn (array $dia) => new \DateTimeImmutable($dia['fecha'], new \DateTimeZone($this->sitio->zonaHoraria)),
             $this->feria['dias'],
         );
     }

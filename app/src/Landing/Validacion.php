@@ -16,7 +16,7 @@ final class Validacion
     /**
      * Cada campo es un tipo ('texto', 'opcional', 'imagen', 'icono', 'fecha', 'hora', 'modo') o una lista:
      * ['lista' => [mínimo, máximo o null], 'de' => campos de cada elemento].
-     * Una imagen es el nombre base que devuelve Imagenes::guardar.
+     * Una imagen es el nombre base que devuelve ImageStore::storeLarge.
      */
     private const ESQUEMA = [
         'modo' => 'modo',
@@ -68,18 +68,14 @@ final class Validacion
     {
         $errores = self::validarCampos(self::ESQUEMA, $documento, '');
 
-        // Las derivaciones de la Feria cuentan con días ordenados y horarios coherentes
+        // Las derivaciones de la Feria cuentan con días ordenados y sin repetir
         $dias = $documento['feria']['dias'] ?? [];
-        foreach (is_array($dias) ? $dias : [] as $i => $dia) {
-            $ruta = "feria.dias.{$i}";
-            if (isset($errores["{$ruta}.fecha"]) || isset($errores['feria.dias'])) {
-                continue;
-            }
-            if ($i > 0 && !isset($errores['feria.dias.' . ($i - 1) . '.fecha']) && $dia['fecha'] <= $dias[$i - 1]['fecha']) {
-                $errores["{$ruta}.fecha"] = 'Tiene que ser posterior al día anterior.';
-            }
-            if (!isset($errores["{$ruta}.abre"]) && !isset($errores["{$ruta}.cierra"]) && $dia['cierra'] <= $dia['abre']) {
-                $errores["{$ruta}.cierra"] = 'Tiene que ser posterior a la apertura.';
+        if (!isset($errores['feria.dias'])) {
+            foreach ($dias as $i => $dia) {
+                $anterior = "feria.dias." . ($i - 1) . ".fecha";
+                if ($i > 0 && !isset($errores["feria.dias.{$i}.fecha"]) && !isset($errores[$anterior]) && $dia['fecha'] <= $dias[$i - 1]['fecha']) {
+                    $errores["feria.dias.{$i}.fecha"] = 'Tiene que ser posterior al día anterior.';
+                }
             }
         }
 

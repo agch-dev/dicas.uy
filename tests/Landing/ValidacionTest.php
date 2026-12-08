@@ -77,12 +77,12 @@ final class ValidacionTest extends TestCase
         $this->assertSame(['feria.dias.1.fecha' => 'Tiene que ser posterior al día anterior.'], Validacion::errores($documento));
     }
 
-    public function testCadaDiaCierraDespuesDeAbrir(): void
+    public function testUnDiaPuedeCerrarDespuesDeMedianoche(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['feria']['dias'][0]['cierra'] = '17:00';
+        $documento['feria']['dias'][0] = ['fecha' => '2026-11-20', 'abre' => '19:00', 'cierra' => '01:00'];
 
-        $this->assertSame(['feria.dias.0.cierra' => 'Tiene que ser posterior a la apertura.'], Validacion::errores($documento));
+        $this->assertSame([], Validacion::errores($documento));
     }
 
     public function testLosOpcionalesPuedenEstarVaciosOFaltar(): void

@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Tests\Landing;
+namespace Tests\Images;
 
-use App\Landing\Imagenes;
+use App\Images\ImageStore;
 use PHPUnit\Framework\TestCase;
 
-final class ImagenesTest extends TestCase
+final class ImageStoreTest extends TestCase
 {
     private string $dir;
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir() . '/landing-imagenes-' . bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir() . '/image-store-' . bin2hex(random_bytes(4));
     }
 
     protected function tearDown(): void
@@ -22,9 +22,9 @@ final class ImagenesTest extends TestCase
         @rmdir($this->dir);
     }
 
-    public function testGuardaUnWebpYNoMasDeLaMedidaMaxima(): void
+    public function testStoreLargeGuardaSoloElWebpGrande(): void
     {
-        $nombre = (new Imagenes($this->dir))->guardar($this->png(2400, 1200), conJpg: false);
+        $nombre = (new ImageStore($this->dir))->storeLarge($this->png(2400, 1200));
 
         $this->assertSame(["{$nombre}.webp"], $this->archivos());
         $this->assertSame([1600, 800, IMAGETYPE_WEBP], array_slice(getimagesize("{$this->dir}/{$nombre}.webp"), 0, 3));
@@ -32,7 +32,7 @@ final class ImagenesTest extends TestCase
 
     public function testParaOgImageTambienGuardaUnJpg(): void
     {
-        $nombre = (new Imagenes($this->dir))->guardar($this->png(632, 250), conJpg: true);
+        $nombre = (new ImageStore($this->dir))->storeLarge($this->png(632, 250), withJpg: true);
 
         $this->assertSame(["{$nombre}.jpg", "{$nombre}.webp"], $this->archivos());
         $this->assertSame([632, 250, IMAGETYPE_JPEG], array_slice(getimagesize("{$this->dir}/{$nombre}.jpg"), 0, 3));
