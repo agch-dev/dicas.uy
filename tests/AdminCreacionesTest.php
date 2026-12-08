@@ -1,0 +1,408 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Admin\Navegacion;
+use App\Cambios;
+use App\Catalogo;
+use App\Creaciones;
+use App\Http\Controllers\CreacionesController;
+use App\Landing\Contenido;
+use App\Settings;
+use App\Sitio;
+use App\Vistas;
+use DI\Container;
+use PDO;
+use Psr\Http\Message\ServerRequestInterface;
+use Slim\Factory\AppFactory;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Views\Twig;
+use Tests\Landing\DocumentoDePrueba;
+
+/** Creaciones del admin de punta a punta: listado con filtros, alta y edición. */
+final class AdminCreacionesTest extends BaseDeDatosTestCase
+{
+    private const CSRF = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+    private string $dir;
+    private string $snapshot;
+    private Catalogo $catalogo;
+    private Cambios $cambios;
+    private Creaciones $creaciones;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            ini_set('session.use_cookies', '0');
+            ini_set('session.cache_limiter', '');
+            session_start();
+        }
+        $_SESSION = ['admin' => true, 'csrf' => self::CSRF];
+
+        $this->dir = sys_get_temp_dir() . '/creaciones-' . bin2hex(random_bytes(4));
+        $this->snapshot = "{$this->dir}/var/landing.php";
+        mkdir(dirname($this->snapshot), 0755, true);
+        $this->catalogo = new Catalogo($this->db);
+        $this->cambios = new Cambios($this->db);
+        $this->creaciones = new Creaciones($this->db, $this->catalogo, $this->cambios);
+
+        $this->contenido()->guardar(DocumentoDePrueba::valido());
+    }
+
+    protected function tearDown(): void
+    {
+        $_SESSION = [];
+        ini_restore('error_log');
+        exec('rm -rf ' . escapeshellarg($this->dir));
+    }
+
+    public function testElListadoMuestraCadaCreacionConSusDatos(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', 'collares-gargantillas-y-panuelos']], ['destacada' => true, 'precio' => '$890']);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'collar-1', 'hash' => null]]);
+        $this->crear('MES-002', 'Mantel', [['mesa', null]], ['estado' => 'oculta', 'disponibilidad' => 'por_encargo']);
+
+        [$status, $html] = $this->get('/admin/creaciones');
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('<title>Creaciones · Admin · DICAS</title>', $html);
+        $this->assertStringContainsString('2 en total · 1 Publicada · 1 Oculta', $html);
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones/' . $id . '"[^>]*>Collar de flores en tela</a>#', $html);
+        $this->assertStringContainsString('<img src="/uploads/collar-1-thumb.webp"', $html);
+        $this->assertStringContainsString('Accesorios · Collares, gargantillas y pañuelos', $html);
+        $this->assertStringContainsString('title="Destacada"', $html);
+        $this->assertStringContainsString('<span class="pill gris">Oculta</span>', $html);
+        $this->assertStringContainsString('<span class="pill ambar">Por encargo</span>', $html);
+        $this->assertStringContainsString('ACC-001 · $890', $html, 'la fila del celular');
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones/nueva" class="boton boton-primario[^"]*">.*Nueva Creación</a>#s', $html);
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones/nueva" class="boton-flotante[^"]*">#', $html);
+        $this->assertMatchesRegularExpression('#aria-current="page"[^>]*>.*?<span class="texto-nav">Creaciones</span>#s', $html);
+    }
+
+    public function testUnaCreacionSinFotosLoMarcaEnRojo(): void
+    {
+        $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+
+        [, $html] = $this->get('/admin/creaciones');
+
+        $this->assertMatchesRegularExpression('#<span class="sin-fotos[^"]*"[^>]*>.*?0</span>#s', $html);
+    }
+
+    public function testLosFiltrosSonLinksConSuContadorQueConservanLaBusqueda(): void
+    {
+        $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $this->crear('ACC-002', 'Collar oculto', [['accesorios', null]], ['estado' => 'oculta']);
+        $this->crear('MES-003', 'Mantel', [['mesa', null]]);
+
+        [, $html] = $this->get('/admin/creaciones?buscar=collar&filtro=ocultas');
+
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones\?buscar=collar" class="chip">Todas <span class="chip-cantidad">2</span></a>#', $html);
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones\?buscar=collar&amp;filtro=ocultas" class="chip" aria-current="true">Ocultas <span class="chip-cantidad">1</span></a>#', $html);
+        $this->assertStringContainsString('Publicadas sin fotos</span> <span class="chip-cantidad">1</span>', $html);
+        $this->assertStringContainsString('Collar oculto', $html);
+        $this->assertStringNotContainsString('>Collar</a>', $html);
+        $this->assertStringNotContainsString('Mantel', $html);
+        $this->assertMatchesRegularExpression('#<input type="search" name="buscar" value="collar"#', $html);
+        $this->assertMatchesRegularExpression('#<input type="hidden" name="filtro" value="ocultas">#', $html);
+    }
+
+    public function testSeFiltraPorCategoriaYDisponibilidad(): void
+    {
+        $this->crear('ACC-001', 'Collar', [['accesorios', null]], ['disponibilidad' => 'sin_stock']);
+        $this->crear('ACC-002', 'Pulsera', [['accesorios', null]]);
+        $this->crear('MES-003', 'Mantel', [['mesa', null]], ['disponibilidad' => 'sin_stock']);
+
+        [, $html] = $this->get('/admin/creaciones?categoria=accesorios&disponibilidad=sin_stock');
+
+        $this->assertStringContainsString('>Collar</a>', $html);
+        $this->assertStringNotContainsString('Pulsera', $html);
+        $this->assertStringNotContainsString('Mantel', $html);
+        $this->assertMatchesRegularExpression('#<option value="accesorios" selected>Accesorios</option>#', $html);
+        $this->assertMatchesRegularExpression('#<option value="sin_stock" selected>Sin stock</option>#', $html);
+    }
+
+    public function testSinResultadosLoDice(): void
+    {
+        [, $html] = $this->get('/admin/creaciones?buscar=nada');
+
+        $this->assertStringContainsString('Ninguna Creación con estos filtros.', $html);
+    }
+
+    public function testElListadoConservaElAvisoDeImportacionPendienteYLaEntradaALaImportacion(): void
+    {
+        [, $html] = $this->get('/admin/creaciones', [[
+            'id' => 1, 'fuente' => 'planilla', 'nombre' => 'catalogo.ods', 'seleccionadas' => 3, 'elegibles' => 3,
+            'por_elegir' => 0, 'hace' => 'hace 2 horas', 'vence' => 'en 22 horas', 'cerrada' => true,
+        ]]);
+
+        $this->assertStringContainsString('Hay una Importación pendiente de catalogo.ods', $html);
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones/importacion" class="boton boton-secundario[^"]*">.*Importar…</a>#s', $html);
+        $this->assertStringContainsString('popovertarget="mas-creaciones"', $html);
+        // «Importar…» a la izquierda de «Nueva Creación»
+        $this->assertLessThan(strpos($html, 'Nueva Creación</a>'), strpos($html, 'Importar…</a>'));
+    }
+
+    public function testNuevaCreacionAbreLaMismaPaginaVacia(): void
+    {
+        [$status, $html] = $this->get('/admin/creaciones/nueva');
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('<title>Nueva Creación · Admin · DICAS</title>', $html);
+        $this->assertMatchesRegularExpression('#<form id="creacion" method="post" action="/admin/creaciones/nueva"#', $html);
+        $this->assertMatchesRegularExpression('#name="codigo"[^>]*value=""#', $html);
+        $this->assertMatchesRegularExpression('#<input type="radio" name="estado" value="oculta" checked#', $html, 'empieza Oculta');
+        $this->assertMatchesRegularExpression('#<input type="radio" name="disponibilidad" value="disponible" checked#', $html);
+        $this->assertStringContainsString('+ Agregar Clasificación', $html);
+        $this->assertStringNotContainsString('Historial', $html, 'sin Cambios todavía');
+        $this->assertStringNotContainsString('Ver en el sitio', $html);
+    }
+
+    public function testCrearGuardaRegistraElCambioYActualizaLaLanding(): void
+    {
+        $this->assertSame(0, (require $this->snapshot)['creaciones']['categorias'][0]['cantidad']);
+
+        [$status, , $headers] = $this->post('/admin/creaciones/nueva', $this->formulario([
+            'destacada' => '1',
+            'clasificacion' => ['accesorios/con-corbatas', 'oportunidades', ''],
+        ]));
+
+        $creacion = $this->catalogo->porCodigo('ACC-001');
+        $this->assertSame(302, $status);
+        $this->assertSame("/admin/creaciones/{$creacion['id']}", $headers['Location'][0]);
+        $this->assertSame([['accesorios', 'con-corbatas'], ['oportunidades', null]], array_map(fn ($l) => [$l['categoria_slug'], $l['subcategoria_slug']], $creacion['clasificacion']));
+        $this->assertSame(1, $creacion['destacada']);
+        $this->assertSame(Cambios::ADMIN, $this->cambios->historial($creacion['id'])[0]['origen']);
+        // La landing cuenta las Publicadas por Categoría (#40)
+        $this->assertSame(1, (require $this->snapshot)['creaciones']['categorias'][0]['cantidad']);
+        [, $html] = $this->get("/admin/creaciones/{$creacion['id']}");
+        $this->assertStringContainsString('Se guardó «Collar de flores en tela».', $html);
+    }
+
+    public function testLaEdicionMuestraCabeceraPestanasYTarjetas(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', 'collares-gargantillas-y-panuelos'], ['oportunidades', null]], [
+            'destacada' => true, 'precio' => '$890', 'medidas' => "Flor: 9 cm\nCordón: 45 cm",
+        ]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'collar-1', 'hash' => null]]);
+
+        [$status, $html] = $this->get("/admin/creaciones/{$id}");
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('<title>Collar de flores en tela · Admin · DICAS</title>', $html);
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones" class="[^"]*">.*Creaciones</a>#s', $html);
+        $this->assertStringContainsString('<img src="/uploads/collar-1-thumb.webp" alt="" class="portada', $html);
+        $this->assertMatchesRegularExpression('#<h1[^>]*>Collar de flores en tela</h1>#', $html);
+        $this->assertMatchesRegularExpression('#Último Cambio: \d+ \w+ · admin#', $html);
+        $this->assertStringContainsString('ACC-001 · Accesorios › Collares, gargantillas y pañuelos', $html);
+        $this->assertMatchesRegularExpression('#<a href="/catalogo/producto/collar-de-flores-en-tela" target="_blank"[^>]*>.*Ver en el sitio#s', $html);
+        $this->assertMatchesRegularExpression('#<button form="creacion" class="boton boton-primario[^"]*">Guardar</button>#', $html);
+        // Pestañas: Datos e Historial (#35)
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones/' . $id . '" class="pestana" aria-current="page">Datos</a>#', $html);
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones/' . $id . '/historial" class="pestana">Historial · 1 Cambio</a>#', $html);
+        // Textos
+        $this->assertMatchesRegularExpression('#name="codigo"[^>]*value="ACC-001"#', $html);
+        $this->assertStringContainsString('Las Importaciones encuentran la Creación por su Código', $html);
+        $this->assertMatchesRegularExpression('#name="precio"[^>]*value="\$890"#', $html);
+        $this->assertStringContainsString("Flor: 9 cm\nCordón: 45 cm</textarea>", $html);
+        // Fotos y Reels: el lugar para #36
+        $this->assertMatchesRegularExpression('#<section class="tarjeta[^"]*" id="fotos-y-reels"#', $html);
+        // Publicación
+        $this->assertMatchesRegularExpression('#<input type="radio" name="estado" value="publicada" checked#', $html);
+        $this->assertMatchesRegularExpression('#<input type="checkbox" name="destacada" value="1"[^>]* checked#', $html);
+        $this->assertStringContainsString('Destacada en <span data-principal>Collares, gargantillas y pañuelos</span>', $html);
+        // Clasificación, en orden
+        preg_match_all('#<input type="hidden" name="clasificacion\[\]" value="([^"]+)">#', $html, $m);
+        $this->assertSame(['accesorios/collares-gargantillas-y-panuelos', 'oportunidades'], $m[1]);
+        $this->assertStringContainsString('Accesorios › Collares, gargantillas y pañuelos', $html);
+        $this->assertMatchesRegularExpression('#<option value="accesorios/con-corbatas">Accesorios › Con corbatas</option>#', $html);
+        $this->assertMatchesRegularExpression('#aria-current="page"[^>]*>.*?<span class="texto-nav">Creaciones</span>#s', $html);
+    }
+
+    public function testUnaCreacionQueNoExisteDa404(): void
+    {
+        $this->assertSame(404, $this->get('/admin/creaciones/9999')[0]);
+        $this->assertSame(404, $this->post('/admin/creaciones/9999', $this->formulario())[0]);
+    }
+
+    public function testEditarElPrecioYLaClasificacionDejaUnCambioConLosDosValores(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]], ['precio' => '$890']);
+
+        [$status] = $this->post("/admin/creaciones/{$id}", $this->formulario(['precio' => '$950', 'clasificacion' => ['oportunidades', 'accesorios']]));
+
+        $this->assertSame(302, $status);
+        $cambio = $this->cambios->historial($id)[0];
+        $this->assertSame(Cambios::ADMIN, $cambio['origen']);
+        $this->assertSame([
+            ['valor' => 'precio', 'anterior' => '$890', 'nuevo' => '$950'],
+            ['valor' => 'clasificacion', 'anterior' => [['accesorios', null]], 'nuevo' => [['oportunidades', null], ['accesorios', null]]],
+        ], $cambio['valores']);
+    }
+
+    public function testOcultarUnaCreacionLaDescuentaEnLaLanding(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $this->contenido()->regenerar();
+        $this->assertSame(1, (require $this->snapshot)['creaciones']['categorias'][0]['cantidad']);
+
+        $this->post("/admin/creaciones/{$id}", $this->formulario(['estado' => 'oculta', 'clasificacion' => ['accesorios']]));
+
+        $this->assertSame('oculta', $this->catalogo->porId($id)['estado']);
+        $this->assertSame(0, (require $this->snapshot)['creaciones']['categorias'][0]['cantidad']);
+    }
+
+    public function testSinTildarDestacadaDejaDeSerlo(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]], ['destacada' => true]);
+        $this->post("/admin/creaciones/{$id}", $this->formulario());
+
+        $this->assertSame(0, $this->catalogo->porId($id)['destacada']);
+    }
+
+    public function testConErroresNoSeGuardaYSeMarcaCadaCampoSinPerderLoEscrito(): void
+    {
+        $this->crear('ACC-002', 'Otra', [['flores', null]]);
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $antes = file_get_contents($this->snapshot);
+
+        [$status, $html] = $this->post("/admin/creaciones/{$id}", $this->formulario([
+            'codigo' => 'ACC-002', 'nombre' => '', 'descripcion_corta' => 'Nueva corta', 'clasificacion' => ['flores', 'mesa'],
+        ]));
+
+        $this->assertSame(422, $status);
+        $this->assertSame('ACC-001', $this->catalogo->porId($id)['codigo']);
+        $this->assertSame($antes, file_get_contents($this->snapshot));
+        $this->assertStringContainsString('<div class="mensaje error" role="alert">', $html);
+        $this->assertMatchesRegularExpression('#id="campo-codigo-error" class="campo-error">Ya lo usa «Otra»\.#', $html);
+        $this->assertMatchesRegularExpression('#id="campo-nombre-error" class="campo-error">Obligatorio\.#', $html);
+        $this->assertMatchesRegularExpression('#name="descripcion_corta"[^>]*value="Nueva corta"#', $html);
+        preg_match_all('#<input type="hidden" name="clasificacion\[\]" value="([^"]+)">#', $html, $m);
+        $this->assertSame(['flores', 'mesa'], $m[1], 'la Clasificación que se eligió');
+        // El encabezado sigue mostrando lo guardado
+        $this->assertMatchesRegularExpression('#<h1[^>]*>Collar de flores en tela</h1>#', $html);
+    }
+
+    public function testSinClasificacionSeMarcaEnSuTarjeta(): void
+    {
+        [$status, $html] = $this->post('/admin/creaciones/nueva', $this->formulario(['clasificacion' => ['']]));
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('Necesita al menos una Clasificación.', $html);
+        $this->assertSame(0, $this->catalogo->total());
+    }
+
+    public function testSiNoSePuedeActualizarElSitioLoGuardadoQuedaYSeAvisa(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $this->romperElSnapshot();
+
+        [$status] = $this->post("/admin/creaciones/{$id}", $this->formulario(['precio' => '$1.000', 'clasificacion' => ['accesorios']]));
+
+        $this->assertSame(302, $status);
+        $this->assertSame('$1.000', $this->catalogo->porId($id)['precio']);
+        $this->assertStringContainsString('No se pudo regenerar el snapshot de la landing después de guardar una Creación', file_get_contents("{$this->dir}/error.log"));
+        [, $html] = $this->get("/admin/creaciones/{$id}");
+        $this->assertStringContainsString('Se guardó «Collar de flores en tela», pero no se pudo actualizar el sitio', $html);
+    }
+
+    public function testElHistorialTieneSuPestanaParaCuandoLlegue(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+
+        [$status, $html] = $this->get("/admin/creaciones/{$id}/historial");
+
+        $this->assertSame(200, $status);
+        $this->assertMatchesRegularExpression('#class="pestana" aria-current="page">Historial · 1 Cambio</a>#', $html);
+        $this->assertMatchesRegularExpression('#<section class="tarjeta[^"]*" id="historial"#', $html);
+        $this->assertSame(404, $this->get('/admin/creaciones/9999/historial')[0]);
+    }
+
+    /** @param list<array{0: string, 1: ?string}> $clasificacion */
+    private function crear(string $codigo, string $nombre, array $clasificacion, array $datos = []): int
+    {
+        return $this->creaciones->guardar(null, $datos + [
+            'codigo' => $codigo, 'nombre' => $nombre, 'estado' => 'publicada', 'disponibilidad' => 'disponible',
+        ], $clasificacion, 'Admin');
+    }
+
+    private function formulario(array $cambios = []): array
+    {
+        return $cambios + [
+            'codigo' => 'ACC-001',
+            'nombre' => 'Collar de flores en tela',
+            'descripcion_corta' => '',
+            'descripcion_larga' => '',
+            'medidas' => '',
+            'precio' => '',
+            'estado' => 'publicada',
+            'disponibilidad' => 'disponible',
+            'clasificacion' => ['accesorios'],
+        ];
+    }
+
+    private function contenido(): Contenido
+    {
+        return new Contenido(fn () => $this->db, $this->snapshot);
+    }
+
+    /** El lock de var/ pasa a ser un directorio: Contenido::regenerar no puede tomarlo. Los errores van a error.log. */
+    private function romperElSnapshot(): void
+    {
+        $lock = dirname($this->snapshot) . '/landing.lock';
+        @unlink($lock);
+        mkdir($lock);
+        ini_set('error_log', "{$this->dir}/error.log");
+    }
+
+    /**
+     * @param list<array> $pendientes los avisos de las Importaciones pendientes (ver VistaPrevia::avisos)
+     * @return array{int, string, array<string, list<string>>}
+     */
+    private function get(string $path, array $pendientes = []): array
+    {
+        parse_str(parse_url($path, PHP_URL_QUERY) ?? '', $parametros);
+
+        return $this->pedir((new ServerRequestFactory())->createServerRequest('GET', $path)->withQueryParams($parametros), $pendientes);
+    }
+
+    /** @return array{int, string, array<string, list<string>>} */
+    private function post(string $path, array $datos): array
+    {
+        return $this->pedir((new ServerRequestFactory())->createServerRequest('POST', $path)
+            ->withParsedBody(['_csrf' => self::CSRF, ...$datos]));
+    }
+
+    /** @return array{int, string, array<string, list<string>>} */
+    private function pedir(ServerRequestInterface $request, array $pendientes = []): array
+    {
+        $twig = Vistas::crear(SitioTest::sitio(), base: '', cache: false);
+        $container = new Container();
+        $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: '', migrateToken: '', takeoutToken: ''));
+        $container->set(PDO::class, $this->db);
+        $container->set(Twig::class, $twig);
+        $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => $pendientes));
+        $container->set(Sitio::class, SitioTest::sitio());
+        $container->set(CreacionesController::class, new CreacionesController(
+            $twig,
+            $this->creaciones,
+            $this->catalogo,
+            $this->cambios,
+            $this->contenido(),
+            fn () => [],
+        ));
+
+        AppFactory::setContainer($container);
+        $app = AppFactory::create();
+        $app->addRoutingMiddleware();
+        (require __DIR__ . '/../app/routes.php')($app);
+        $app->addErrorMiddleware(false, false, false);
+
+        $response = $app->handle($request);
+
+        return [$response->getStatusCode(), (string) $response->getBody(), $response->getHeaders()];
+    }
+}

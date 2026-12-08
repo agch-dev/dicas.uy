@@ -1,15 +1,28 @@
 {#
-  Creaciones (CreacionesController::listado). Por ahora: el aviso de la Importación pendiente, la entrada a la
-  Importación («Importar…» en computadora; en el celular, el «⋯» de la barra abre una hoja con «Importar…» e
-  «Importaciones anteriores», frame «Admin Mobile – Creaciones (⋯)») y un lugar para el listado (#34).
-  Recibe `importaciones_aplicadas`: { cantidad, ultima }.
+  Creaciones (CreacionesController::listado). Frames «Admin – Creaciones» y «Admin Mobile – Creaciones» de dicas.pen:
+  el aviso de la Importación pendiente, la búsqueda, los filtros con su contador y la tabla (en el celular, una lista
+  con íconos de estado y el botón flotante «Nueva Creación»). La entrada a la Importación es «Importar…» en
+  computadora; en el celular, el «⋯» de la barra abre una hoja con «Importar…» e «Importaciones anteriores»
+  (frame «Admin Mobile – Creaciones (⋯)»).
+  Recibe `filtros` (los elegidos: buscar, filtro, categoria, disponibilidad), `creaciones` (Creaciones::listado),
+  `contadores` (Creaciones::contadores), `resumen` (Creaciones::resumen), `categorias` (Catalogo::estructura)
+  e `importaciones_aplicadas`: { cantidad, ultima }.
 #}
 {% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+{% import _self as f %}
+
 {% set titulo = 'Creaciones' %}
+{% set bajada = resumen.total ~ ' en total · ' ~ resumen.publicadas ~ (resumen.publicadas == 1 ? ' Publicada' : ' Publicadas') ~ ' · ' ~ resumen.ocultas ~ (resumen.ocultas == 1 ? ' Oculta' : ' Ocultas') %}
 {% set acciones_solo_en_computadora = true %}
+{% set bajada_solo_en_computadora = true %}
+{% set filtro = filtros.filtro ?? 'todas' %}
+{# Los chips conservan la búsqueda, la Categoría y la Disponibilidad #}
+{% set sin_filtro = filtros|filter((v, k) => k != 'filtro') %}
 
 {% block acciones %}
   <a href="{{ base }}/admin/creaciones/importacion" class="boton boton-secundario hidden lg:inline-flex">{{ icono('file-upload') }}Importar…</a>
+  <a href="{{ base }}/admin/creaciones/nueva" class="boton boton-primario hidden lg:inline-flex">{{ icono('plus') }}Nueva Creación</a>
 {% endblock %}
 
 {% block acciones_barra %}
@@ -19,8 +32,133 @@
 {% block content %}
   {% include 'admin/importacion/aviso-pendiente.twig' %}
 
-  {# Provisorio: lo reemplaza el listado de Creaciones (#34) #}
-  <p class="tarjeta text-tinta-suave">Acá va a estar el listado de Creaciones.</p>
+  <form method="get" action="{{ base }}/admin/creaciones" class="filtros-creaciones" role="search">
+    <label class="busqueda">
+      {{ icono('search') }}
+      <span class="sr-only">Buscar</span>
+      <input type="search" name="buscar" value="{{ filtros.buscar ?? '' }}" placeholder="Buscar por nombre o Código">
+    </label>
+    {% if filtros.filtro is defined %}<input type="hidden" name="filtro" value="{{ filtros.filtro }}">{% endif %}
+    <nav class="chips deslizable" aria-label="Filtros">
+      {% for clave, chip in {
+        todas: { texto: 'Todas' },
+        publicadas: { texto: 'Publicadas' },
+        ocultas: { texto: 'Ocultas' },
+        destacadas: { texto: 'Destacadas' },
+        'sin-stock': { texto: 'Sin stock y Publicadas', corto: 'Sin stock' },
+        'sin-fotos': { texto: 'Publicadas sin fotos', corto: 'Sin fotos' },
+      } %}
+        {% set consulta = clave == 'todas' ? sin_filtro : sin_filtro|merge({ filtro: clave }) %}
+        {{ ui.chip(chip|merge({
+          cantidad: contadores[clave],
+          href: base ~ '/admin/creaciones' ~ (consulta ? '?' ~ consulta|url_encode),
+          activo: clave == filtro,
+        })) }}
+      {% endfor %}
+    </nav>
+    <span class="hidden flex-1 lg:block"></span>
+    <div class="flex gap-2">
+      <label class="selector">
+        <span class="sr-only">Categoría</span>
+        <select name="categoria" onchange="this.form.requestSubmit()">
+          <option value="">Todas las Categorías</option>
+          {% for categoria in categorias %}
+            <option value="{{ categoria.slug }}"{% if categoria.slug == (filtros.categoria ?? '') %} selected{% endif %}>{{ categoria.nombre }}</option>
+          {% endfor %}
+        </select>
+        {{ icono('chevron-down') }}
+      </label>
+      <label class="selector">
+        <span class="sr-only">Disponibilidad</span>
+        <select name="disponibilidad" onchange="this.form.requestSubmit()">
+          <option value="">Toda Disponibilidad</option>
+          {% for valor, disponibilidad in disponibilidades %}
+            <option value="{{ valor }}"{% if valor == (filtros.disponibilidad ?? '') %} selected{% endif %}>{{ disponibilidad.etiqueta }}</option>
+          {% endfor %}
+        </select>
+        {{ icono('chevron-down') }}
+      </label>
+    </div>
+    <button class="sr-only">Buscar</button>
+  </form>
+
+  {% if creaciones is empty %}
+    <p class="tarjeta text-sm text-tinta-suave">Ninguna Creación con estos filtros.</p>
+  {% else %}
+    {# Computadora: tabla #}
+    <div class="tabla-contenedor hidden lg:block">
+      <table class="tabla tabla-creaciones">
+        <thead>
+          <tr>
+            <th class="w-[88px]"><span class="sr-only">Portada</span></th>
+            <th class="w-[120px]">Código</th>
+            <th>Nombre</th>
+            <th class="w-[232px]">Clasificación</th>
+            <th class="w-[142px]">Estado</th>
+            <th class="w-[152px]">Disponibilidad</th>
+            <th class="w-[162px]">Precio</th>
+            <th class="w-[102px]">Fotos</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in creaciones %}
+            <tr>
+              <td>{{ f.portada(c) }}</td>
+              <td class="font-mono text-tinta-suave">{{ c.codigo }}</td>
+              <td>
+                <span class="flex items-center gap-1.5">
+                  <a href="{{ base }}/admin/creaciones/{{ c.id }}" class="fila-link">{{ c.nombre }}</a>
+                  {%- if c.destacada %}<span class="destacada" title="Destacada">{{ icono('star-filled') }}</span>{% endif %}
+                </span>
+              </td>
+              <td class="text-tinta-suave">{{ f.principal(c) }}</td>
+              <td>{{ ui.pill(c.estado == 'publicada' ? 'Publicada' : 'Oculta') }}</td>
+              <td>
+                {%- if c.disponibilidad == 'disponible' -%}
+                  <span class="text-tinta-suave">{{ disponibilidades.disponible.etiqueta }}</span>
+                {%- else -%}
+                  {{ ui.pill(disponibilidades[c.disponibilidad].etiqueta) }}
+                {%- endif -%}
+              </td>
+              <td>{{ c.precio ?? '—' }}</td>
+              <td>
+                {% if c.fotos %}
+                  <span class="fotos">{{ icono('photo') }}{{ c.fotos }}</span>
+                {% else %}
+                  <span class="sin-fotos fotos" title="Sin fotos">{{ icono('photo-off') }}0</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# Celular: lista con íconos de estado #}
+    <ul class="lista-creaciones lg:hidden">
+      {% for c in creaciones %}
+        <li>
+          <a href="{{ base }}/admin/creaciones/{{ c.id }}" class="fila-creacion{{ c.estado == 'oculta' ? ' oculta' }}">
+            {{ f.portada(c) }}
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="fila-creacion-nombre">{{ c.nombre }}</span>
+              <span class="text-xs text-tinta-suave">{{ c.codigo }}{{ c.precio ? ' · ' ~ c.precio }}</span>
+            </span>
+            <span class="iconos-estado">
+              {% if c.destacada %}<span class="text-dorado" title="Destacada">{{ icono('star-filled') }}</span>{% endif %}
+              {% if c.disponibilidad == 'por_encargo' %}<span class="text-aviso" title="Por encargo">{{ icono('hourglass') }}</span>{% endif %}
+              {% if c.disponibilidad == 'sin_stock' %}<span class="text-acento" title="Sin stock">{{ icono('package-off') }}</span>{% endif %}
+              {% if c.estado == 'oculta' %}<span class="text-tinta-suave" title="Oculta">{{ icono('eye-off') }}</span>{% endif %}
+              {% if not c.fotos %}<span class="text-acento" title="Sin fotos">{{ icono('photo-off') }}</span>{% endif %}
+            </span>
+            <span class="fila-creacion-flecha">{{ icono('chevron-right') }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <a href="{{ base }}/admin/creaciones/nueva" class="boton-flotante lg:hidden">{{ icono('plus') }}Nueva Creación</a>
 
   <div id="mas-creaciones" popover class="hoja" aria-label="Más acciones">
     <span class="hoja-agarre" aria-hidden="true"></span>
@@ -45,3 +183,17 @@
     </a>
   </div>
 {% endblock %}
+
+{# La Portada en chico (3:4), o el lugar vacío si no tiene fotos #}
+{% macro portada(c) %}
+  {% if c.portada %}
+    <img src="{{ base }}/uploads/{{ c.portada }}-thumb.webp" alt="" class="miniatura-creacion" loading="lazy">
+  {% else %}
+    <span class="miniatura-creacion bg-neutro-fondo"></span>
+  {% endif %}
+{% endmacro %}
+
+{# «Accesorios · Collares», o solo la Categoría #}
+{% macro principal(c) %}
+  {{- c.categoria_principal ?? '—' }}{{ c.subcategoria_principal ? ' · ' ~ c.subcategoria_principal -}}
+{% endmacro %}

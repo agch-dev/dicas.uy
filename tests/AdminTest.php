@@ -6,7 +6,10 @@ namespace Tests;
 
 use App\Admin\Mensajes;
 use App\Admin\Navegacion;
+use App\Cambios;
+use App\Catalogo;
 use App\Categorias;
+use App\Creaciones;
 use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
 use App\Http\Controllers\CreacionesController;
@@ -16,7 +19,6 @@ use App\Settings;
 use App\Vistas;
 use DI\Container;
 use PDO;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
 use Slim\Factory\AppFactory;
@@ -25,7 +27,7 @@ use Slim\Views\Twig;
 use Tests\Landing\DocumentoDePrueba;
 
 /** El marco del admin de punta a punta: login, sidebar, barra de celular y mensajes. */
-final class AdminTest extends TestCase
+final class AdminTest extends BaseDeDatosTestCase
 {
     private int $totalCreaciones = 156;
 
@@ -34,6 +36,9 @@ final class AdminTest extends TestCase
 
     protected function setUp(): void
     {
+        // El listado de Creaciones lee la base
+        parent::setUp();
+
         // Sesión sin cookies: PHPUnit ya escribió en la salida y no se pueden mandar headers
         if (session_status() !== PHP_SESSION_ACTIVE) {
             ini_set('session.use_cookies', '0');
@@ -270,7 +275,15 @@ final class AdminTest extends TestCase
         $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: password_hash('admin', PASSWORD_DEFAULT), migrateToken: '', takeoutToken: ''));
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
         $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionesPendientes));
-        $container->set(CreacionesController::class, new CreacionesController($container->get(Twig::class), fn () => []));
+        $catalogo = new Catalogo($this->db);
+        $container->set(CreacionesController::class, new CreacionesController(
+            $container->get(Twig::class),
+            new Creaciones($this->db, $catalogo, new Cambios($this->db)),
+            $catalogo,
+            new Cambios($this->db),
+            new Contenido(fn () => $this->db, sys_get_temp_dir() . '/no-existe.php'),
+            fn () => [],
+        ));
         $container->set(ContenidoController::class, fn () => $this->contenidoController($container->get(Twig::class)));
         // Solo se pide la Categoría nueva, que no toca la base
         $container->set(CategoriasController::class, fn () => new CategoriasController(

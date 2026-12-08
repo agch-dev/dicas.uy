@@ -1,0 +1,18 @@
+{#
+  La pestaña Historial de una Creación (CreacionesController::historial). Por ahora solo el lugar: la lista de Cambios
+  llega con #35. Recibe lo de CreacionesController::cabecera.
+#}
+{% extends 'layouts/admin.twig' %}
+
+{% set titulo = creacion.nombre %}
+{% set volver = { href: base ~ '/admin/creaciones', texto: 'Creaciones' } %}
+{% set encabezado = false %}
+
+{% block content %}
+  {% include 'admin/creacion/cabecera.twig' with { pestana: 'Historial' } %}
+
+  <section class="tarjeta" id="historial" aria-labelledby="titulo-historial">
+    <h2 id="titulo-historial" class="tarjeta-titulo">Historial</h2>
+    <p class="text-sm text-tinta-suave">Todavía no se pueden ver acá los Cambios de esta Creación.</p>
+  </section>
+{% endblock %}

@@ -199,6 +199,12 @@ final class Catalogo
         return $this->una('codigo', $codigo);
     }
 
+    /** Como porSlug, buscando por id: el admin la encuentra así aunque cambie su Código. */
+    public function porId(int $id): ?array
+    {
+        return $this->una('id', (string) $id);
+    }
+
     /**
      * Crea una Creación y devuelve su id. El slug se genera acá, a partir del nombre, y no cambia después.
      * Si ya hay una transacción abierta (por ejemplo, para registrar su Cambio), corre dentro de ella.

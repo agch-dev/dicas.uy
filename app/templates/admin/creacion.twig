@@ -1,0 +1,110 @@
+{#
+  Una Creación, o una nueva (CreacionesController). Frames «Admin – Creación (Datos)» y «Admin Mobile – Editar Creación»
+  de dicas.pen. Recibe lo de CreacionesController::cabecera (con `creacion` null si es nueva), `valores` (lo que
+  muestran los campos), `clasificacion` (los lugares en orden, como «categoría» o «categoría/subcategoría»),
+  `opciones` (todos los lugares posibles: { texto, corto }) y `errores` (Creaciones::guardar, por campo).
+  En computadora, Textos y Fotos y Reels van en la columna principal, y Publicación y Clasificación en la lateral.
+  En el celular es una sola columna, en el orden del frame: las tarjetas se deshacen y cada campo lleva su `order`.
+  La Clasificación se ordena arrastrando y se guarda con Guardar (admin-creaciones.js); sin JS, se agrega con el selector.
+#}
+{% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+{% import _self as f %}
+
+{% set titulo = creacion ? creacion.nombre : 'Nueva Creación' %}
+{% set volver = { href: base ~ '/admin/creaciones', texto: 'Creaciones' } %}
+{% set accion = { texto: 'Guardar', form: 'creacion' } %}
+{% set encabezado = false %}
+{# «Destacada en Collares»: la Subcategoría de la Clasificación principal, o su Categoría #}
+{% set destacada_en = clasificacion ? opciones[clasificacion|first].corto ?? null : null %}
+
+{% block content %}
+  {% include 'admin/creacion/cabecera.twig' with { pestana: 'Datos' } %}
+
+  <form id="creacion" method="post" action="{{ base }}/admin/creaciones/{{ creacion ? creacion.id : 'nueva' }}" class="form-creacion">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+
+    <div class="flex min-w-0 flex-1 flex-col gap-4.5 max-lg:contents">
+      <section class="tarjeta max-lg:contents" aria-labelledby="titulo-textos">
+        <h2 id="titulo-textos" class="tarjeta-titulo max-lg:sr-only">Textos</h2>
+        <div class="fila-campos max-lg:order-5">
+          <div class="lg:max-w-[200px]">
+            {{ ui.campo({ nombre: 'codigo', etiqueta: 'Código', valor: valores.codigo, error: errores.codigo ?? null }) }}
+          </div>
+          {{ ui.campo({ nombre: 'nombre', etiqueta: 'Nombre', valor: valores.nombre, error: errores.nombre ?? null }) }}
+        </div>
+        <p class="campo-ayuda -mt-2 max-lg:order-5" data-aviso-codigo>
+          Las Importaciones encuentran la Creación por su Código: si lo cambiás, la planilla y el álbum de fotos tienen que usar el nuevo.
+        </p>
+        <div class="max-lg:order-6">{{ ui.campo({ nombre: 'descripcion_corta', etiqueta: 'Descripción corta', valor: valores.descripcion_corta }) }}</div>
+        <div class="fila-campos max-lg:order-7">
+          {{ ui.campo({ nombre: 'precio', etiqueta: 'Precio', valor: valores.precio }) }}
+          {{ ui.campo({ nombre: 'medidas', etiqueta: 'Medidas', valor: valores.medidas, tipo: 'textarea', filas: 2 }) }}
+        </div>
+        <div class="max-lg:order-8">{{ ui.campo({ nombre: 'descripcion_larga', etiqueta: 'Descripción larga', valor: valores.descripcion_larga, tipo: 'textarea', filas: 4 }) }}</div>
+      </section>
+
+      {# El lugar de las fotos y los Reels: ordenarlos y editarlos llega con #36 #}
+      <section class="tarjeta max-lg:order-4 max-lg:border-0 max-lg:p-0" id="fotos-y-reels" aria-labelledby="titulo-fotos">
+        <h2 id="titulo-fotos" class="tarjeta-titulo max-lg:text-xs max-lg:font-semibold max-lg:text-tinta-suave">Fotos y Reels{{ creacion ? ' · ' ~ creacion.medios|length }}</h2>
+        <p class="text-xs text-tinta-suave">Llegan con la Importación de fotos (Takeout). La primera foto es la Portada.</p>
+      </section>
+    </div>
+
+    <div class="flex flex-col gap-4 lg:w-[340px] lg:flex-none max-lg:contents">
+      <section class="tarjeta max-lg:contents" aria-labelledby="titulo-publicacion">
+        <h2 id="titulo-publicacion" class="tarjeta-titulo max-lg:sr-only">Publicación</h2>
+        <div class="max-lg:order-1">
+          {{ ui.segmentado({ nombre: 'estado', etiqueta: 'Estado', opciones: { publicada: 'Publicada', oculta: 'Oculta' }, valor: valores.estado }) }}
+          {% if errores.estado ?? false %}<p class="campo-error">{{ errores.estado }}</p>{% endif %}
+        </div>
+        <div class="max-lg:order-2">
+          {{ ui.segmentado({ nombre: 'disponibilidad', etiqueta: 'Disponibilidad', opciones: disponibilidades|map(d => d.etiqueta), valor: valores.disponibilidad }) }}
+          {% if errores.disponibilidad ?? false %}<p class="campo-error">{{ errores.disponibilidad }}</p>{% endif %}
+        </div>
+        <label class="campo-destacada max-lg:order-3">
+          <input type="checkbox" name="destacada" value="1" class="sr-only"{% if valores.destacada %} checked{% endif %}>
+          {{ icono('star-filled') }}
+          <span class="flex-1">Destacada en <span data-principal>{{ destacada_en ?? 'su Clasificación principal' }}</span></span>
+          <span class="interruptor interruptor-destacada" aria-hidden="true"></span>
+        </label>
+      </section>
+
+      <section class="tarjeta tarjeta-clasificacion max-lg:order-9{{ errores.clasificacion ?? false ? ' con-error' }}" aria-labelledby="titulo-clasificacion">
+        <h2 id="titulo-clasificacion" class="tarjeta-titulo">Clasificación<span class="lg:hidden"> · la primera es la principal</span></h2>
+        <p class="hidden text-xs text-tinta-suave lg:block">La primera es la principal. Arrastrá para cambiar el orden.</p>
+        <ol id="lista-clasificacion" class="lista-clasificacion" data-ordenable>
+          {% for lugar in clasificacion %}
+            {{ f.lugar(lugar, opciones[lugar].texto ?? lugar, loop.index) }}
+          {% endfor %}
+        </ol>
+        <template id="plantilla-clasificacion">{{ f.lugar('', '', '') }}</template>
+        <label class="agregar-clasificacion">
+          <span class="sr-only">Agregar Clasificación</span>
+          <select name="clasificacion[]" data-agregar-clasificacion>
+            <option value="">+ Agregar Clasificación</option>
+            {% for valor, opcion in opciones %}
+              <option value="{{ valor }}">{{ opcion.texto }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% if errores.clasificacion ?? false %}<p class="campo-error" role="alert">{{ errores.clasificacion }}</p>{% endif %}
+      </section>
+    </div>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ base }}/assets/admin-ordenable.js" defer></script>
+  <script src="{{ base }}/assets/admin-creaciones.js" defer></script>
+{% endblock %}
+
+{# Un lugar de la Clasificación: la manija, «1. Accesorios › Collares» y la cruz para quitarlo #}
+{% macro lugar(valor, texto, numero) %}
+  <li class="fila-clasificacion" data-fila>
+    <input type="hidden" name="clasificacion[]" value="{{ valor }}">
+    <button type="button" class="agarre" data-mover aria-label="Mover (flechas arriba y abajo)">{{ icono('grip-vertical') }}</button>
+    <span class="flex-1"><span data-numero>{{ numero }}</span>. <span data-texto>{{ texto }}</span></span>
+    <button type="button" class="quitar" data-quitar aria-label="Quitar {{ texto }}">{{ icono('x') }}</button>
+  </li>
+{% endmacro %}

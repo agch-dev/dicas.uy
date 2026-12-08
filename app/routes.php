@@ -41,6 +41,12 @@ return function (App $app): void {
         $admin->group('', function (RouteCollectorProxy $private) {
             $private->get('', [AdminController::class, 'index']);
             $private->get('/creaciones', [CreacionesController::class, 'listado'])->setName('admin.creaciones');
+            $private->get('/creaciones/nueva', [CreacionesController::class, 'nueva'])->setName('admin.creaciones.nueva');
+            $private->post('/creaciones/nueva', [CreacionesController::class, 'guardar'])->setName('admin.creaciones.crear');
+            // Por id y no por Código, que se puede cambiar
+            $private->get('/creaciones/{id:[0-9]+}', [CreacionesController::class, 'editar'])->setName('admin.creaciones.editar');
+            $private->post('/creaciones/{id:[0-9]+}', [CreacionesController::class, 'guardar'])->setName('admin.creaciones.guardar');
+            $private->get('/creaciones/{id:[0-9]+}/historial', [CreacionesController::class, 'historial'])->setName('admin.creaciones.historial');
             $private->get('/creaciones/importacion', [ImportacionController::class, 'vistaPrevia'])->setName('admin.creaciones.importacion');
             $private->get('/creaciones/importacion/subir', [ImportacionController::class, 'formulario'])->setName('admin.creaciones.importacion.subir');
             $private->post('/creaciones/importacion/subir', [ImportacionController::class, 'subir'])->setName('admin.creaciones.importacion.subida');
