@@ -118,7 +118,10 @@ final class CreacionesController
         ]);
     }
 
-    /** Crea (sin `id`) o guarda la Creación con su Clasificación, todo con el botón Guardar */
+    /**
+     * Crea (sin `id`) o guarda la Creación con su Clasificación y, si la tarjeta Fotos y Reels vino en el formulario
+     * (solo en una Creación guardada), su conjunto de fotos y Reels: todo con el botón Guardar, en un solo Cambio.
+     */
     public function guardar(Request $request, Response $response, array $args): Response
     {
         $creacion = isset($args['id']) ? $this->creacion($request, $args) : null;
@@ -139,8 +142,14 @@ final class CreacionesController
             }
         }
 
+        $medios = null;
+        if ($creacion !== null && array_key_exists('medios_antes', $post)) {
+            [$antes, $archivos] = self::medios($post);
+            $medios = ['antes' => $antes, 'archivos' => $archivos, 'subidas' => $this->subidas($creacion['id'])];
+        }
+
         try {
-            [$id, $cambio] = $this->creaciones->guardar($creacion['id'] ?? null, $datos, $clasificacion, self::AUTOR);
+            [$id, $cambio, $sinUso] = $this->creaciones->guardar($creacion['id'] ?? null, $datos, $clasificacion, self::AUTOR, $medios);
         } catch (CreacionInvalida $e) {
             return $this->formulario(
                 $response->withStatus(422),
@@ -149,7 +158,11 @@ final class CreacionesController
                 $clasificacion,
                 $e->errores,
                 'No se guardó: revisá los campos marcados.',
+                $medios !== null ? $post : null,
             );
+        }
+        if ($medios !== null) {
+            $this->sinUso($id, $sinUso);
         }
 
         // Sin cambios no hay nada que la landing tenga que mostrar distinto
@@ -325,12 +338,13 @@ final class CreacionesController
      * @param array $valores lo que muestran los campos
      * @param list<array{0: string, 1: ?string}> $clasificacion los lugares que muestra la tarjeta Clasificación
      * @param array<string, string> $errores los de Creaciones::guardar, por campo
+     * @param ?array $post el formulario que volvió con errores, si trajo las fotos: la tarjeta las muestra como venían
      */
-    private function formulario(Response $response, ?array $creacion, array $valores, array $clasificacion, array $errores = [], ?string $error = null): Response
+    private function formulario(Response $response, ?array $creacion, array $valores, array $clasificacion, array $errores = [], ?string $error = null, ?array $post = null): Response
     {
         $lugares = array_map(fn (array $par) => $par[1] !== null ? "{$par[0]}/{$par[1]}" : $par[0], $clasificacion);
 
-        return $this->view->render($response, 'admin/creacion.twig', ($creacion !== null ? $this->cabecera($creacion) : ['creacion' => null]) + [
+        return $this->view->render($response, 'admin/creacion.twig', ($creacion !== null ? $this->cabecera($creacion) + $this->conjunto($creacion, $post) : ['creacion' => null]) + [
             'valores' => $valores,
             'clasificacion' => $lugares,
             'opciones' => $this->catalogo->lugares(),
