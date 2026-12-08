@@ -412,6 +412,13 @@
     color: var(--color-acento);
   }
 
+  /* Lo que conviene revisar pero no impide guardar */
+  .campo-aviso {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-aviso);
+  }
+
   .segmentado {
     display: flex;
     gap: 2px;
@@ -908,6 +915,25 @@
       height: 13px;
       color: var(--color-dorado);
     }
+  }
+
+  /* Plantillas de WhatsApp: los marcadores y el mensaje con la Creación de ejemplo */
+  .campo-ayuda code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--color-papel);
+    font-size: 11px;
+    color: var(--color-tinta);
+  }
+
+  .vista-previa-mensaje {
+    padding: 9px 12px;
+    border-radius: 6px;
+    background: var(--color-admin-gris);
+    font-size: 13px;
+    color: var(--color-tinta);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
 
   .agregar {

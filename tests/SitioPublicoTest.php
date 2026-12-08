@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Landing\Contenido;
 use App\Sitio;
 use App\Vistas;
 use DI\Container;
@@ -12,18 +13,27 @@ use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Views\Twig;
+use Tests\Landing\DocumentoDePrueba;
 
 /** El sitio público de punta a punta: rutas, layout, menú y pie. */
 final class SitioPublicoTest extends BaseDeDatosTestCase
 {
     private App $app;
+    private string $dir;
 
     protected function setUp(): void
     {
         parent::setUp();
 
+        // El Catálogo lee sus textos del contenido
+        $this->dir = sys_get_temp_dir() . '/sitio-' . bin2hex(random_bytes(4));
+        $contenido = new Contenido(fn () => $this->db, "{$this->dir}/var/landing.php");
+        $contenido->guardar(DocumentoDePrueba::valido());
+
         $container = new Container();
         $container->set(PDO::class, $this->db);
+        $container->set(Sitio::class, SitioTest::sitio());
+        $container->set(Contenido::class, $contenido);
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
 
         AppFactory::setContainer($container);
@@ -31,6 +41,11 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
         $this->app->addRoutingMiddleware();
         (require __DIR__ . '/../app/routes.php')($this->app);
         $this->app->addErrorMiddleware(false, false, false);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
     public function testElCatalogoUsaElLayoutDelSitio(): void

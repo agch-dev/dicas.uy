@@ -93,4 +93,42 @@ final class ValidacionTest extends TestCase
 
         $this->assertSame([], Validacion::errores($documento));
     }
+
+    public function testLosCincoTextosDelCatalogoSonObligatorios(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo'] = ['sobre' => ' ', 'como_comprar' => '', 'entrega' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
+
+        $this->assertSame([
+            'catalogo.sobre' => 'Obligatorio.',
+            'catalogo.como_comprar' => 'Obligatorio.',
+            'catalogo.entrega' => 'Obligatorio.',
+            'catalogo.whatsapp_creacion' => 'Obligatorio.',
+            'catalogo.whatsapp_sin_stock' => 'Obligatorio.',
+        ], Validacion::errores($documento));
+    }
+
+    public function testUnaPlantillaConUnMarcadorQueNoExisteEsUnAvisoNoUnError(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo']['whatsapp_creacion'] = 'Hola, quiero {nombre} a {precio}';
+        $documento['catalogo']['whatsapp_sin_stock'] = '¿Vuelve {Nombre} ({codigo})? {link} {foto}';
+        // En los textos que no son plantillas, las llaves no avisan nada
+        $documento['catalogo']['entrega'] = 'Retiro {en Malvín}';
+
+        $this->assertSame([], Validacion::errores($documento));
+        $this->assertSame([
+            'catalogo.whatsapp_creacion' => '{precio} no existe y va a quedar así en el mensaje. Se pueden usar {nombre}, {codigo} y {link}.',
+            'catalogo.whatsapp_sin_stock' => '{Nombre} y {foto} no existen y van a quedar así en el mensaje. Se pueden usar {nombre}, {codigo} y {link}.',
+        ], Validacion::avisos($documento));
+    }
+
+    public function testSinMarcadoresDesconocidosNoHayAvisos(): void
+    {
+        $this->assertSame([], Validacion::avisos(DocumentoDePrueba::valido()));
+        // Una plantilla que falta ya es un error, no un aviso
+        $documento = DocumentoDePrueba::valido();
+        unset($documento['catalogo']);
+        $this->assertSame([], Validacion::avisos($documento));
+    }
 }

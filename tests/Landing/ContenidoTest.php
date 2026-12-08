@@ -6,6 +6,7 @@ namespace Tests\Landing;
 
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
+use App\Landing\TextosDelCatalogo;
 use Tests\BaseDeDatosTestCase;
 
 final class ContenidoTest extends BaseDeDatosTestCase
@@ -89,6 +90,48 @@ final class ContenidoTest extends BaseDeDatosTestCase
         $this->assertSame($valido, $this->contenido()->documento());
     }
 
+    public function testUnDocumentoDeAntesDeLosTextosDelCatalogoSeLeeConLosValoresPorDefecto(): void
+    {
+        $viejo = DocumentoDePrueba::valido();
+        unset($viejo['catalogo']);
+        $this->guardarSinValidar($viejo);
+
+        // Del snapshot y, si falta, de la base
+        $this->assertSame(TextosDelCatalogo::POR_DEFECTO, $this->contenido()->documento()['catalogo']);
+        unlink($this->snapshot);
+        $this->assertSame(TextosDelCatalogo::POR_DEFECTO, $this->contenido()->documento()['catalogo']);
+    }
+
+    public function testLosTextosDelCatalogoQueFaltanTomanSuValorPorDefecto(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        unset($documento['catalogo']['whatsapp_sin_stock']);
+        $this->guardarSinValidar($documento);
+
+        $catalogo = $this->contenido()->documento()['catalogo'];
+
+        $this->assertSame(TextosDelCatalogo::POR_DEFECTO['whatsapp_sin_stock'], $catalogo['whatsapp_sin_stock']);
+        $this->assertSame(DocumentoDePrueba::valido()['catalogo']['sobre'], $catalogo['sobre']);
+    }
+
+    public function testLaCargaInicialPuedeDejarVaciosLosTextosQueCargaElSeed(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
+
+        $this->contenido()->guardar($documento, vacios: ['catalogo.sobre', 'catalogo.como_comprar']);
+        $this->assertSame($documento, require $this->snapshot);
+
+        // Solo esos, y solo vacíos
+        $documento['catalogo']['entrega'] = '';
+        try {
+            $this->contenido()->guardar($documento, vacios: ['catalogo.sobre', 'catalogo.como_comprar']);
+            $this->fail('Tendría que haber rechazado el documento');
+        } catch (DocumentoInvalido $e) {
+            $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], $e->errores);
+        }
+    }
+
     public function testSinFilaEnLaBaseNoHayLanding(): void
     {
         $this->expectException(\RuntimeException::class);
@@ -150,6 +193,14 @@ final class ContenidoTest extends BaseDeDatosTestCase
 
         $this->assertSame('Feria de Otoño', $documento['feria']['titulo']);
         $this->assertSame('Feria de Otoño', (require $this->snapshot)['feria']['titulo']);
+    }
+
+    /** Un documento tal como quedó guardado antes de que la validación pidiera lo que hoy pide */
+    private function guardarSinValidar(array $documento): void
+    {
+        $this->db->prepare('INSERT INTO landing_contenido (id, documento) VALUES (1, ?)')->execute([json_encode($documento)]);
+        mkdir(dirname($this->snapshot), 0755, true);
+        file_put_contents($this->snapshot, '<?php return ' . var_export($documento, true) . ';');
     }
 
     private function archivosEnVar(): array

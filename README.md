@@ -41,7 +41,9 @@ gh api 'repos/agch-dev/dicas-landing/contents/contenido.php' --jq .content | bas
 docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
 ```
 
-Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante. Las imágenes que se suben ahí también van a `public/uploads/landing/` (hasta 40 megapíxeles), y las reemplazadas se borran. Si la publicación falla, se borran las recién subidas; si el formulario vuelve con errores, se conservan para no tener que elegirlas de nuevo, así que una subida que nunca se llega a guardar queda en la carpeta sin que nada la use.
+Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante.
+
+El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y «Cómo comprar» (al pie de `/catalogo`, en `#sobre` y `#como-comprar`), el texto de entrega del detalle y las plantillas del mensaje de WhatsApp de cada Creación (`{nombre}`, `{codigo}` y `{link}`; una para Sin stock). Son texto plano: una línea en blanco separa párrafos. Un documento guardado antes de que existiera la sección toma los valores por defecto (`TextosDelCatalogo::POR_DEFECTO`): «Sobre nuestras creaciones» y «Cómo comprar» quedan vacíos, y hasta que se carguen no se muestran ni el bloque ni sus links desde el detalle. La carga inicial también los deja vacíos. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing). Las imágenes que se suben ahí también van a `public/uploads/landing/` (hasta 40 megapíxeles), y las reemplazadas se borran. Si la publicación falla, se borran las recién subidas; si el formulario vuelve con errores, se conservan para no tener que elegirlas de nuevo, así que una subida que nunca se llega a guardar queda en la carpeta sin que nada la use.
 
 ### API del Takeout
 

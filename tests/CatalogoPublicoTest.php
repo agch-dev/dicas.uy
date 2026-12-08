@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Catalogo;
+use App\Landing\Contenido;
+use App\Sitio;
 use App\Vistas;
 use DI\Container;
 use PDO;
@@ -12,20 +14,29 @@ use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Views\Twig;
+use Tests\Landing\DocumentoDePrueba;
 
 /** El Catálogo público de punta a punta: el inicio de Categorías, la lista de cada Categoría y el detalle de una Creación. */
 final class CatalogoPublicoTest extends BaseDeDatosTestCase
 {
     private App $app;
     private Catalogo $catalogo;
+    private string $dir;
+    private Contenido $contenido;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->catalogo = new Catalogo($this->db);
+        // Los textos del Catálogo salen del documento de contenido
+        $this->dir = sys_get_temp_dir() . '/catalogo-' . bin2hex(random_bytes(4));
+        $this->contenido = new Contenido(fn () => $this->db, "{$this->dir}/var/landing.php");
+        $this->contenido->guardar(DocumentoDePrueba::valido());
 
         $container = new Container();
         $container->set(PDO::class, $this->db);
+        $container->set(Sitio::class, SitioTest::sitio());
+        $container->set(Contenido::class, $this->contenido);
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
 
         AppFactory::setContainer($container);
@@ -33,6 +44,11 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->app->addRoutingMiddleware();
         (require __DIR__ . '/../app/routes.php')($this->app);
         $this->app->addErrorMiddleware(false, false, false);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
     public function testElInicioMuestraLasCategoriasEnOrdenConSusPiezasPublicadas(): void
@@ -224,17 +240,117 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         );
     }
 
-    public function testElBotonDeWhatsappLlevaElNombreYElCodigo(): void
+    public function testElBotonDeWhatsappUsaLaPlantillaConElNombreElCodigoYElLink(): void
     {
         $this->crear('ACC-010', 'Collar de flores', [['accesorios', 'collares-gargantillas-y-panuelos']]);
 
         [, $html] = $this->get('/catalogo/producto/collar-de-flores');
 
         $this->assertSame(
-            ['https://wa.me/59898796918?text=' . rawurlencode('¡Hola! Quería consultarte por Collar de flores (ACC-010)')],
+            [$this->whatsapp('¡Hola! Me interesa *Collar de flores* (ACC-010): https://dicas.uy/catalogo/producto/collar-de-flores')],
             $this->atributos($html, '//a[@data-campo="whatsapp"]', 'href'),
         );
         $this->assertSame(['Consultar por WhatsApp'], $this->textos($html, '//a[@data-campo="whatsapp"]'));
+    }
+
+    public function testSinStockUsaLaPlantillaDeSinStockYPorEncargoLaGeneral(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo']['whatsapp_creacion'] = 'Quiero {nombre} ({codigo}) {link}';
+        $documento['catalogo']['whatsapp_sin_stock'] = '¿Vuelve {nombre} ({codigo})? {link}';
+        $this->contenido->guardar($documento);
+        $this->crear('MESA-001', 'Mantel', [['mesa', null]], ['disponibilidad' => 'sin_stock']);
+        $this->crear('MESA-002', 'Camino', [['mesa', null]], ['disponibilidad' => 'por_encargo']);
+
+        [, $sinStock] = $this->get('/catalogo/producto/mantel');
+        [, $porEncargo] = $this->get('/catalogo/producto/camino');
+
+        $this->assertSame(
+            [$this->whatsapp('¿Vuelve Mantel (MESA-001)? https://dicas.uy/catalogo/producto/mantel')],
+            $this->atributos($sinStock, '//a[@data-campo="whatsapp"]', 'href'),
+        );
+        $this->assertSame(
+            [$this->whatsapp('Quiero Camino (MESA-002) https://dicas.uy/catalogo/producto/camino')],
+            $this->atributos($porEncargo, '//a[@data-campo="whatsapp"]', 'href'),
+        );
+    }
+
+    public function testElMenuYElPieSiguenConElMensajeGeneral(): void
+    {
+        $this->crear('ACC-010', 'Collar de flores', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+
+        [, $html] = $this->get('/catalogo/producto/collar-de-flores');
+
+        $general = $this->atributos($html, '//a[starts-with(@href, "https://wa.me/") and not(@data-campo)]', 'href');
+        $this->assertNotEmpty($general);
+        $this->assertSame([SitioTest::sitio()->whatsappUrl()], array_values(array_unique($general)));
+    }
+
+    public function testElDetalleLlevaElTextoDeEntregaYLosLinksALosTextosDelCatalogo(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo']['entrega'] = 'Retiro en Malvín <b>o</b> envío';
+        $this->contenido->guardar($documento);
+        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']], ['medidas' => 'Flor de 9 cm']);
+
+        [, $html] = $this->get('/catalogo/producto/collar');
+
+        $this->assertSame(['Retiro en Malvín <b>o</b> envío · Cómo comprar →'], $this->textos($html, '//*[@data-campo="entrega"]'));
+        $this->assertSame(['/catalogo#como-comprar'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
+        $this->assertSame(['Cada pieza es artesanal y puede variar · Sobre nuestras creaciones →'], $this->textos($html, '//*[@data-artesanal]'));
+        $this->assertSame(['/catalogo#sobre'], $this->atributos($html, '//*[@data-artesanal]//a', 'href'));
+    }
+
+    public function testElInicioTerminaConSobreNuestrasCreacionesYComoComprar(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo']['sobre'] = "Cada pieza es única.\nHecha a mano.\n\nLas fotos son representativas.";
+        $documento['catalogo']['como_comprar'] = 'Escribime por WhatsApp.';
+        $this->contenido->guardar($documento);
+
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertSame(['Sobre nuestras creaciones', 'Cómo comprar'], $this->textos($html, '//*[@data-textos-catalogo]//h2'));
+        $this->assertSame(['sobre', 'como-comprar'], $this->atributos($html, '//*[@data-textos-catalogo]/*[@id]', 'id'));
+        $this->assertSame(
+            ['Cada pieza es única. Hecha a mano.', 'Las fotos son representativas.'],
+            $this->textos($html, '//*[@id="sobre"]//p'),
+        );
+        $this->assertCount(1, $this->nodos($html, '//*[@id="sobre"]//p[1]/br'));
+        $this->assertSame(['Escribime por WhatsApp.'], $this->textos($html, '//*[@id="como-comprar"]//p'));
+    }
+
+    public function testLosTextosDelCatalogoSeMuestranEscapados(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo']['como_comprar'] = '<script>alert(1)</script> por **WhatsApp**';
+        $this->contenido->guardar($documento);
+
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt; por **WhatsApp**', $html);
+    }
+
+    public function testSinSobreNiComoComprarNoHayBloqueNiLinksDesdeElDetalle(): void
+    {
+        // Un documento de antes de los textos del Catálogo: hasta que se carguen, toma los valores por defecto
+        $documento = DocumentoDePrueba::valido();
+        unset($documento['catalogo']);
+        file_put_contents("{$this->dir}/var/landing.php", '<?php return ' . var_export($documento, true) . ';');
+        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']], ['medidas' => 'Flor de 9 cm', 'disponibilidad' => 'sin_stock']);
+
+        [, $inicio] = $this->get('/catalogo');
+        [, $detalle] = $this->get('/catalogo/producto/collar');
+
+        $this->assertCount(0, $this->nodos($inicio, '//*[@data-textos-catalogo]'));
+        $this->assertSame(['Retiro en Malvín o envío a todo el país'], $this->textos($detalle, '//*[@data-campo="entrega"]'));
+        $this->assertSame(['Cada pieza es artesanal y puede variar'], $this->textos($detalle, '//*[@data-artesanal]'));
+        $this->assertCount(0, $this->nodos($detalle, '//a[contains(@href, "/catalogo#")]'));
+        $this->assertSame(
+            [$this->whatsapp('¡Hola! ¿Va a volver a haber *Collar* (ACC-010)? https://dicas.uy/catalogo/producto/collar')],
+            $this->atributos($detalle, '//a[@data-campo="whatsapp"]', 'href'),
+        );
     }
 
     public function testSinStockAtenuaLaGaleriaYElBotonInvitaAConsultarSiVuelve(): void
@@ -432,6 +548,11 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
             ['codigo' => $codigo, 'nombre' => $nombre] + $datos + ['estado' => 'publicada'],
             array_map(fn (array $par) => ['categoria' => $par[0], 'subcategoria' => $par[1]], $clasificacion),
         );
+    }
+
+    private function whatsapp(string $mensaje): string
+    {
+        return 'https://wa.me/59898796918?text=' . rawurlencode($mensaje);
     }
 
     /** @return array{int, string} */

@@ -16,4 +16,21 @@
       {% include 'catalogo/categorias.twig' %}
     </div>
   </div>
+
+  {# «Sobre nuestras creaciones» y «Cómo comprar» (sección `catalogo` del contenido), con las anclas a las que llega el detalle #}
+  {% if textos_completos %}
+    <section data-textos-catalogo class="mx-auto box-content grid max-w-sitio gap-7 px-4 py-8 lg:grid-cols-2 lg:gap-16 lg:px-(--margen) lg:py-14">
+      {% for texto in [
+        { id: 'sobre', titulo: 'Sobre nuestras creaciones', cuerpo: textos.sobre },
+        { id: 'como-comprar', titulo: 'Cómo comprar', cuerpo: textos.como_comprar },
+      ] %}
+        <div id="{{ texto.id }}" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-2xl lg:text-[30px]">{{ texto.titulo }}</h2>
+          <div class="flex flex-col gap-[1lh] text-sm leading-normal text-tinta-suave lg:text-[15px]">
+            {% for parrafo in texto.cuerpo|parrafos %}<p>{{ parrafo|nl2br }}</p>{% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
 {% endblock %}

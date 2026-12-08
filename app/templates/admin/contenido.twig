@@ -1,8 +1,10 @@
 {#
   «Contenido del sitio»: el formulario del documento de contenido de la landing (ContenidoController).
   Frame «Admin – Contenido de la landing» de dicas.pen. Recibe documento, errores (Validacion::errores, por ruta
-  "feria.extras.0.titulo"), iconos, derivado (fechas, menu y hoy; null si los días tienen errores) e imagenes_de_tarjetas
-  (la imagen de la Categoría del Catálogo de cada tarjeta de Creaciones, por posición; null = sin imagen).
+  "feria.extras.0.titulo"), avisos (Validacion::avisos, igual que errores pero no impiden guardar), iconos, derivado
+  (fechas, menu y hoy; null si los días tienen errores), imagenes_de_tarjetas (la imagen de la Categoría del Catálogo de
+  cada tarjeta de Creaciones, por posición; null = sin imagen), ejemplo (la Creación de la vista previa de las plantillas,
+  con su link) y vista_previa (el mensaje de cada plantilla con esa Creación).
   Los campos se llaman como su ruta en el documento ("feria[extras][0][titulo]"); las imágenes nuevas llegan en
   archivo[<ruta>]. En las listas, las filas nuevas usan una clave inventada: el servidor respeta el orden, no la clave.
 #}
@@ -20,6 +22,25 @@
 {% macro texto(ruta, etiqueta, valor, errores, tipo = 'text', filas = 2) %}
   {% import 'admin/componentes.twig' as ui %}
   {{ ui.campo({ nombre: _self.nombre(ruta)|trim, id: ruta|replace({'.': '-'}), etiqueta: etiqueta, valor: valor, error: errores[ruta] ?? null, tipo: tipo, filas: filas }) }}
+{% endmacro %}
+
+{#
+  Una plantilla del mensaje de WhatsApp: los marcadores que puede usar, el aviso si usa uno que no existe y la vista previa
+  con la Creación de ejemplo (admin-contenido.js la actualiza mientras se escribe)
+#}
+{% macro plantilla(ruta, etiqueta, valor, errores, avisos, vista_previa) %}
+  {% set id = ruta|replace({'.': '-'}) %}
+  {% set error = errores[ruta] ?? null %}
+  {% set aviso = avisos[ruta] ?? null %}
+  {% set describe = [id ~ '-ayuda', aviso ? id ~ '-aviso', error ? id ~ '-error']|filter(v => v) %}
+  <div class="campo{{ error ? ' con-error' }}" data-plantilla>
+    <label for="{{ id }}">{{ etiqueta }}</label>
+    <textarea id="{{ id }}" name="{{ _self.nombre(ruta)|trim }}" rows="2"{% if error %} aria-invalid="true"{% endif %} aria-describedby="{{ describe|join(' ') }}">{{ valor }}</textarea>
+    <p id="{{ id }}-ayuda" class="campo-ayuda">Marcadores: <code>{nombre}</code> <code>{codigo}</code> <code>{link}</code></p>
+    {% if aviso %}<p id="{{ id }}-aviso" class="campo-aviso">{{ aviso }}</p>{% endif %}
+    {% if error %}<p id="{{ id }}-error" class="campo-error">{{ error }}</p>{% endif %}
+    <output id="{{ id }}-vista-previa" for="{{ id }}" class="vista-previa-mensaje">{{ vista_previa }}</output>
+  </div>
 {% endmacro %}
 
 {# Un campo dentro de una fila de una lista: el label no se ve (la fila ya dice qué es) #}
@@ -98,6 +119,7 @@
   { id: 'creaciones', texto: 'Creaciones', clave: 'creaciones' },
   { id: 'contacto', texto: 'Cuadro de contacto', clave: 'cuadro_contacto' },
   { id: 'sitio', texto: 'Sitio (compartir)', clave: 'sitio' },
+  { id: 'catalogo', texto: 'Catálogo', clave: 'catalogo' },
 ] %}
 {# Las tarjetas con errores se abren y se marcan en el índice #}
 {% set con_errores = secciones|reduce((acc, s) => acc|merge({ (s.id): errores|keys|filter(r => r == s.clave or r starts with s.clave ~ '.')|length > 0 }), {}) %}
@@ -261,6 +283,19 @@
       {{ f.tarjeta_abre('sitio', 'Sitio (compartir)', 'Lo que se ve al compartir dicas.uy en WhatsApp o redes.', con_errores['sitio']) }}
         {{ f.texto('sitio.descripcion', 'Descripción', d.sitio.descripcion, errores, 'textarea') }}
         {{ f.imagen('sitio.foto_compartir', 'Foto para compartir', d.sitio.foto_compartir, errores, 'apaisada') }}
+      {{ f.tarjeta_cierra() }}
+
+      {# Un aviso también abre la tarjeta: si no, no se ve #}
+      {% set c = d.catalogo %}
+      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos de /catalogo y del detalle de cada Creación. Una línea en blanco separa párrafos.', con_errores['catalogo'] or avisos|length > 0) }}
+        {{ f.texto('catalogo.sobre', 'Sobre nuestras creaciones', c.sobre, errores, 'textarea', 5) }}
+        {{ f.texto('catalogo.como_comprar', 'Cómo comprar', c.como_comprar, errores, 'textarea', 5) }}
+        {{ f.texto('catalogo.entrega', 'Entrega (debajo del botón de WhatsApp)', c.entrega, errores) }}
+        <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}">
+          <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>
+          {{ f.plantilla('catalogo.whatsapp_creacion', 'Mensaje de WhatsApp de una Creación (también Por encargo)', c.whatsapp_creacion, errores, avisos, vista_previa.whatsapp_creacion) }}
+          {{ f.plantilla('catalogo.whatsapp_sin_stock', 'Mensaje de WhatsApp de «Consultar si vuelve a haber» (Sin stock)', c.whatsapp_sin_stock, errores, avisos, vista_previa.whatsapp_sin_stock) }}
+        </div>
       {{ f.tarjeta_cierra() }}
     </form>
   </div>

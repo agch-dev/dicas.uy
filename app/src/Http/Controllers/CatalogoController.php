@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Catalogo;
+use App\Landing\Contenido;
+use App\Landing\TextosDelCatalogo;
+use App\Sitio;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Exception\HttpNotFoundException;
@@ -12,7 +15,7 @@ use Slim\Views\Twig;
 
 final class CatalogoController
 {
-    public function __construct(private Twig $view, private Catalogo $catalogo)
+    public function __construct(private Twig $view, private Catalogo $catalogo, private Contenido $contenido, private Sitio $sitio)
     {
     }
 
@@ -20,7 +23,7 @@ final class CatalogoController
     {
         return $this->view->render($response, 'catalogo/index.twig', [
             'categorias' => $this->catalogo->categorias(),
-        ]);
+        ] + $this->textos());
     }
 
     /** La lista de una Categoría o, con `subcategoria`, de una de sus Subcategorías (solo las que se ven en los chips). */
@@ -49,9 +52,24 @@ final class CatalogoController
             throw new HttpNotFoundException($request);
         }
 
+        $textos = $this->textos();
+        $link = $this->sitio->url . '/catalogo/producto/' . $creacion['slug'];
+
         return $this->view->render($response, 'catalogo/creacion.twig', [
             'creacion' => $creacion,
             'parecidas' => $this->catalogo->parecidas($creacion),
-        ]);
+            'whatsapp' => $this->sitio->whatsappUrl(TextosDelCatalogo::mensaje($textos['textos'], $creacion, $link)),
+        ] + $textos);
+    }
+
+    /**
+     * Los textos del Catálogo (`textos`) y si están `textos_completos`: sin «Sobre nuestras creaciones»
+     * y «Cómo comprar» no se muestran ni el bloque del pie ni los links del detalle.
+     */
+    private function textos(): array
+    {
+        $textos = $this->contenido->documento()['catalogo'];
+
+        return ['textos' => $textos, 'textos_completos' => TextosDelCatalogo::completos($textos)];
     }
 }

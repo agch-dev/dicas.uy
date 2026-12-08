@@ -8,6 +8,8 @@ use App\Admin\Navegacion;
 use App\Http\Controllers\ContenidoController;
 use App\Images\ImageStore;
 use App\Landing\Contenido;
+use App\Landing\Formulario;
+use App\Landing\TextosDelCatalogo;
 use App\Settings;
 use App\Sitio;
 use App\Vistas;
@@ -83,10 +85,96 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/admin/contenido');
 
         preg_match_all('#<a href="\#([a-z-]+)" class="indice-item[^"]*"[^>]*>([^<]+)</a>#', $html, $m);
-        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Creaciones', 'Cuadro de contacto', 'Sitio (compartir)'], $m[2]);
+        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Creaciones', 'Cuadro de contacto', 'Sitio (compartir)', 'Catálogo'], $m[2]);
         foreach ($m[1] as $id) {
             $this->assertMatchesRegularExpression('#<details id="' . $id . '" class="tarjeta-plegable"#', $html);
         }
+    }
+
+    public function testLaTarjetaCatalogoTieneLosCincoTextos(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        $catalogo = DocumentoDePrueba::valido()['catalogo'];
+        $this->assertMatchesRegularExpression('#<textarea id="catalogo-sobre" name="catalogo\[sobre\]"[^>]*>' . preg_quote(htmlspecialchars($catalogo['sobre']), '#') . '</textarea>#', $html);
+        $this->assertMatchesRegularExpression('#<textarea id="catalogo-como_comprar" name="catalogo\[como_comprar\]"#', $html);
+        $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $html);
+        $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_creacion" name="catalogo\[whatsapp_creacion\]"#', $html);
+        $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_sin_stock" name="catalogo\[whatsapp_sin_stock\]"#', $html);
+    }
+
+    public function testLasPlantillasMuestranLosMarcadoresYUnaVistaPreviaConUnaCreacionDeEjemplo(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(2, substr_count($html, 'Marcadores: <code>{nombre}</code> <code>{codigo}</code> <code>{link}</code>'));
+        $this->assertStringContainsString(
+            '<output id="catalogo-whatsapp_creacion-vista-previa" for="catalogo-whatsapp_creacion" class="vista-previa-mensaje">¡Hola! Me interesa *Collar de flores* (ACC-010): https://dicas.uy/catalogo/producto/collar-de-flores</output>',
+            $html,
+        );
+        $this->assertStringContainsString(
+            '<output id="catalogo-whatsapp_sin_stock-vista-previa" for="catalogo-whatsapp_sin_stock" class="vista-previa-mensaje">¡Hola! ¿Va a volver a haber *Collar de flores* (ACC-010)? https://dicas.uy/catalogo/producto/collar-de-flores</output>',
+            $html,
+        );
+    }
+
+    public function testUnMarcadorQueNoExisteAvisaPeroSeGuarda(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['catalogo']['whatsapp_sin_stock'] = '¿Vuelve {nombre} a {precio}?';
+
+        [$status] = $this->post($post);
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(302, $status);
+        $this->assertSame('¿Vuelve {nombre} a {precio}?', (require $this->snapshot)['catalogo']['whatsapp_sin_stock']);
+        $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_sin_stock"[^>]*aria-describedby="[^"]*catalogo-whatsapp_sin_stock-aviso#', $html);
+        $this->assertStringContainsString('<p id="catalogo-whatsapp_sin_stock-aviso" class="campo-aviso">{precio} no existe y va a quedar así en el mensaje. Se pueden usar {nombre}, {codigo} y {link}.</p>', $html);
+        $this->assertStringNotContainsString('catalogo-whatsapp_creacion-aviso', $html);
+        // El aviso abre la tarjeta para que se vea
+        $this->assertMatchesRegularExpression('#<details id="catalogo" class="tarjeta-plegable" open#', $html);
+    }
+
+    public function testSobreYComoComprarSonObligatorios(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['catalogo']['sobre'] = '';
+        $post['catalogo']['como_comprar'] = " \r\n";
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('<p id="catalogo-sobre-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertStringContainsString('<p id="catalogo-como_comprar-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertMatchesRegularExpression('#<details id="catalogo" class="tarjeta-plegable" open#', $html);
+    }
+
+    public function testUnDocumentoSinTextosDelCatalogoLosPideAlGuardar(): void
+    {
+        // El contenido de antes de los textos del Catálogo: el formulario trae los valores por defecto
+        $documento = DocumentoDePrueba::valido();
+        unset($documento['catalogo']);
+        file_put_contents($this->snapshot, '<?php return ' . var_export($documento, true) . ';');
+
+        [, $formulario] = $this->get('/admin/contenido');
+        [$status, $html] = $this->post(Formulario::documento($documento + ['catalogo' => TextosDelCatalogo::POR_DEFECTO]));
+
+        $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $formulario);
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('<p id="catalogo-sobre-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertStringContainsString('<p id="catalogo-como_comprar-error" class="campo-error">Obligatorio.</p>', $html);
+    }
+
+    public function testEditarComoComprarCambiaElCatalogo(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['catalogo']['como_comprar'] = "Escribime por WhatsApp.\r\n\r\nEnvíos a todo el país.";
+
+        $this->post($post);
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertSame("Escribime por WhatsApp.\n\nEnvíos a todo el país.", (require $this->snapshot)['catalogo']['como_comprar']);
+        $this->assertMatchesRegularExpression('#<div id="como-comprar".*?<p>Escribime por WhatsApp\.</p><p>Envíos a todo el país\.</p>#s', $html);
     }
 
     public function testLaVistaPreviaAbreLaLandingConYSinFeria(): void
@@ -416,6 +504,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => false));
         $container->set(Contenido::class, $this->contenido());
         $container->set(Sitio::class, SitioTest::sitio());
+        $container->set(\PDO::class, $this->db);
         $container->set(ContenidoController::class, new ContenidoController(
             $twig,
             $this->contenido(),

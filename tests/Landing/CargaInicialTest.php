@@ -6,6 +6,7 @@ namespace Tests\Landing;
 
 use App\Landing\CargaInicial;
 use App\Landing\Feria;
+use App\Landing\TextosDelCatalogo;
 use App\Landing\Validacion;
 use PHPUnit\Framework\TestCase;
 use Tests\SitioTest;
@@ -28,9 +29,18 @@ final class CargaInicialTest extends TestCase
         }, 'Montevideo');
     }
 
-    public function testElDocumentoEsValido(): void
+    public function testElDocumentoEsValidoSalvoLosTextosQueCargaElSeed(): void
     {
-        $this->assertSame([], Validacion::errores($this->documento));
+        $this->assertSame([
+            'catalogo.sobre' => 'Obligatorio.',
+            'catalogo.como_comprar' => 'Obligatorio.',
+        ], Validacion::errores($this->documento));
+        $this->assertSame(CargaInicial::VACIOS, array_keys(Validacion::errores($this->documento)));
+    }
+
+    public function testLosTextosDelCatalogoTomanSusValoresPorDefecto(): void
+    {
+        $this->assertSame(TextosDelCatalogo::POR_DEFECTO, $this->documento['catalogo']);
     }
 
     public function testLasDerivacionesReproducenLoQueHoyEstaEscritoAMano(): void

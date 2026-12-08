@@ -1,5 +1,5 @@
 // Contenido del sitio (admin/contenido.twig): listas que se agregan, quitan y reordenan, selector de ícono,
-// miniatura de la imagen elegida e índice de secciones. Sin JS el formulario igual guarda lo que muestra.
+// miniatura de la imagen elegida, vista previa de las plantillas de WhatsApp e índice de secciones. Sin JS el formulario igual guarda lo que muestra.
 (() => {
   const form = document.getElementById('contenido');
   let nuevas = 0;
@@ -98,6 +98,14 @@
     if (archivo?.files[0]) {
       archivo.closest('.campo-imagen').querySelector('.miniatura').innerHTML = `<img src="${URL.createObjectURL(archivo.files[0])}" alt="">`;
     }
+  });
+
+  // Plantillas de WhatsApp: la vista previa con la Creación de ejemplo, de una pasada como TextosDelCatalogo::mensaje
+  form.addEventListener('input', (e) => {
+    const plantilla = e.target.closest('[data-plantilla] textarea');
+    if (!plantilla) return;
+    const ejemplo = JSON.parse(plantilla.closest('[data-ejemplo]').dataset.ejemplo);
+    plantilla.closest('[data-plantilla]').querySelector('output').value = plantilla.value.replace(/\{(nombre|codigo|link)\}/g, (_, marcador) => ejemplo[marcador]);
   });
 
   // Índice: un click abre la tarjeta. La sección marcada es la última tarjeta que se abrió (no se usa el evento

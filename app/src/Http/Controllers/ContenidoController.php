@@ -13,6 +13,7 @@ use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
 use App\Landing\Feria;
 use App\Landing\Formulario;
+use App\Landing\TextosDelCatalogo;
 use App\Landing\Validacion;
 use App\Sitio;
 use Closure;
@@ -30,6 +31,9 @@ final class ContenidoController
 {
     // El folleto y la foto para compartir son og:image, que no siempre acepta WebP
     private const CON_JPG = ['sitio.foto_compartir', 'feria.folleto'];
+
+    /** La Creación con la que se muestra la vista previa de las plantillas de WhatsApp */
+    private const CREACION_DE_EJEMPLO = ['nombre' => 'Collar de flores', 'codigo' => 'ACC-010', 'slug' => 'collar-de-flores'];
 
     /**
      * @param ImageStore $imagenes la de public/uploads/landing
@@ -116,10 +120,30 @@ final class ContenidoController
         return $this->view->render($response, 'admin/contenido.twig', [
             'documento' => $documento,
             'errores' => $errores,
+            'avisos' => Validacion::avisos($documento),
+            'ejemplo' => $this->ejemplo(),
+            'vista_previa' => $this->vistaPrevia($documento['catalogo']),
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
             'imagenes_de_tarjetas' => $imagenesDeTarjetas,
         ] + ($error !== null ? ['error' => $error] : []));
+    }
+
+    /** La Creación de ejemplo con su `link`, para la vista previa de las plantillas */
+    private function ejemplo(): array
+    {
+        return self::CREACION_DE_EJEMPLO + ['link' => $this->sitio->url . '/catalogo/producto/' . self::CREACION_DE_EJEMPLO['slug']];
+    }
+
+    /** @return array<string, string> el mensaje de cada plantilla con la Creación de ejemplo */
+    private function vistaPrevia(array $textos): array
+    {
+        $ejemplo = $this->ejemplo();
+
+        return [
+            'whatsapp_creacion' => TextosDelCatalogo::mensaje($textos, $ejemplo + ['disponibilidad' => 'disponible'], $ejemplo['link']),
+            'whatsapp_sin_stock' => TextosDelCatalogo::mensaje($textos, $ejemplo + ['disponibilidad' => 'sin_stock'], $ejemplo['link']),
+        ];
     }
 
     /** Lo que se arma solo a partir de los días y el modo, o null si los días tienen errores */

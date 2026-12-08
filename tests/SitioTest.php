@@ -22,11 +22,11 @@ final class SitioTest extends TestCase
         );
     }
 
-    public function testElMensajeDeWhatsappPuedeTerminarConLoQueSeConsulta(): void
+    public function testElLinkDeWhatsappPuedeLlevarOtroMensaje(): void
     {
         $this->assertSame(
-            'https://wa.me/59898796918?text=%C2%A1Hola%21%20Quer%C3%ADa%20consultarte%20por%20Collar%20%28ACC-010%29',
-            self::sitio()->whatsappUrl('Collar (ACC-010)'),
+            'https://wa.me/59898796918?text=%C2%A1Hola%21%20Me%20interesa%20%2ACollar%2A%20%28ACC-010%29%3A%20https%3A%2F%2Fdicas.uy%2Fcatalogo%2Fproducto%2Fcollar',
+            self::sitio()->whatsappUrl('¡Hola! Me interesa *Collar* (ACC-010): https://dicas.uy/catalogo/producto/collar'),
         );
     }
 
