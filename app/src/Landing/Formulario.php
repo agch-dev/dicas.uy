@@ -18,6 +18,19 @@ final class Formulario
         return self::campos(Validacion::ESQUEMA, $post);
     }
 
+    /**
+     * El documento del que parte el formulario cuando todavía no hay contenido: todo vacío, las listas de cantidad
+     * fija con sus elementos vacíos, sin Feria y con los textos del Catálogo por defecto.
+     */
+    public static function vacio(): array
+    {
+        $documento = self::campos(Validacion::ESQUEMA, []);
+        $documento['modo'] = 'sin feria';
+        $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
+
+        return self::conListasFijas(Validacion::ESQUEMA, $documento);
+    }
+
     /** @return array<string, string> las imágenes del documento por ruta ("feria.folleto" => nombre base) */
     public static function imagenes(array $documento): array
     {
@@ -65,6 +78,19 @@ final class Formulario
         }
 
         return $imagenes;
+    }
+
+    private static function conListasFijas(array $campos, array $valores): array
+    {
+        foreach ($campos as $nombre => $regla) {
+            if (is_array($regla) && !isset($regla['lista'])) {
+                $valores[$nombre] = self::conListasFijas($regla, $valores[$nombre]);
+            } elseif (is_array($regla) && $regla['lista'][0] === $regla['lista'][1]) {
+                $valores[$nombre] = array_fill(0, $regla['lista'][0], self::campos($regla['de'], []));
+            }
+        }
+
+        return $valores;
     }
 
     private static function campos(array $campos, array $valores): array

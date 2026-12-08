@@ -11,6 +11,7 @@ use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
 use App\Landing\Feria;
 use App\Landing\Formulario;
+use App\Landing\SinContenido;
 use App\Landing\TextosDelCatalogo;
 use App\Landing\Validacion;
 use App\Sitio;
@@ -32,6 +33,9 @@ final class ContenidoController
     /** La Creación con la que se muestra la vista previa de las plantillas de WhatsApp */
     private const CREACION_DE_EJEMPLO = ['nombre' => 'Collar de flores', 'codigo' => 'ACC-010', 'slug' => 'collar-de-flores'];
 
+    /** Sin contenido (el hosting no tiene SSH para la carga inicial), el primero se carga acá */
+    private const SIN_CONTENIDO = 'Todavía no hay contenido cargado: completalo y guardá para publicar la landing.';
+
     private ?array $categoriasPorSlug = null;
 
     /**
@@ -49,12 +53,15 @@ final class ContenidoController
 
     public function editar(Request $request, Response $response): Response
     {
-        return $this->formulario($request, $response, $this->contenido->documento());
+        $publicado = $this->publicado();
+
+        return $this->formulario($request, $response, $publicado ?? Formulario::vacio(), aviso: $publicado === null ? self::SIN_CONTENIDO : null);
     }
 
     public function guardar(Request $request, Response $response): Response
     {
-        $anterior = $this->contenido->documento();
+        $publicado = $this->publicado();
+        $anterior = $publicado ?? Formulario::vacio();
         $documento = Formulario::documento((array) $request->getParsedBody());
         $subidas = $request->getUploadedFiles()['archivo'] ?? [];
 
@@ -83,7 +90,14 @@ final class ContenidoController
         } catch (DocumentoInvalido $e) {
             // Las imágenes recién subidas vuelven en el formulario para no tener que elegirlas de nuevo.
             // Si no se vuelve a guardar, quedan en uploads/landing sin que nada las use (ver README).
-            return $this->formulario($request, $response->withStatus(422), $documento, $e->errores, 'No se publicó: revisá los campos marcados.');
+            return $this->formulario(
+                $request,
+                $response->withStatus(422),
+                $documento,
+                $e->errores,
+                'No se publicó: revisá los campos marcados.',
+                $publicado === null ? self::SIN_CONTENIDO : null,
+            );
         } catch (\Throwable $e) {
             // No se publicó y no hay formulario que las muestre: no tienen que quedar
             foreach ($nuevas as $nueva) {
@@ -102,8 +116,18 @@ final class ContenidoController
         return Redirect::to($request, '/admin/contenido');
     }
 
+    /** El documento publicado, o null si todavía no hay contenido */
+    private function publicado(): ?array
+    {
+        try {
+            return $this->contenido->documento();
+        } catch (SinContenido) {
+            return null;
+        }
+    }
+
     /** @param array<string, string> $errores los de Validacion::errores */
-    private function formulario(Request $request, Response $response, array $documento, array $errores = [], ?string $error = null): Response
+    private function formulario(Request $request, Response $response, array $documento, array $errores = [], ?string $error = null, ?string $aviso = null): Response
     {
         return $this->view->render($response, 'admin/contenido.twig', [
             'documento' => $documento,
@@ -115,7 +139,7 @@ final class ContenidoController
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
             'categorias' => $this->categoriasPorSlug(),
-        ] + ($error !== null ? ['error' => $error] : []));
+        ] + ($error !== null ? ['error' => $error] : []) + ($aviso !== null ? ['aviso' => $aviso] : []));
     }
 
     /** Las Categorías del Catálogo por slug, con su imagen: cada tarjeta de Creaciones elige una. Se piden una vez por pedido. */

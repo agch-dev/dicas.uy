@@ -457,6 +457,61 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertSame(['contacto'], $m[1]);
     }
 
+    public function testSinContenidoAbreElFormularioVacioConUnAviso(): void
+    {
+        $this->sinContenido();
+
+        [$status, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Todavía no hay contenido cargado: completalo y guardá para publicar la landing.', $html);
+        $this->assertStringContainsString('name="feria[titulo]" value=""', $html);
+        $this->assertMatchesRegularExpression('#<input type="radio" name="modo" value="sin feria" checked>#', $html);
+        $this->assertStringContainsString('name="portada_sin_feria[datos][1][principal]" value=""', $html);
+        $this->assertStringNotContainsString('portada_sin_feria[datos][2]', $html);
+        $this->assertStringContainsString('name="portada_sin_feria[polaroids][2][texto]" value=""', $html);
+        $this->assertStringNotContainsString('portada_sin_feria[polaroids][3]', $html);
+        $this->assertStringNotContainsString('creaciones[categorias][0]', $html);
+        $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $html);
+    }
+
+    public function testSinContenidoGuardarPublicaElPrimero(): void
+    {
+        $this->sinContenido();
+
+        [$status, , $headers] = $this->post(DocumentoDePrueba::valido());
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(302, $status);
+        $this->assertSame(['/admin/contenido'], $headers['Location']);
+        $this->assertSame('Feria Navideña', $this->contenido()->deLaBase()['feria']['titulo']);
+        $this->assertSame('Feria Navideña', (require $this->snapshot)['feria']['titulo']);
+        $this->assertStringContainsString('Se publicó el contenido del sitio.', $html);
+        $this->assertStringNotContainsString('Todavía no hay contenido cargado', $html);
+    }
+
+    public function testSinContenidoUnDocumentoInvalidoNoSeGuardaYSigueElAviso(): void
+    {
+        $this->sinContenido();
+        $post = DocumentoDePrueba::valido();
+        $post['feria']['titulo'] = '';
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertNull($this->contenido()->deLaBase());
+        $this->assertFileDoesNotExist($this->snapshot);
+        $this->assertStringContainsString('<p id="feria-titulo-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertStringContainsString('Todavía no hay contenido cargado: completalo y guardá para publicar la landing.', $html);
+    }
+
+    /** La base recién creada: ni fila en landing_contenido ni snapshot */
+    private function sinContenido(): void
+    {
+        $this->db->exec('DELETE FROM landing_contenido');
+        unlink($this->snapshot);
+    }
+
     private function contenido(): Contenido
     {
         return new Contenido(fn () => $this->db, $this->snapshot);

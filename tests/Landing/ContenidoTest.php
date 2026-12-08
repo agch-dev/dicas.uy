@@ -154,7 +154,7 @@ final class ContenidoTest extends BaseDeDatosTestCase
     public function testSinFilaEnLaBaseNoHayLanding(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('cargar-contenido-landing.php');
+        $this->expectExceptionMessage('/admin/contenido');
 
         $this->contenido()->documento();
     }

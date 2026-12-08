@@ -125,6 +125,19 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
     }
 
     /** @return array{int, string} */
+    public function testSinContenidoLaLandingAvisaQueElSitioEstaEnPreparacion(): void
+    {
+        $this->db->exec('DELETE FROM landing_contenido');
+        unlink("{$this->dir}/var/landing.php");
+
+        [$status, $html] = $this->get('/');
+
+        $this->assertSame(503, $status);
+        $this->assertStringContainsString('<body class="sitio ', $html);
+        $this->assertStringContainsString('Sitio en preparación', $html);
+        $this->assertStringContainsString('<a href="/catalogo"', $html);
+    }
+
     private function get(string $path): array
     {
         $response = $this->app->handle((new ServerRequestFactory())->createServerRequest('GET', $path));

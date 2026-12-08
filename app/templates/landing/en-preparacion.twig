@@ -1,0 +1,14 @@
+{# Lo que muestra / mientras todavía no hay contenido de la landing (se carga desde el admin). El Catálogo ya funciona. #}
+{% extends 'layouts/sitio.twig' %}
+
+{% block meta %}
+  <meta name="robots" content="noindex">
+{% endblock %}
+
+{% block content %}
+  <div class="mx-auto box-content flex max-w-sitio flex-col items-center gap-5 px-4 py-20 text-center lg:px-(--margen) lg:py-32">
+    <h1 class="text-3xl lg:text-[44px]">Sitio en preparación</h1>
+    <p class="max-w-md text-tinta-suave lg:text-lg">Estamos terminando de armar la página. Mientras tanto, podés ver las creaciones en el catálogo.</p>
+    {% include 'components/boton.twig' with { href: base ~ '/catalogo', texto: 'Ver el catálogo', variante: 'principal', icono: 'shopping-bag', icono_final: 'arrow-right' } only %}
+  </div>
+{% endblock %}
