@@ -152,6 +152,27 @@ final class CategoriasTest extends BaseDeDatosTestCase
         $this->assertCount(4, $this->categorias->una($id)['subcategorias']);
     }
 
+    public function testSiUnaSubcategoriaRecibeCreacionesAlGuardarNoSeBorraYNoSeGuardaNada(): void
+    {
+        $id = $this->id('flores');
+        $creacion = $this->crear('FLO-001', 'Rosa', [['flores', 'tela']]);
+        $difusoras = $this->subcategoriasDe($id)[3]['id'];
+        // Como una Importación que clasifica una Creación en Difusoras mientras se guarda
+        $this->db->exec("CREATE TRIGGER importacion BEFORE UPDATE ON categorias FOR EACH ROW
+            INSERT INTO clasificaciones (creacion_id, categoria_id, subcategoria_id, posicion) VALUES ({$creacion}, {$id}, {$difusoras}, 1)");
+        $subcategorias = $this->subcategoriasDe($id);
+        $subcategorias[3]['borrar'] = true;
+
+        try {
+            $this->categorias->guardar($id, ['nombre' => 'Flores nuevas', 'intro' => ''], $subcategorias);
+            $this->fail('tenía que rechazarlo');
+        } catch (CategoriaInvalida $e) {
+            $this->assertSame(['subcategorias.3' => 'Tiene Creaciones: no se puede borrar. Ocultala o mové sus Creaciones.'], $e->errores);
+        }
+        $this->assertSame('Flores', $this->categorias->una($id)['nombre']);
+        $this->assertCount(4, $this->categorias->una($id)['subcategorias']);
+    }
+
     public function testUnaSubcategoriaNecesitaNombre(): void
     {
         $id = $this->id('flores');
@@ -231,6 +252,27 @@ final class CategoriasTest extends BaseDeDatosTestCase
         } finally {
             $this->assertSame($ids, array_column($this->categorias->todas(), 'id'));
         }
+    }
+
+    public function testGuardarConImagenLaCambiaYDevuelveLaAnterior(): void
+    {
+        $id = $this->id('mesa');
+        $this->categorias->cambiarImagen($id, 'vieja');
+        $datos = ['nombre' => 'Mesa', 'intro' => ''];
+
+        $this->assertNull($this->categorias->guardar($id, $datos, []), 'sin imagen en los datos no se toca');
+        $this->assertSame('vieja', $this->categorias->una($id)['imagen']);
+        $this->assertNull($this->categorias->guardar($id, $datos + ['imagen' => 'vieja'], []), 'la misma no se devuelve');
+        $this->assertSame('vieja', $this->categorias->guardar($id, $datos + ['imagen' => 'nueva'], []));
+        $this->assertSame('nueva', $this->categorias->guardar($id, $datos + ['imagen' => null], []));
+        $this->assertNull($this->categorias->una($id)['imagen']);
+    }
+
+    public function testCrearConImagen(): void
+    {
+        $id = $this->categorias->crear(['nombre' => 'Cocina', 'intro' => '', 'imagen' => 'coc52']);
+
+        $this->assertSame('coc52', $this->categorias->una($id)['imagen']);
     }
 
     public function testCambiarLaImagenDevuelveLaAnterior(): void

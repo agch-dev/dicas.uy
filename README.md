@@ -47,7 +47,7 @@ El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y
 
 ### Categorías
 
-Se editan en el admin, en **Categorías** (`/admin/categorias`): nombre, intro, orden, Subcategorías e imagen. El slug se genera al crear y no cambia al renombrar. La imagen se sube con su recorte 5:2 y se guarda en `public/uploads/categorias/` como `{nombre}.webp` (hasta 1600 px de ancho) y `{nombre}-thumb.webp` (800 px), que en las vistas se piden con `imagen_categoria(nombre)` e `imagen_categoria(nombre, 'chica')`. Al guardar se regenera el snapshot de la landing. En el Catálogo, Oportunidades va siempre última y las Subcategorías ocultas no aparecen.
+Se editan en el admin, en **Categorías** (`/admin/categorias`): nombre, intro, orden, Subcategorías e imagen. El slug se genera al crear y no cambia al renombrar. La imagen se sube con su recorte 5:2 y se guarda en `public/uploads/categorias/` como `{nombre}.webp` (hasta 1600 px de ancho) y `{nombre}-chica.webp` (800 px, para el celular), que en las vistas se piden con `imagen_categoria(nombre)` e `imagen_categoria(nombre, 'chica')`. Al guardar se regenera el snapshot de la landing. En el Catálogo, Oportunidades va siempre última y las Subcategorías ocultas no aparecen.
 
 ### API del Takeout
 

@@ -72,6 +72,15 @@
       try {
         const respuesta = await fetch(orden.action, { method: 'POST', body: new FormData(orden) });
         if (!respuesta.ok) throw new Error(respuesta.status);
+        // 202: se guardó, pero no se pudo actualizar el sitio
+        if (respuesta.status === 202) {
+          const mensaje = document.createElement('div');
+          mensaje.className = 'mensaje error';
+          mensaje.setAttribute('role', 'alert');
+          mensaje.append(Object.assign(document.createElement('p'), { textContent: await respuesta.text() }));
+          document.querySelector('.mensajes').replaceChildren(mensaje);
+          return;
+        }
         estado.textContent = 'Se guardó el orden.';
       } catch {
         document.querySelector('.mensajes').innerHTML = '<div class="mensaje error" role="alert"><p>No se pudo guardar el orden. Recargá la página y probá de nuevo.</p></div>';

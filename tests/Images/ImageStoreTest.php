@@ -59,11 +59,11 @@ final class ImageStoreTest extends TestCase
     public function testElRecorteDeUnaCategoriaGuardaLaParteElegidaEn5a2ConUnaVersionChica(): void
     {
         // Mitad izquierda roja, mitad derecha azul: el recorte de la derecha tiene que quedar todo azul
-        $nombre = (new ImageStore($this->dir))->storeRecorte($this->png(4000, 2000, partida: true), ['x' => 0.5, 'y' => 0.25, 'ancho' => 0.5]);
+        $nombre = (new ImageStore($this->dir))->storeRecorte($this->png(4000, 2000, partida: true), ['x' => 0.5, 'y' => 0.25, 'ancho' => 0.5], 5 / 2);
 
-        $this->assertSame(["{$nombre}-thumb.webp", "{$nombre}.webp"], $this->archivos());
+        $this->assertSame(["{$nombre}-chica.webp", "{$nombre}.webp"], $this->archivos());
         $this->assertSame([1600, 640, IMAGETYPE_WEBP], array_slice(getimagesize("{$this->dir}/{$nombre}.webp"), 0, 3));
-        $this->assertSame([800, 320, IMAGETYPE_WEBP], array_slice(getimagesize("{$this->dir}/{$nombre}-thumb.webp"), 0, 3));
+        $this->assertSame([800, 320, IMAGETYPE_WEBP], array_slice(getimagesize("{$this->dir}/{$nombre}-chica.webp"), 0, 3));
         $recorte = imagecreatefromwebp("{$this->dir}/{$nombre}.webp");
         foreach ([[5, 5], [1595, 635]] as [$x, $y]) {
             $this->assertGreaterThan(200, imagecolorat($recorte, $x, $y) & 0xFF, 'azul');
@@ -72,10 +72,10 @@ final class ImageStoreTest extends TestCase
 
     public function testUnaImagenChicaNoSeAgranda(): void
     {
-        $nombre = (new ImageStore($this->dir))->storeRecorte($this->png(1000, 1000), ['x' => 0, 'y' => 0, 'ancho' => 1]);
+        $nombre = (new ImageStore($this->dir))->storeRecorte($this->png(1000, 1000), ['x' => 0, 'y' => 0, 'ancho' => 1], 5 / 2);
 
         $this->assertSame([1000, 400], array_slice(getimagesize("{$this->dir}/{$nombre}.webp"), 0, 2));
-        $this->assertSame([800, 320], array_slice(getimagesize("{$this->dir}/{$nombre}-thumb.webp"), 0, 2));
+        $this->assertSame([800, 320], array_slice(getimagesize("{$this->dir}/{$nombre}-chica.webp"), 0, 2));
     }
 
     public function testSinRecorteONoValidoSeRecortaAlCentro(): void
@@ -83,7 +83,7 @@ final class ImageStoreTest extends TestCase
         $store = new ImageStore($this->dir);
 
         foreach ([null, ['x' => 0.9, 'y' => 0.9, 'ancho' => 3], ['x' => 'a']] as $recorte) {
-            $nombre = $store->storeRecorte($this->png(2000, 1000, partida: true), $recorte);
+            $nombre = $store->storeRecorte($this->png(2000, 1000, partida: true), $recorte, 5 / 2);
             $this->assertSame([1600, 640], array_slice(getimagesize("{$this->dir}/{$nombre}.webp"), 0, 2));
         }
     }
@@ -93,7 +93,7 @@ final class ImageStoreTest extends TestCase
         $this->expectException(ImagenDemasiadoGrande::class);
 
         try {
-            (new ImageStore($this->dir))->storeRecorte(CabeceraPng::de(8000, 6000), null);
+            (new ImageStore($this->dir))->storeRecorte(CabeceraPng::de(8000, 6000), null, 5 / 2);
         } finally {
             $this->assertSame([], $this->archivos());
         }

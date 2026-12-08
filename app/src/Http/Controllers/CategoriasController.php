@@ -27,6 +27,11 @@ final class CategoriasController
     /** Con menos de esto de ancho se avisa, pero se guarda igual */
     private const ANCHO_RECOMENDADO = 1600;
 
+    /** Las imágenes subidas en un intento que volvió con errores: las únicas que se aceptan después como `imagen_nueva` */
+    private const SUBIDAS = 'categorias_subidas';
+
+    private const SIN_SITIO = 'pero no se pudo actualizar el sitio: avisá si sigue mostrando lo anterior.';
+
     /** @param ImageStore $imagenes la de public/uploads/categorias */
     public function __construct(
         private Twig $view,
@@ -51,7 +56,11 @@ final class CategoriasController
         } catch (CategoriaInvalida) {
             return $response->withStatus(422);
         }
-        $this->contenido->regenerar();
+        if (!$this->regenerar()) {
+            $response->getBody()->write('Se guardó el orden, ' . self::SIN_SITIO);
+
+            return $response->withStatus(202)->withHeader('Content-Type', 'text/plain; charset=utf-8');
+        }
 
         return $response->withStatus(204);
     }
@@ -84,34 +93,43 @@ final class CategoriasController
             'borrar' => ($sub['borrar'] ?? '') === '1',
         ], array_filter((array) ($post['subcategorias'] ?? []), 'is_array')));
 
-        // La imagen es la que se sube ahora o la que ya se había subido en un intento con errores
+        // La imagen es la que se sube ahora o la que se subió en un intento que volvió con errores (y que nadie usa:
+        // se anota en la sesión). Cualquier otro nombre, por ejemplo la imagen de otra Categoría, no se acepta.
         $subida = $request->getUploadedFiles()['imagen'] ?? null;
+        $subidaAhora = $subida instanceof UploadedFileInterface && $subida->getError() !== UPLOAD_ERR_NO_FILE;
         $nueva = null;
         $aviso = null;
         $errores = [];
-        if ($subida instanceof UploadedFileInterface && $subida->getError() !== UPLOAD_ERR_NO_FILE) {
+        if ($subidaAhora) {
             try {
                 [$nueva, $aviso] = $this->subir($subida, is_array($post['recorte'] ?? null) ? $post['recorte'] : null);
             } catch (SubidaFallida $e) {
                 $errores['imagen'] = $e->getMessage();
             }
-        } elseif (is_string($post['imagen_nueva'] ?? null) && $this->imagenes->exists($post['imagen_nueva'])) {
+        } elseif (in_array($post['imagen_nueva'] ?? null, $_SESSION[self::SUBIDAS] ?? [], true) && $this->imagenes->exists($post['imagen_nueva'])) {
             $nueva = $post['imagen_nueva'];
         }
+        if ($nueva !== null) {
+            $datos['imagen'] = $nueva;
+        } elseif (($post['quitar_imagen'] ?? '') === '1') {
+            $datos['imagen'] = null;
+        }
 
+        // Datos, Subcategorías e imagen se guardan juntos, en una transacción
         try {
             if ($errores) {
                 throw new CategoriaInvalida($errores + $this->categorias->errores($id, $datos, $subcategorias));
             }
+            $anterior = null;
             if ($id === null) {
                 $id = $this->categorias->crear($datos, $subcategorias);
             } else {
-                $this->categorias->guardar($id, $datos, $subcategorias);
+                $anterior = $this->categorias->guardar($id, $datos, $subcategorias);
             }
-            $anterior = $nueva !== null || ($post['quitar_imagen'] ?? '') === '1'
-                ? $this->categorias->cambiarImagen($id, $nueva)
-                : null;
         } catch (CategoriaInvalida $e) {
+            if ($nueva !== null) {
+                $_SESSION[self::SUBIDAS] = array_values(array_unique([...$_SESSION[self::SUBIDAS] ?? [], $nueva]));
+            }
             // La imagen recién subida vuelve en el formulario para no tener que elegirla de nuevo
             // (si no se vuelve a guardar, queda en uploads/categorias sin que nada la use, como en Contenido del sitio)
             $mostrada = ($categoria ?? ['slug' => null, 'cantidad' => 0]) + ['imagen_nueva' => $nueva];
@@ -125,20 +143,42 @@ final class CategoriasController
                 'No se guardó: revisá los campos marcados.',
             );
         } catch (\Throwable $e) {
-            if ($nueva !== null && $subida instanceof UploadedFileInterface) {
+            if ($nueva !== null && $subidaAhora) {
                 $this->imagenes->delete($nueva);
             }
             throw $e;
         }
 
-        if ($anterior !== null && $anterior !== $nueva) {
+        $_SESSION[self::SUBIDAS] = array_values(array_diff($_SESSION[self::SUBIDAS] ?? [], [$nueva]));
+        if ($anterior !== null) {
             $this->imagenes->delete($anterior);
         }
-        $this->contenido->regenerar();
 
-        Mensajes::exito('Se guardó «' . trim($datos['nombre']) . '».' . ($aviso !== null ? " {$aviso}" : ''));
+        $guardada = 'Se guardó «' . trim($datos['nombre']) . '»';
+        if ($this->regenerar()) {
+            Mensajes::exito("{$guardada}." . ($aviso !== null ? " {$aviso}" : ''));
+        } else {
+            Mensajes::error("{$guardada}, " . self::SIN_SITIO);
+        }
 
         return Redirect::to($request, "/admin/categorias/{$id}");
+    }
+
+    /**
+     * Regenera el snapshot de la landing, que muestra los nombres de las Categorías. Lo que ya se guardó en la base
+     * queda guardado aunque esto falle: se anota el error y el que llama lo avisa.
+     */
+    private function regenerar(): bool
+    {
+        try {
+            $this->contenido->regenerar();
+
+            return true;
+        } catch (\Throwable $e) {
+            error_log('No se pudo regenerar el snapshot de la landing después de guardar Categorías: ' . $e);
+
+            return false;
+        }
     }
 
     /**
@@ -177,7 +217,7 @@ final class CategoriasController
 
         $original = (string) $subida->getStream();
         try {
-            $nombre = $this->imagenes->storeRecorte($original, $recorte);
+            $nombre = $this->imagenes->storeRecorte($original, $recorte, Categorias::PROPORCION_IMAGEN);
         } catch (ImagenDemasiadoGrande) {
             throw new SubidaFallida('La imagen es demasiado grande (más de ' . ImageStore::MAX_PIXELS / 1_000_000 . ' megapíxeles).');
         } catch (DecoderException) {

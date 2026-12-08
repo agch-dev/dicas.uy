@@ -13,6 +13,11 @@ use PDO;
  */
 final class Categorias
 {
+    /** Ancho sobre alto de la imagen de una Categoría (ver ImageStore::storeRecorte) */
+    public const PROPORCION_IMAGEN = 5 / 2;
+
+    private const TIENE_CREACIONES = 'Tiene Creaciones: no se puede borrar. Ocultala o mové sus Creaciones.';
+
     /** Las rutas de /catalogo que no pueden ser una Categoría (ver routes.php) */
     private const RESERVADOS = ['producto'];
 
@@ -78,8 +83,8 @@ final class Categorias
     }
 
     /**
-     * Crea una Categoría al final, sin imagen, con sus Subcategorías, y devuelve su id.
-     * @param array{nombre: string, intro: ?string} $datos
+     * Crea una Categoría al final, con sus Subcategorías, y devuelve su id.
+     * @param array{nombre: string, intro: ?string, imagen?: ?string} $datos
      * @param list<array{id: null, nombre: string, intro: ?string, visible: bool}> $subcategorias
      * @throws CategoriaInvalida sin crear nada
      */
@@ -92,12 +97,13 @@ final class Categorias
 
         return $this->enTransaccion(function () use ($datos, $subcategorias): int {
             $this->db->prepare(
-                'INSERT INTO categorias (nombre, slug, orden, intro)
-                 SELECT ?, ?, COALESCE(MAX(orden), 0) + 1, ? FROM categorias'
+                'INSERT INTO categorias (nombre, slug, orden, intro, imagen)
+                 SELECT ?, ?, COALESCE(MAX(orden), 0) + 1, ?, ? FROM categorias'
             )->execute([
                 trim($datos['nombre']),
                 $this->slugLibre('SELECT 1 FROM categorias WHERE slug = ?', [], $datos['nombre'], 'categoria'),
                 self::texto($datos['intro']),
+                $datos['imagen'] ?? null,
             ]);
             $id = (int) $this->db->lastInsertId();
             $this->escribirSubcategorias($id, $subcategorias);
@@ -108,23 +114,32 @@ final class Categorias
 
     /**
      * Guarda el nombre y la intro de la Categoría y sus Subcategorías en el orden en que vienen: las que traen
-     * `id` se actualizan (o se borran, con `borrar`) y las que no, se crean. Todo o nada.
+     * `id` se actualizan (o se borran, con `borrar`) y las que no, se crean. Con `imagen` en `$datos`, también
+     * cambia la imagen (null la quita). Todo o nada.
      *
-     * @param array{nombre: string, intro: ?string} $datos
+     * @param array{nombre: string, intro: ?string, imagen?: ?string} $datos
      * @param list<array{id: ?int, nombre: string, intro: ?string, visible: bool, borrar?: bool}> $subcategorias
+     * @return ?string la imagen que tenía, si cambió: ya no la usa nadie
      * @throws CategoriaInvalida sin tocar nada
      */
-    public function guardar(int $id, array $datos, array $subcategorias): void
+    public function guardar(int $id, array $datos, array $subcategorias): ?string
     {
         $errores = $this->errores($id, $datos, $subcategorias);
         if ($errores) {
             throw new CategoriaInvalida($errores);
         }
 
-        $this->enTransaccion(function () use ($id, $datos, $subcategorias): void {
+        return $this->enTransaccion(function () use ($id, $datos, $subcategorias): ?string {
             $this->db->prepare('UPDATE categorias SET nombre = ?, intro = ? WHERE id = ?')
                 ->execute([trim($datos['nombre']), self::texto($datos['intro']), $id]);
             $this->escribirSubcategorias($id, $subcategorias);
+
+            if (!array_key_exists('imagen', $datos)) {
+                return null;
+            }
+            $anterior = $this->cambiarImagen($id, $datos['imagen']);
+
+            return $anterior !== $datos['imagen'] ? $anterior : null;
         });
     }
 
@@ -149,7 +164,7 @@ final class Categorias
                 $errores["subcategorias.{$i}"] = 'No es una Subcategoría de esta Categoría.';
             } elseif ($sub['borrar'] ?? false) {
                 if ($actual !== null && $actual['creaciones'] > 0) {
-                    $errores["subcategorias.{$i}"] = 'Tiene Creaciones: no se puede borrar. Ocultala o mové sus Creaciones.';
+                    $errores["subcategorias.{$i}"] = self::TIENE_CREACIONES;
                 }
             } elseif (trim($sub['nombre']) === '') {
                 $errores["subcategorias.{$i}.nombre"] = 'Obligatorio.';
@@ -159,14 +174,25 @@ final class Categorias
         return $errores;
     }
 
-    /** Actualiza, borra y crea las Subcategorías; el orden es el de la lista */
+    /**
+     * Actualiza, borra y crea las Subcategorías; el orden es el de la lista.
+     * @throws CategoriaInvalida si una que se borra ya tiene Creaciones (por ejemplo, de una Importación que
+     *         terminó mientras tanto): el que llama deshace la transacción
+     */
     private function escribirSubcategorias(int $id, array $subcategorias): void
     {
         $orden = 0;
-        foreach ($subcategorias as $sub) {
+        foreach (array_values($subcategorias) as $i => $sub) {
             if ($sub['borrar'] ?? false) {
                 if ($sub['id'] !== null) {
-                    $this->db->prepare('DELETE FROM subcategorias WHERE id = ?')->execute([$sub['id']]);
+                    $borrar = $this->db->prepare(
+                        'DELETE FROM subcategorias
+                         WHERE id = ? AND NOT EXISTS (SELECT 1 FROM clasificaciones WHERE subcategoria_id = ?)'
+                    );
+                    $borrar->execute([$sub['id'], $sub['id']]);
+                    if ($borrar->rowCount() === 0) {
+                        throw new CategoriaInvalida(["subcategorias.{$i}" => self::TIENE_CREACIONES]);
+                    }
                 }
                 continue;
             }
@@ -221,7 +247,7 @@ final class Categorias
         });
     }
 
-    /** Cambia (o quita, con null) la imagen 5:2 de la Categoría y devuelve la que tenía, para borrarla. */
+    /** Cambia (o quita, con null) la imagen 5:2 de la Categoría y devuelve la que tenía. */
     public function cambiarImagen(int $id, ?string $imagen): ?string
     {
         $stmt = $this->db->prepare('SELECT imagen FROM categorias WHERE id = ?');

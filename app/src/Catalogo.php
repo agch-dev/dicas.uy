@@ -10,6 +10,9 @@ use PDO;
 /** Las Creaciones del Catálogo, sus Categorías y su Clasificación, para el sitio público y el admin. */
 final class Catalogo
 {
+    /** El slug de Oportunidades, que en el Catálogo va siempre última y con su propia bajada */
+    public const OPORTUNIDADES = 'oportunidades';
+
     /** Las columnas de `creaciones` que se cargan a mano o por Importación (el slug se genera). */
     public const CAMPOS = [
         'codigo', 'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
@@ -59,14 +62,17 @@ final class Catalogo
     /** Las Categorías en orden (Oportunidades siempre última), con `cantidad` = Creaciones Publicadas e `imagen` (null = placeholder). */
     public function categorias(): array
     {
-        return $this->db->query(
+        $stmt = $this->db->prepare(
             "SELECT cat.*,
                 (SELECT COUNT(DISTINCT c.id)
                  FROM clasificaciones cl JOIN creaciones c ON c.id = cl.creacion_id
                  WHERE cl.categoria_id = cat.id AND c.estado = 'publicada') AS cantidad
              FROM categorias cat
-             ORDER BY cat.slug = 'oportunidades', cat.orden, cat.id"
-        )->fetchAll();
+             ORDER BY cat.slug = ?, cat.orden, cat.id"
+        );
+        $stmt->execute([self::OPORTUNIDADES]);
+
+        return $stmt->fetchAll();
     }
 
     /**

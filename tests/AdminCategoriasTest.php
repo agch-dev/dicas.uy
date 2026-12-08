@@ -56,6 +56,7 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
     protected function tearDown(): void
     {
         $_SESSION = [];
+        ini_restore('error_log');
         exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
@@ -74,7 +75,7 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('/catalogo/accesorios', $html);
         $this->assertStringContainsString('Bolsos y carteras · Fajines y cinturones · Con corbatas · Collares, gargantillas y pañuelos · +8', $html);
         $this->assertStringContainsString('1 Creación · 12 Subcategorías', $html);
-        $this->assertStringContainsString('<img src="/uploads/categorias/acc52-thumb.webp"', $html);
+        $this->assertStringContainsString('<img src="/uploads/categorias/acc52-chica.webp"', $html);
         $this->assertMatchesRegularExpression('#<a href="/admin/categorias/nueva" class="boton boton-secundario[^"]*">.*Nueva Categoría#s', $html);
         $this->assertMatchesRegularExpression('#aria-current="page"[^>]*>.*?<span class="texto-nav">Categorías</span>#s', $html);
     }
@@ -223,7 +224,7 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
     {
         $id = $this->id('mesa');
         touch("{$this->uploads}/vieja.webp");
-        touch("{$this->uploads}/vieja-thumb.webp");
+        touch("{$this->uploads}/vieja-chica.webp");
         $this->categorias->cambiarImagen($id, 'vieja');
         $form = $this->formulario($id) + ['recorte' => ['x' => '0', 'y' => '0.1', 'ancho' => '1']];
 
@@ -233,9 +234,9 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
         $imagen = $this->categorias->una($id)['imagen'];
         $this->assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $imagen);
         $this->assertSame([1600, 640], array_slice(getimagesize("{$this->uploads}/{$imagen}.webp"), 0, 2));
-        $this->assertFileExists("{$this->uploads}/{$imagen}-thumb.webp");
+        $this->assertFileExists("{$this->uploads}/{$imagen}-chica.webp");
         $this->assertFileDoesNotExist("{$this->uploads}/vieja.webp");
-        $this->assertFileDoesNotExist("{$this->uploads}/vieja-thumb.webp");
+        $this->assertFileDoesNotExist("{$this->uploads}/vieja-chica.webp");
         [, $html] = $this->get("/admin/categorias/{$id}");
         $this->assertStringContainsString('Se guardó «Mesa».', $html);
         $this->assertStringNotContainsString('La imagen tiene', $html);
@@ -302,6 +303,33 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
         $this->assertSame($m[1], $this->categorias->una($id)['imagen']);
     }
 
+    public function testNoSeAceptaComoImagenNuevaLaDeOtraCategoria(): void
+    {
+        touch("{$this->uploads}/decor52.webp");
+        $this->categorias->cambiarImagen($this->id('decoracion'), 'decor52');
+        $id = $this->id('mesa');
+
+        [$status] = $this->post("/admin/categorias/{$id}", $this->formulario($id) + ['imagen_nueva' => 'decor52']);
+
+        $this->assertSame(302, $status);
+        $this->assertNull($this->categorias->una($id)['imagen']);
+        $this->assertFileExists("{$this->uploads}/decor52.webp");
+    }
+
+    public function testUnaImagenNuevaYaGuardadaNoSeVuelveAAceptar(): void
+    {
+        $mesa = $this->id('mesa');
+        [, $html] = $this->post("/admin/categorias/{$mesa}", $this->formulario($mesa, ['nombre' => '']), ['imagen' => $this->imagen(2000, 800)]);
+        preg_match('#name="imagen_nueva" value="([0-9a-f]{16})"#', $html, $m);
+        $this->post("/admin/categorias/{$mesa}", $this->formulario($mesa) + ['imagen_nueva' => $m[1]]);
+
+        $flores = $this->id('flores');
+        $this->post("/admin/categorias/{$flores}", $this->formulario($flores) + ['imagen_nueva' => $m[1]]);
+
+        $this->assertSame($m[1], $this->categorias->una($mesa)['imagen']);
+        $this->assertNull($this->categorias->una($flores)['imagen']);
+    }
+
     public function testUnaImagenNuevaQueNoExisteSeIgnora(): void
     {
         $id = $this->id('mesa');
@@ -321,6 +349,50 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
 
         $this->assertSame(500, $status);
         $this->assertSame([], $this->archivosSubidos());
+    }
+
+    public function testSiUnaSubcategoriaRecibeCreacionesMientrasSeGuardaNoSeBorra(): void
+    {
+        $id = $this->id('flores');
+        $creacion = $this->crear('FLO-001', 'Rosa', [['flores', 'tela']]);
+        $form = $this->formulario($id);
+        $form['subcategorias'][3]['borrar'] = '1';
+        $difusoras = $form['subcategorias'][3]['id'];
+        $this->db->exec("CREATE TRIGGER importacion BEFORE UPDATE ON categorias FOR EACH ROW
+            INSERT INTO clasificaciones (creacion_id, categoria_id, subcategoria_id, posicion) VALUES ({$creacion}, {$id}, {$difusoras}, 1)");
+
+        [$status, $html] = $this->post("/admin/categorias/{$id}", $form);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('Tiene Creaciones: no se puede borrar. Ocultala o mové sus Creaciones.', $html);
+        $this->assertCount(4, $this->categorias->una($id)['subcategorias']);
+    }
+
+    public function testSiNoSePuedeActualizarElSitioLoGuardadoQuedaYSeAvisa(): void
+    {
+        $id = $this->id('mesa');
+        $this->romperElSnapshot();
+
+        [$status] = $this->post("/admin/categorias/{$id}", $this->formulario($id, ['nombre' => 'Mesa linda']));
+
+        $this->assertSame(302, $status);
+        $this->assertSame('Mesa linda', $this->categorias->una($id)['nombre']);
+        [, $html] = $this->get("/admin/categorias/{$id}");
+        $this->assertStringContainsString('<div class="mensaje error" role="alert">', $html);
+        $this->assertStringContainsString('Se guardó «Mesa linda», pero no se pudo actualizar el sitio', $html);
+        $this->assertStringContainsString('No se pudo regenerar el snapshot', file_get_contents("{$this->dir}/error.log"));
+    }
+
+    public function testSiNoSePuedeActualizarElSitioElOrdenQuedaYSeAvisa(): void
+    {
+        $ids = array_column($this->categorias->todas(), 'id');
+        $this->romperElSnapshot();
+
+        [$status, $texto] = $this->post('/admin/categorias/orden', ['orden' => array_reverse($ids)]);
+
+        $this->assertSame(202, $status);
+        $this->assertSame('Se guardó el orden, pero no se pudo actualizar el sitio: avisá si sigue mostrando lo anterior.', $texto);
+        $this->assertSame(array_reverse($ids), array_column($this->categorias->todas(), 'id'));
     }
 
     public function testNuevaCategoria(): void
@@ -368,6 +440,15 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
         }
 
         return $cambios + ['nombre' => $categoria['nombre'], 'intro' => (string) $categoria['intro'], 'subcategorias' => $subcategorias];
+    }
+
+    /** El lock de var/ pasa a ser un directorio: Contenido::regenerar no puede tomarlo. Los errores van a error.log. */
+    private function romperElSnapshot(): void
+    {
+        $lock = dirname($this->snapshot) . '/landing.lock';
+        unlink($lock);
+        mkdir($lock);
+        ini_set('error_log', "{$this->dir}/error.log");
     }
 
     private function ensuciarSnapshot(): void
