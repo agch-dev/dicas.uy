@@ -24,6 +24,21 @@ final class CatalogoTest extends BaseDeDatosTestCase
         );
     }
 
+    public function testLaEstructuraTieneTodasLasCategoriasConTodasSusSubcategoriasEnOrden(): void
+    {
+        $estructura = array_column($this->catalogo->estructura(), null, 'slug');
+
+        $this->assertCount(8, $estructura);
+        $this->assertSame('Accesorios', $estructura['accesorios']['nombre']);
+        $this->assertSame(
+            ['bolsos-y-carteras', 'fajines-y-cinturones', 'con-corbatas', 'collares-gargantillas-y-panuelos', 'prendedores',
+                'cuellos-y-punos', 'brazaletes-y-pulseras', 'caravanas', 'para-la-cabeza', 'sujetalentes', 'mascotas', 'otros'],
+            array_column($estructura['accesorios']['subcategorias'], 'slug'),
+        );
+        $this->assertSame(['nombre' => 'Cuellos y puños', 'slug' => 'cuellos-y-punos'], $estructura['accesorios']['subcategorias'][5]);
+        $this->assertSame([], $estructura['mesa']['subcategorias']);
+    }
+
     public function testCadaCategoriaCuentaSusCreacionesPublicadasUnaSolaVez(): void
     {
         $this->crear('ACC-001', 'Cartera de corbatas', [['accesorios', 'con-corbatas'], ['accesorios', 'bolsos-y-carteras']]);
