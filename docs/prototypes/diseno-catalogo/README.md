@@ -14,3 +14,14 @@
 | `tarjeta-creacion.png` | Tarjeta de Creación (componente) |
 
 Las decisiones están en el comentario de resolución de #13.
+
+## Descartados (borrados de `dicas.pen`)
+
+Estos frames se borraron de `dicas.pen` después de cerrar el ticket. Estas capturas son la única copia que queda.
+
+| Archivo | Frame que estaba en `dicas.pen` |
+|---|---|
+| `descartado-chips-con-todo.png` | Descartado – Catálogo (chips con Todo) |
+| `descartado-sidebar.png` | Descartado – Catálogo (sidebar) |
+| `boceto-viejo-detalle.png` | DICAS – Detalle de producto |
+| `boceto-viejo-categoria-con-subcategorias.png` | DICAS – Catálogo (categoría con subcategorías) |
