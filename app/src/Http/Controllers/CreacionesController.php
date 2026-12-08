@@ -12,11 +12,16 @@ use App\CreacionInvalida;
 use App\Creaciones;
 use App\Formato;
 use App\Http\Redirect;
+use App\Images\ImageStore;
+use App\Images\ImagenDemasiadoGrande;
 use App\Landing\Contenido;
 use Closure;
+use Intervention\Image\Exceptions\DecoderException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use Psr\Http\Message\UploadedFileInterface;
 use Slim\Exception\HttpNotFoundException;
+use Slim\Routing\RouteContext;
 use Slim\Views\Twig;
 
 /**
@@ -31,6 +36,12 @@ final class CreacionesController
 
     private const SIN_SITIO = 'pero no se pudo actualizar el sitio: avisá si sigue mostrando lo anterior.';
 
+    /**
+     * Las fotos subidas desde el admin que todavía no se guardaron en un conjunto, por Creación: las únicas que se
+     * aceptan como fotos nuevas al guardarlo. Las que no se usan se borran al guardar.
+     */
+    private const SUBIDAS = 'creaciones_subidas';
+
     /** Los valores de una Creación nueva */
     private const NUEVA = [
         'codigo' => '', 'nombre' => '', 'descripcion_corta' => '', 'descripcion_larga' => '', 'medidas' => '',
@@ -40,6 +51,7 @@ final class CreacionesController
     /**
      * @param Closure(): list<array> $anteriores las Importaciones anteriores, como Motor::anteriores
      * @param string $uploads la carpeta de los medios (public/uploads), para ver si sus miniaturas siguen ahí
+     * @param ImageStore $imagenes la de esa carpeta: procesa las fotos que se suben y borra las que dejan de usarse
      */
     public function __construct(
         private Twig $view,
@@ -49,6 +61,7 @@ final class CreacionesController
         private Contenido $contenido,
         private Closure $anteriores,
         private string $uploads,
+        private ImageStore $imagenes,
     ) {
     }
 
@@ -150,6 +163,52 @@ final class CreacionesController
         }
 
         return Redirect::to($request, "/admin/creaciones/{$id}");
+    }
+
+    /**
+     * Procesa una foto apenas se elige (la grande y la miniatura 3:4, ver ImageStore::store) y la anota en la sesión
+     * para el conjunto de esa Creación, que la usa recién cuando se guarda. Responde JSON: `archivo` y `miniatura`
+     * (201), o `error` (422).
+     */
+    public function subirFoto(Request $request, Response $response, array $args): Response
+    {
+        $creacion = $this->creacion($request, $args);
+        $subida = $request->getUploadedFiles()['foto'] ?? null;
+
+        try {
+            if (!$subida instanceof UploadedFileInterface || $subida->getError() !== UPLOAD_ERR_OK) {
+                throw new SubidaFallida('No se pudo subir la foto. Probá con una más liviana.');
+            }
+            $archivo = $this->guardarFoto($subida);
+        } catch (SubidaFallida $e) {
+            return self::json($response->withStatus(422), ['error' => $e->getMessage()]);
+        }
+        $_SESSION[self::SUBIDAS][$creacion['id']][] = $archivo;
+
+        $base = RouteContext::fromRequest($request)->getBasePath();
+
+        return self::json($response->withStatus(201), ['archivo' => $archivo, 'miniatura' => "{$base}/uploads/{$archivo}-thumb.webp"]);
+    }
+
+    /** @throws SubidaFallida con el mensaje para mostrar */
+    private function guardarFoto(UploadedFileInterface $subida): string
+    {
+        try {
+            return $this->imagenes->store($subida);
+        } catch (ImagenDemasiadoGrande) {
+            throw new SubidaFallida('La foto es demasiado grande (más de ' . ImageStore::MAX_PIXELS / 1_000_000 . ' megapíxeles).');
+        } catch (DecoderException) {
+            throw new SubidaFallida('No es una imagen.');
+        } catch (\Exception) {
+            throw new SubidaFallida('No se pudo procesar la foto.');
+        }
+    }
+
+    private static function json(Response $response, array $datos): Response
+    {
+        $response->getBody()->write(json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+        return $response->withHeader('Content-Type', 'application/json');
     }
 
     /**

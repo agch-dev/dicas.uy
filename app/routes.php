@@ -47,6 +47,7 @@ return function (App $app): void {
             $private->get('/creaciones/{id:[0-9]+}', [CreacionesController::class, 'editar'])->setName('admin.creaciones.editar');
             $private->post('/creaciones/{id:[0-9]+}', [CreacionesController::class, 'guardar'])->setName('admin.creaciones.guardar');
             $private->get('/creaciones/{id:[0-9]+}/historial', [CreacionesController::class, 'historial'])->setName('admin.creaciones.historial');
+            $private->post('/creaciones/{id:[0-9]+}/fotos/subir', [CreacionesController::class, 'subirFoto'])->setName('admin.creaciones.fotos.subir');
             $private->get('/creaciones/importacion', [ImportacionController::class, 'vistaPrevia'])->setName('admin.creaciones.importacion');
             $private->get('/creaciones/importacion/subir', [ImportacionController::class, 'formulario'])->setName('admin.creaciones.importacion.subir');
             $private->post('/creaciones/importacion/subir', [ImportacionController::class, 'subir'])->setName('admin.creaciones.importacion.subida');

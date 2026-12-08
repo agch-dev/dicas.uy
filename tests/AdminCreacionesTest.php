@@ -9,6 +9,7 @@ use App\Cambios;
 use App\Catalogo;
 use App\Creaciones;
 use App\Http\Controllers\CreacionesController;
+use App\Images\ImageStore;
 use App\Importacion\Motor;
 use App\Landing\Contenido;
 use App\Settings;
@@ -19,7 +20,9 @@ use PDO;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\UploadedFile;
 use Slim\Views\Twig;
+use Tests\Images\CabeceraPng;
 use Tests\Landing\DocumentoDePrueba;
 
 /** Creaciones del admin de punta a punta: listado con filtros, alta y edición. */
@@ -417,6 +420,42 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertSame(404, $this->get('/admin/creaciones/9999/historial')[0]);
     }
 
+    public function testSubirUnaFotoLaProcesaYDevuelveSuMiniaturaSinTocarLaCreacion(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+
+        [$status, $json, $headers] = $this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(2400, 1200)]);
+
+        $this->assertSame(201, $status);
+        $this->assertSame('application/json', $headers['Content-Type'][0]);
+        $subida = json_decode($json, true);
+        $this->assertSame("/uploads/{$subida['archivo']}-thumb.webp", $subida['miniatura']);
+        $this->assertSame([600, 800], array_slice(getimagesize("{$this->dir}/uploads/{$subida['archivo']}-thumb.webp"), 0, 2));
+        $this->assertFileExists("{$this->dir}/uploads/{$subida['archivo']}.webp");
+        $this->assertSame([], $this->catalogo->porId($id)['medios'], 'Se guarda con el conjunto.');
+    }
+
+    public function testUnArchivoQueNoEsImagenNoSeSube(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+
+        [$status, $json] = $this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->archivo('no soy una foto')]);
+
+        $this->assertSame(422, $status);
+        $this->assertSame(['error' => 'No es una imagen.'], json_decode($json, true));
+        $this->assertSame([], glob("{$this->dir}/uploads/*") ?: []);
+    }
+
+    public function testUnaFotoDeDemasiadosPixelesSeRechaza(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+
+        [$status, $json] = $this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->archivo(CabeceraPng::de(8000, 6000))]);
+
+        $this->assertSame(422, $status);
+        $this->assertSame(['error' => 'La foto es demasiado grande (más de 40 megapíxeles).'], json_decode($json, true));
+    }
+
     private function importacion(string $fuente = 'planilla', ?string $archivo = 'catalogo.ods'): int
     {
         $this->db->prepare("INSERT INTO importaciones (fuente, archivo, estado, autor) VALUES (?, ?, 'aplicada', 'Admin')")
@@ -481,11 +520,32 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         return $this->pedir((new ServerRequestFactory())->createServerRequest('GET', $path)->withQueryParams($parametros), $pendientes);
     }
 
-    /** @return array{int, string, array<string, list<string>>} */
-    private function post(string $path, array $datos): array
+    /**
+     * @param array<string, UploadedFile> $archivos
+     * @return array{int, string, array<string, list<string>>}
+     */
+    private function post(string $path, array $datos, array $archivos = []): array
     {
         return $this->pedir((new ServerRequestFactory())->createServerRequest('POST', $path)
-            ->withParsedBody(['_csrf' => self::CSRF, ...$datos]));
+            ->withParsedBody(['_csrf' => self::CSRF, ...$datos])
+            ->withUploadedFiles($archivos));
+    }
+
+    private function imagen(int $ancho, int $alto): UploadedFile
+    {
+        $gd = imagecreatetruecolor($ancho, $alto);
+        ob_start();
+        imagepng($gd);
+
+        return $this->archivo(ob_get_clean());
+    }
+
+    private function archivo(string $bytes): UploadedFile
+    {
+        $ruta = tempnam($this->dir, 'subida-');
+        file_put_contents($ruta, $bytes);
+
+        return new UploadedFile($ruta, 'foto.png', 'image/png', strlen($bytes), UPLOAD_ERR_OK);
     }
 
     /** @return array{int, string, array<string, list<string>>} */
@@ -506,6 +566,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
             $this->contenido(),
             fn () => [],
             "{$this->dir}/uploads",
+            new ImageStore("{$this->dir}/uploads"),
         ));
 
         AppFactory::setContainer($container);
