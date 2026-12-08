@@ -60,6 +60,16 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
+    public function testConLaFeriaSinCompletarElCatalogoNoTieneLinkALaFeria(): void
+    {
+        $this->contenido->guardar(DocumentoDePrueba::conFeriaVacia());
+
+        [$status, $html] = $this->get('/catalogo');
+
+        $this->assertSame(200, $status);
+        $this->assertStringNotContainsString('/#feria', $html);
+    }
+
     public function testElInicioMuestraLasCategoriasEnOrdenConSusPiezasPublicadas(): void
     {
         $this->crear('ACC-001', 'Cartera de corbatas', [['accesorios', 'con-corbatas']]);

@@ -332,6 +332,19 @@ final class LandingTest extends TestCase
         $this->assertStringNotContainsString('La Feria no está completa', $html);
     }
 
+    public function testFueraDeLaVistaPreviaLaFeriaNoSeRevisa(): void
+    {
+        // Un documento guardado con Feria siempre la tiene completa; aunque no lo estuviera, al público se le muestra
+        $incompleta = ['modo' => 'feria', 'portada_feria' => ['bajada' => '']];
+
+        [, $publico] = $this->get('/', $incompleta);
+        [, $admin] = $this->get('/', $incompleta, admin: true);
+
+        $this->assertStringContainsString('id="feria"', $publico);
+        $this->assertStringContainsString('id="feria"', $admin);
+        $this->assertStringNotContainsString('La Feria no está completa', $admin);
+    }
+
     /** Los cambios al documento para dejar la Feria sin completar, con el modo `sin feria` */
     private static function feriaVacia(): array
     {

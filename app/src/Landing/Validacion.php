@@ -134,7 +134,8 @@ final class Validacion
 
     /**
      * Si la Feria y la Portada con Feria están completas para mostrarse. Con los modos `auto` y `feria` siempre lo
-     * están (no se guardan de otra forma); con `sin feria` pueden no estarlo, y la vista previa con Feria lo mira.
+     * están (no se guardan de otra forma); con `sin feria` pueden no estarlo, y lo miran la vista previa con Feria y
+     * el .ics.
      */
     public static function feriaCompleta(array $documento): bool
     {

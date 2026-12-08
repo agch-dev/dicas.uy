@@ -527,6 +527,27 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertStringNotContainsString('Se va a leer:', $html);
     }
 
+    public function testConAutoOFeriaLaFeriaVaciaNoSeGuarda(): void
+    {
+        $antes = file_get_contents($this->snapshot);
+
+        foreach (['auto', 'feria'] as $modo) {
+            $post = DocumentoDePrueba::conFeriaVacia($modo);
+            $post['feria']['dias'] = [['fecha' => '', 'abre' => '', 'cierra' => '']];
+            $post['feria']['extras'] = [['icono' => 'calendar', 'titulo' => '', 'texto' => '']];
+
+            [$status, $html] = $this->post($post);
+
+            $this->assertSame(422, $status, $modo);
+            $this->assertSame($antes, file_get_contents($this->snapshot));
+            $this->assertStringContainsString('<p id="feria-titulo-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('<p id="feria-dias-0-fecha-error" class="campo-error">Falta la fecha.</p>', $html);
+            $this->assertStringContainsString('<p id="feria-extras-0-titulo-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('<p id="portada_feria-bajada-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('data-solo-sin-feria hidden>', $html);
+        }
+    }
+
     public function testSinFeriaUnDiaAMedioCompletarSeMarca(): void
     {
         $post = DocumentoDePrueba::conFeriaVacia();

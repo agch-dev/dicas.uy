@@ -35,9 +35,10 @@ final class LandingController
         $feria = new Feria($documento['feria'], $this->sitio);
         $modo = $this->modo($request, $documento['modo']);
         $ahora = new \DateTimeImmutable();
-        // Sin Feria, la Feria puede no estar completa: la vista previa con Feria se ve sin ella, con un aviso
+        // Sin Feria, la Feria puede no estar completa: la vista previa con Feria se ve sin ella, con un aviso.
+        // Solo en la vista previa: con el modo guardado, auto o feria, la Feria siempre está completa.
         $hayFeria = $feria->hayFeria($modo, $ahora);
-        $feriaIncompleta = $hayFeria && !Validacion::feriaCompleta($documento);
+        $feriaIncompleta = $hayFeria && $modo !== $documento['modo'] && !Validacion::feriaCompleta($documento);
         $conFeria = $hayFeria && !$feriaIncompleta;
 
         return $this->view->render($response, 'landing/index.twig', [

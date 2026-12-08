@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Landing;
 
 use App\Landing\Formulario;
+use App\Landing\Validacion;
 use PHPUnit\Framework\TestCase;
 use Tests\SitioTest;
 
@@ -30,6 +31,30 @@ final class FormularioTest extends TestCase
 
         $this->assertSame(['Nueva', 'Sorteo'], array_column($extras, 'titulo'));
         $this->assertTrue(array_is_list($extras));
+    }
+
+    public function testSinFeriaSeSacanLasFilasEnBlancoYQuedanLasAMedioCompletar(): void
+    {
+        $post = DocumentoDePrueba::conFeriaVacia();
+        $post['feria']['dias'] = [['fecha' => '', 'abre' => ' ', 'cierra' => '']];
+        $post['feria']['extras'] = [
+            ['icono' => 'calendar', 'titulo' => '', 'texto' => ''],
+            ['icono' => 'gift', 'titulo' => 'Sorteo', 'texto' => ''],
+        ];
+
+        $documento = Formulario::documento($post);
+
+        $this->assertSame([], $documento['feria']['dias']);
+        $this->assertSame([['icono' => 'gift', 'titulo' => 'Sorteo', 'texto' => '']], $documento['feria']['extras']);
+        $this->assertSame(['feria.extras.0.texto' => 'Obligatorio.'], Validacion::errores($documento));
+    }
+
+    public function testConOtroModoLasFilasEnBlancoQuedanParaQueLaValidacionLasMarque(): void
+    {
+        $post = DocumentoDePrueba::conFeriaVacia('auto');
+        $post['feria']['extras'] = [['icono' => 'calendar', 'titulo' => '', 'texto' => '']];
+
+        $this->assertCount(1, Formulario::documento($post)['feria']['extras']);
     }
 
     public function testLosSaltosDeLineaQuedanComoLF(): void

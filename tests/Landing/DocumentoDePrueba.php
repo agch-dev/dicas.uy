@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Landing;
 
+use App\Landing\Formulario;
+use App\Landing\Validacion;
+
 /** Un documento de contenido de la landing válido, para partir de él en los tests. */
 final class DocumentoDePrueba
 {
@@ -69,12 +72,12 @@ final class DocumentoDePrueba
     /** El documento válido con ese modo y la Feria y la Portada con Feria vacías: con `sin feria`, también es válido */
     public static function conFeriaVacia(string $modo = 'sin feria'): array
     {
-        $documento = self::valido();
-        $documento['modo'] = $modo;
-        $documento['feria'] = array_map(fn () => '', $documento['feria']);
-        $documento['feria']['dias'] = [];
-        $documento['feria']['extras'] = [];
-        $documento['portada_feria'] = ['titulo' => '', 'bajada' => ''];
+        // Formulario arma cada sección con Validacion::ESQUEMA: sin nada enviado, textos vacíos y listas sin filas
+        $vacio = Formulario::documento([]);
+        $documento = ['modo' => $modo] + self::valido();
+        foreach (Validacion::SOLO_CON_FERIA as $seccion) {
+            $documento[$seccion] = $vacio[$seccion];
+        }
 
         return $documento;
     }
