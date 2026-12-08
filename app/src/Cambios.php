@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App;
+
+use DomainException;
+use PDO;
+
+/** El historial de Cambios de cada Creación. */
+final class Cambios
+{
+    public const ADMIN = 'admin';
+    public const IMPORTACION = 'importacion';
+    public const AGENTE = 'agente';
+    public const ORIGENES = [self::ADMIN, self::IMPORTACION, self::AGENTE];
+
+    /**
+     * Los Cambios de una Creación que tocan un valor, del más reciente al más viejo. Parámetros: Creación y
+     * valor (como texto JSON). `valores` es una lista de {valor, anterior, nuevo}.
+     */
+    private const QUE_TOCAN = "
+        SELECT * FROM cambios
+        WHERE creacion_id = ? AND JSON_CONTAINS(JSON_EXTRACT(valores, '$[*].valor'), ?)";
+
+    public function __construct(private PDO $db)
+    {
+    }
+
+    /**
+     * Registra un Cambio con los valores que cambiaron, comparados en su forma canónica (ver Valores).
+     * Si no cambió ninguno, no registra nada. `$importacion` va si y solo si el origen es una Importación.
+     * No abre una transacción: corre dentro de la del que llama, junto con el guardado de la Creación.
+     *
+     * @param string $origen uno de ORIGENES
+     * @param array<string, mixed> $anteriores
+     * @param array<string, mixed> $nuevos
+     */
+    public function registrar(
+        int $creacion,
+        string $origen,
+        string $autor,
+        array $anteriores,
+        array $nuevos,
+        ?int $importacion = null,
+    ): void {
+        if (!in_array($origen, self::ORIGENES, true)) {
+            throw new DomainException("«{$origen}» no es un origen de Cambio.");
+        }
+        if (($origen === self::IMPORTACION) !== ($importacion !== null)) {
+            throw new DomainException('Un Cambio pertenece a una Importación si y solo si su origen es una Importación.');
+        }
+
+        $valores = [];
+        foreach ($nuevos as $valor => $nuevo) {
+            $anterior = Valores::canonico($valor, $anteriores[$valor] ?? null);
+            $nuevo = Valores::canonico($valor, $nuevo);
+            if ($anterior !== $nuevo) {
+                $valores[] = ['valor' => $valor, 'anterior' => $anterior, 'nuevo' => $nuevo];
+            }
+        }
+        if ($valores === []) {
+            return;
+        }
+
+        $this->db->prepare(
+            'INSERT INTO cambios (creacion_id, origen, importacion_id, autor, valores) VALUES (?, ?, ?, ?, ?)'
+        )->execute([
+            $creacion, $origen, $importacion, $autor, json_encode($valores, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        ]);
+    }
+
+    /**
+     * El valor nuevo del último Cambio de origen Importación que tocó ese valor. Es null si ninguno lo tocó
+     * o si la Importación lo dejó vacío: fueImportado distingue los dos casos.
+     */
+    public function ultimoImportado(int $creacion, string $valor): mixed
+    {
+        return $this->ultimo($creacion, $valor, self::IMPORTACION)['nuevo'] ?? null;
+    }
+
+    /** Si algún Cambio de origen Importación tocó ese valor. */
+    public function fueImportado(int $creacion, string $valor): bool
+    {
+        return $this->ultimo($creacion, $valor, self::IMPORTACION) !== null;
+    }
+
+    /** El origen del último Cambio que tocó ese valor; null si ninguno lo tocó. */
+    public function origenDelUltimoCambio(int $creacion, string $valor): ?string
+    {
+        return $this->ultimo($creacion, $valor)['origen'] ?? null;
+    }
+
+    /** Los Cambios de la Creación, del más reciente al más viejo, con `valores` decodificados. */
+    public function historial(int $creacion): array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM cambios WHERE creacion_id = ? ORDER BY id DESC');
+        $stmt->execute([$creacion]);
+
+        return array_map(fn (array $cambio) => $this->decodificado($cambio), $stmt->fetchAll());
+    }
+
+    /** @return ?array{origen: string, nuevo: mixed} el último Cambio (de ese origen, si se pide) que tocó el valor */
+    private function ultimo(int $creacion, string $valor, ?string $origen = null): ?array
+    {
+        $stmt = $this->db->prepare(
+            self::QUE_TOCAN . ($origen !== null ? ' AND origen = ?' : '') . ' ORDER BY id DESC LIMIT 1'
+        );
+        $stmt->execute([
+            $creacion, json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ...($origen !== null ? [$origen] : []),
+        ]);
+        $cambio = $stmt->fetch();
+
+        if ($cambio === false) {
+            return null;
+        }
+
+        $tocado = array_column($this->decodificado($cambio)['valores'], null, 'valor')[$valor];
+
+        return ['origen' => $cambio['origen'], 'nuevo' => $tocado['nuevo']];
+    }
+
+    private function decodificado(array $cambio): array
+    {
+        return ['valores' => json_decode($cambio['valores'], true, flags: JSON_THROW_ON_ERROR)] + $cambio;
+    }
+}
