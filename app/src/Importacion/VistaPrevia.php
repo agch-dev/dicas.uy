@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Importacion;
 
+use App\Cambios;
+use App\Catalogo;
 use App\Formato;
+use App\Vistas;
 
 /**
  * Lo que muestra el admin de una Importación pendiente, armado a partir de su `vista_previa` (ver Motor): los
@@ -41,10 +44,6 @@ final class VistaPrevia
 
     /** Los textos largos no entran en el detalle de una fila: solo se dice que cambian. */
     private const LARGOS = ['descripcion_corta', 'descripcion_larga'];
-
-    private const ESTADOS = ['publicada' => 'Publicada', 'oculta' => 'Oculta'];
-    private const DISPONIBILIDADES = ['disponible' => 'Disponible', 'por_encargo' => 'Por encargo', 'sin_stock' => 'Sin stock'];
-    private const ORIGENES = ['admin' => 'admin', 'agente' => 'agente', 'importacion' => 'Importación'];
 
     private const SIN_CLASIFICACION = 'Sin Clasificación';
 
@@ -221,7 +220,7 @@ final class VistaPrevia
     private function detalle(array $plan): string
     {
         return match ($plan['tipo']) {
-            Motor::NUEVA => 'Entra como ' . (self::ESTADOS[$plan['valores']['estado'] ?? 'oculta'] ?? 'Oculta')
+            Motor::NUEVA => 'Entra como ' . (Vistas::ESTADOS[$plan['valores']['estado'] ?? Catalogo::OCULTA] ?? Vistas::ESTADOS[Catalogo::OCULTA])
                 . (($plan['valores']['medios'] ?? []) === [] ? ' · sin fotos' : ''),
             Motor::ACTUALIZA => $this->cambios($plan['valores']),
             Motor::DISCREPANCIA => $this->conflicto($plan['valores']),
@@ -273,8 +272,8 @@ final class VistaPrevia
     {
         return match (true) {
             $valor === 'destacada' => $dato ? 'Sí' : 'No',
-            $valor === 'estado' => self::ESTADOS[$dato] ?? '—',
-            $valor === 'disponibilidad' => self::DISPONIBILIDADES[$dato] ?? '—',
+            $valor === 'estado' => Vistas::ESTADOS[$dato] ?? '—',
+            $valor === 'disponibilidad' => Vistas::DISPONIBILIDADES[$dato]['etiqueta'] ?? '—',
             $valor === 'clasificacion' => $dato ? implode(', ', array_map($this->lugar(...), $dato)) : '—',
             $valor === 'medios' => self::medios($dato ?? []),
             $dato === null => '—',
@@ -311,7 +310,7 @@ final class VistaPrevia
             return null;
         }
 
-        return self::ORIGENES[$cambiado['origen_actual']]
+        return Cambios::ORIGENES[$cambiado['origen_actual']]
             . ($cambiado['fecha_actual'] !== null ? ', ' . Formato::fechaCorta($cambiado['fecha_actual']) : '');
     }
 

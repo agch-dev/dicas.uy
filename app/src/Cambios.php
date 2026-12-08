@@ -13,7 +13,8 @@ final class Cambios
     public const ADMIN = 'admin';
     public const IMPORTACION = 'importacion';
     public const AGENTE = 'agente';
-    public const ORIGENES = [self::ADMIN, self::IMPORTACION, self::AGENTE];
+    /** Cada origen con cómo se muestra («admin, 12 dic», «Último Cambio: 12 dic · Importación») */
+    public const ORIGENES = [self::ADMIN => 'admin', self::IMPORTACION => 'Importación', self::AGENTE => 'agente'];
 
     /**
      * Los Cambios de una Creación que tocan un valor, del más reciente al más viejo. Parámetros: Creación y
@@ -29,7 +30,7 @@ final class Cambios
 
     /**
      * Registra un Cambio con los valores que cambiaron, comparados en su forma canónica (ver Valores).
-     * Si no cambió ninguno, no registra nada. `$importacion` va si y solo si el origen es una Importación.
+     * Si no cambió ninguno, no registra nada y devuelve false. `$importacion` va si y solo si el origen es una Importación.
      * No abre una transacción: corre dentro de la del que llama, junto con el guardado de la Creación.
      *
      * @param string $origen uno de ORIGENES
@@ -43,8 +44,8 @@ final class Cambios
         array $anteriores,
         array $nuevos,
         ?int $importacion = null,
-    ): void {
-        if (!in_array($origen, self::ORIGENES, true)) {
+    ): bool {
+        if (!array_key_exists($origen, self::ORIGENES)) {
             throw new DomainException("«{$origen}» no es un origen de Cambio.");
         }
         if (($origen === self::IMPORTACION) !== ($importacion !== null)) {
@@ -60,7 +61,7 @@ final class Cambios
             }
         }
         if ($valores === []) {
-            return;
+            return false;
         }
 
         $this->db->prepare(
@@ -68,6 +69,8 @@ final class Cambios
         )->execute([
             $creacion, $origen, $importacion, $autor, Valores::json($valores),
         ]);
+
+        return true;
     }
 
     /**
@@ -101,6 +104,28 @@ final class Cambios
         $ultimo = $this->ultimo($creacion, $valor);
 
         return $ultimo === null ? null : ['origen' => $ultimo['origen'], 'fecha' => $ultimo['fecha']];
+    }
+
+    /**
+     * Cuántos Cambios tiene la Creación y el origen y la fecha del último (null si no tiene), sin leer el historial.
+     *
+     * @return array{cantidad: int, ultimo: ?array{origen: string, fecha: string}}
+     */
+    public function resumen(int $creacion): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*) AS cantidad,
+                (SELECT origen FROM cambios WHERE creacion_id = ? ORDER BY id DESC LIMIT 1) AS origen,
+                (SELECT created_at FROM cambios WHERE creacion_id = ? ORDER BY id DESC LIMIT 1) AS fecha
+             FROM cambios WHERE creacion_id = ?'
+        );
+        $stmt->execute([$creacion, $creacion, $creacion]);
+        $resumen = $stmt->fetch();
+
+        return [
+            'cantidad' => (int) $resumen['cantidad'],
+            'ultimo' => $resumen['origen'] === null ? null : ['origen' => $resumen['origen'], 'fecha' => $resumen['fecha']],
+        ];
     }
 
     /** Los Cambios de la Creación, del más reciente al más viejo, con `valores` decodificados. */

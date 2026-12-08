@@ -33,7 +33,7 @@ final class CreacionesController
     /** Los valores de una Creación nueva */
     private const NUEVA = [
         'codigo' => '', 'nombre' => '', 'descripcion_corta' => '', 'descripcion_larga' => '', 'medidas' => '',
-        'precio' => '', 'estado' => 'oculta', 'disponibilidad' => 'disponible', 'destacada' => false,
+        'precio' => '', 'estado' => Catalogo::OCULTA, 'disponibilidad' => 'disponible', 'destacada' => false,
     ];
 
     /** @param Closure(): list<array> $anteriores las Importaciones anteriores, como Motor::anteriores */
@@ -53,7 +53,7 @@ final class CreacionesController
         $filtros = [];
         foreach (['buscar', 'filtro', 'categoria', 'disponibilidad'] as $clave) {
             $valor = trim((string) ($consulta[$clave] ?? ''));
-            if ($valor !== '' && !($clave === 'filtro' && !isset(Creaciones::FILTROS[$valor]))) {
+            if ($valor !== '' && !($clave === 'filtro' && !in_array($valor, Creaciones::FILTROS, true))) {
                 $filtros[$clave] = $valor;
             }
         }
@@ -114,7 +114,7 @@ final class CreacionesController
         }
 
         try {
-            $id = $this->creaciones->guardar($creacion['id'] ?? null, $datos, $clasificacion, self::AUTOR);
+            [$id, $cambio] = $this->creaciones->guardar($creacion['id'] ?? null, $datos, $clasificacion, self::AUTOR);
         } catch (CreacionInvalida $e) {
             return $this->formulario(
                 $response->withStatus(422),
@@ -126,8 +126,11 @@ final class CreacionesController
             );
         }
 
+        // Sin cambios no hay nada que la landing tenga que mostrar distinto
         $guardada = 'Se guardó «' . trim($datos['nombre']) . '»';
-        if ($this->regenerar()) {
+        if (!$cambio) {
+            Mensajes::exito('No había cambios.');
+        } elseif ($this->regenerar()) {
             Mensajes::exito("{$guardada}.");
         } else {
             Mensajes::error("{$guardada}, " . self::SIN_SITIO);
@@ -166,19 +169,12 @@ final class CreacionesController
      */
     private function formulario(Response $response, ?array $creacion, array $valores, array $clasificacion, array $errores = [], ?string $error = null): Response
     {
-        $opciones = [];
-        foreach ($this->catalogo->estructura() as $categoria) {
-            $opciones[$categoria['slug']] = ['texto' => $categoria['nombre'], 'corto' => $categoria['nombre']];
-            foreach ($categoria['subcategorias'] as $sub) {
-                $opciones["{$categoria['slug']}/{$sub['slug']}"] = ['texto' => "{$categoria['nombre']} › {$sub['nombre']}", 'corto' => $sub['nombre']];
-            }
-        }
         $lugares = array_map(fn (array $par) => $par[1] !== null ? "{$par[0]}/{$par[1]}" : $par[0], $clasificacion);
 
         return $this->view->render($response, 'admin/creacion.twig', ($creacion !== null ? $this->cabecera($creacion) : ['creacion' => null]) + [
             'valores' => $valores,
             'clasificacion' => $lugares,
-            'opciones' => $opciones,
+            'opciones' => $this->catalogo->lugares(),
             'errores' => $errores,
         ] + ($error !== null ? ['error' => $error] : []));
     }
@@ -186,18 +182,16 @@ final class CreacionesController
     /** Lo que muestran la cabecera y las pestañas de una Creación guardada */
     private function cabecera(array $creacion): array
     {
-        $historial = $this->cambios->historial($creacion['id']);
-        $portada = array_values(array_filter($creacion['medios'], fn (array $medio) => $medio['tipo'] === 'foto'))[0]['archivo'] ?? null;
+        $cambios = $this->cambios->resumen($creacion['id']);
         $principal = $creacion['clasificacion'][0] ?? null;
 
         return [
             'creacion' => $creacion,
-            'portada' => $portada,
             'principal' => $principal === null ? null : $principal['categoria'] . ($principal['subcategoria'] !== null ? " › {$principal['subcategoria']}" : ''),
-            'cambios' => count($historial),
-            'ultimo_cambio' => $historial === [] ? null : [
-                'fecha' => Formato::fechaCorta($historial[0]['created_at']),
-                'origen' => $historial[0]['origen'],
+            'cambios' => $cambios['cantidad'],
+            'ultimo_cambio' => $cambios['ultimo'] === null ? null : [
+                'fecha' => Formato::fechaCorta($cambios['ultimo']['fecha']),
+                'origen' => $cambios['ultimo']['origen'],
             ],
         ];
     }

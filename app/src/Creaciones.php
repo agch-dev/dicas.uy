@@ -18,18 +18,8 @@ final class Creaciones
     /** Los campos de texto opcionales: vacíos se guardan como null */
     private const OPCIONALES = ['descripcion_corta', 'descripcion_larga', 'medidas', 'precio'];
 
-    /**
-     * Los filtros del listado (chips), cada uno su condición. «Sin stock» y «sin fotos» cuentan solo las Publicadas:
-     * son las que se ven así en el Catálogo.
-     */
-    public const FILTROS = [
-        'todas' => 'TRUE',
-        'publicadas' => "c.estado = 'publicada'",
-        'ocultas' => "c.estado = 'oculta'",
-        'destacadas' => 'c.destacada',
-        'sin-stock' => "c.estado = 'publicada' AND c.disponibilidad = 'sin_stock'",
-        'sin-fotos' => "c.estado = 'publicada' AND NOT EXISTS (SELECT 1 FROM medios m WHERE m.creacion_id = c.id AND m.tipo = 'foto')",
-    ];
+    /** Los filtros del listado (chips), en orden; su condición está en condicion() */
+    public const FILTROS = ['todas', 'publicadas', 'ocultas', 'destacadas', 'sin-stock', 'sin-fotos'];
 
     public function __construct(private PDO $db, private Catalogo $catalogo, private Cambios $cambios)
     {
@@ -45,12 +35,10 @@ final class Creaciones
     public function listado(array $filtros): array
     {
         [$donde, $parametros] = self::donde($filtros);
-        $filtro = self::FILTROS[$filtros['filtro'] ?? ''] ?? self::FILTROS['todas'];
+        [$filtro, $deFiltro] = self::condicion($filtros['filtro'] ?? 'todas');
         $stmt = $this->db->prepare(
             "SELECT c.id, c.codigo, c.nombre, c.estado, c.disponibilidad, c.destacada, c.precio,
-                (SELECT m.archivo FROM medios m
-                 WHERE m.creacion_id = c.id AND m.tipo = 'foto'
-                 ORDER BY m.posicion, m.id LIMIT 1) AS portada,
+                " . Catalogo::PORTADA . " AS portada,
                 (SELECT COUNT(*) FROM medios m WHERE m.creacion_id = c.id AND m.tipo = 'foto') AS fotos,
                 cat.nombre AS categoria_principal, sub.nombre AS subcategoria_principal
              FROM creaciones c
@@ -60,7 +48,7 @@ final class Creaciones
              WHERE {$donde} AND {$filtro}
              ORDER BY c.created_at DESC, c.id DESC"
         );
-        $stmt->execute($parametros);
+        $stmt->execute([...$parametros, ...$deFiltro]);
 
         return array_map(fn (array $fila) => ['destacada' => (bool) $fila['destacada']] + $fila, $stmt->fetchAll());
     }
@@ -74,11 +62,17 @@ final class Creaciones
     public function contadores(array $filtros): array
     {
         [$donde, $parametros] = self::donde($filtros);
-        $sumas = implode(', ', array_map(fn (string $condicion) => "COALESCE(SUM({$condicion}), 0)", self::FILTROS));
-        $stmt = $this->db->prepare("SELECT {$sumas} FROM creaciones c WHERE {$donde}");
-        $stmt->execute($parametros);
+        $sumas = [];
+        $deSumas = [];
+        foreach (self::FILTROS as $filtro) {
+            [$condicion, $deCondicion] = self::condicion($filtro);
+            $sumas[] = "COALESCE(SUM({$condicion}), 0)";
+            array_push($deSumas, ...$deCondicion);
+        }
+        $stmt = $this->db->prepare('SELECT ' . implode(', ', $sumas) . " FROM creaciones c WHERE {$donde}");
+        $stmt->execute([...$deSumas, ...$parametros]);
 
-        return array_combine(array_keys(self::FILTROS), array_map('intval', $stmt->fetch(PDO::FETCH_NUM)));
+        return array_combine(self::FILTROS, array_map('intval', $stmt->fetch(PDO::FETCH_NUM)));
     }
 
     /** @return array{total: int, publicadas: int, ocultas: int} todas las Creaciones, sin filtros */
@@ -87,6 +81,27 @@ final class Creaciones
         $contadores = $this->contadores([]);
 
         return ['total' => $contadores['todas'], 'publicadas' => $contadores['publicadas'], 'ocultas' => $contadores['ocultas']];
+    }
+
+    /**
+     * La condición de un filtro de FILTROS (uno desconocido es «todas») y sus parámetros. «Sin stock» y «sin fotos»
+     * cuentan solo las Publicadas: son las que se ven así en el Catálogo.
+     *
+     * @return array{string, list<string>}
+     */
+    private static function condicion(string $filtro): array
+    {
+        $publicada = 'c.estado = ?';
+        $p = Catalogo::PUBLICADA;
+
+        return match ($filtro) {
+            'publicadas' => [$publicada, [$p]],
+            'ocultas' => ['c.estado = ?', [Catalogo::OCULTA]],
+            'destacadas' => ['c.destacada', []],
+            'sin-stock' => ["{$publicada} AND c.disponibilidad = 'sin_stock'", [$p]],
+            'sin-fotos' => ["{$publicada} AND NOT EXISTS (SELECT 1 FROM medios m WHERE m.creacion_id = c.id AND m.tipo = 'foto')", [$p]],
+            default => ['TRUE', []],
+        };
     }
 
     /** @return array{string, list<string>} la condición de la búsqueda, la Categoría y la Disponibilidad, y sus parámetros */
@@ -114,14 +129,16 @@ final class Creaciones
     }
 
     /**
-     * Crea (sin `$id`) o guarda la Creación con su Clasificación, y registra el Cambio. Devuelve su id.
+     * Crea (sin `$id`) o guarda la Creación con su Clasificación, y registra el Cambio. Devuelve su id y si cambió algo
+     * (si no, no hay Cambio y no hace falta regenerar nada).
      *
      * @param array<string, mixed> $datos los campos de Catalogo::CAMPOS, como llegan del formulario
      * @param list<array{0: string, 1: ?string}> $clasificacion pares [categoría, subcategoría] de slugs, en orden
      * @throws CreacionInvalida sin guardar nada
+     * @return array{0: int, 1: bool}
      * @throws DomainException si `$id` no es una Creación
      */
-    public function guardar(?int $id, array $datos, array $clasificacion, string $autor): int
+    public function guardar(?int $id, array $datos, array $clasificacion, string $autor): array
     {
         $datos = self::normalizados($datos);
         $errores = $this->errores($id, $datos, $clasificacion);
@@ -141,7 +158,7 @@ final class Creaciones
             }
             // El admin no toca los medios (los trae la Importación del Takeout)
             $nuevos = array_diff_key(Valores::de($this->catalogo->porId($id)), ['medios' => true]);
-            $this->cambios->registrar($id, Cambios::ADMIN, $autor, $anterior !== null ? Valores::de($anterior) : [], $nuevos);
+            $cambio = $this->cambios->registrar($id, Cambios::ADMIN, $autor, $anterior !== null ? Valores::de($anterior) : [], $nuevos);
             $this->db->commit();
         } catch (PDOException $e) {
             $this->db->rollBack();
@@ -155,7 +172,7 @@ final class Creaciones
             throw $e;
         }
 
-        return $id;
+        return [$id, $cambio];
     }
 
     /**
@@ -176,11 +193,11 @@ final class Creaciones
         if ($datos['nombre'] === '') {
             $errores['nombre'] = 'Obligatorio.';
         }
-        if (!in_array($datos['estado'], ['publicada', 'oculta'], true)) {
-            $errores['estado'] = 'Elegí Publicada u Oculta.';
+        if (!array_key_exists($datos['estado'], Vistas::ESTADOS)) {
+            $errores['estado'] = 'Elegí ' . Formato::enumerar(Vistas::ESTADOS, 'o') . '.';
         }
-        if (!in_array($datos['disponibilidad'], ['disponible', 'por_encargo', 'sin_stock'], true)) {
-            $errores['disponibilidad'] = 'Elegí Disponible, Por encargo o Sin stock.';
+        if (!array_key_exists($datos['disponibilidad'], Vistas::DISPONIBILIDADES)) {
+            $errores['disponibilidad'] = 'Elegí ' . Formato::enumerar(array_column(Vistas::DISPONIBILIDADES, 'etiqueta'), 'o') . '.';
         }
         $error = $this->errorDeClasificacion($clasificacion);
         if ($error !== null) {
@@ -197,21 +214,15 @@ final class Creaciones
             return 'Necesita al menos una Clasificación.';
         }
 
-        $nombres = [];
-        foreach ($this->catalogo->estructura() as $categoria) {
-            $nombres[$categoria['slug']] = $categoria['nombre'];
-            foreach ($categoria['subcategorias'] as $sub) {
-                $nombres["{$categoria['slug']}/{$sub['slug']}"] = "{$categoria['nombre']} › {$sub['nombre']}";
-            }
-        }
+        $lugares = $this->catalogo->lugares();
         $vistos = [];
         foreach ($clasificacion as [$categoria, $subcategoria]) {
             $clave = $subcategoria !== null ? "{$categoria}/{$subcategoria}" : $categoria;
-            if (!isset($nombres[$clave])) {
+            if (!isset($lugares[$clave])) {
                 return 'No existe «' . str_replace('/', ' › ', $clave) . '».';
             }
             if (isset($vistos[$clave])) {
-                return "{$nombres[$clave]} está dos veces.";
+                return "{$lugares[$clave]['texto']} está dos veces.";
             }
             $vistos[$clave] = true;
         }

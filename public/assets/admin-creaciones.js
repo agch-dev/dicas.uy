@@ -46,14 +46,18 @@
     numerar();
   });
 
-  // El Código cambiado: las próximas Importaciones lo van a buscar con el nuevo
+  // El Código cambiado respecto del guardado (no del que volvió en un formulario con errores): las próximas
+  // Importaciones lo van a buscar con el nuevo. Una Creación nueva no tiene Código guardado.
   const codigo = form.querySelector('input[name="codigo"]');
   const aviso = form.querySelector('[data-aviso-codigo]');
-  codigo.addEventListener('input', () => {
-    const cambiado = codigo.defaultValue !== '' && codigo.value.trim() !== codigo.defaultValue;
+  const guardado = aviso.dataset.avisoCodigo;
+  const marcar = () => {
+    const cambiado = guardado !== '' && codigo.value.trim() !== guardado;
     aviso.classList.toggle('campo-aviso', cambiado);
     aviso.classList.toggle('campo-ayuda', !cambiado);
-  });
+  };
+  codigo.addEventListener('input', marcar);
+  marcar();
 
   numerar();
 })();

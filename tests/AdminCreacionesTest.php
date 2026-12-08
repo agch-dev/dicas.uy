@@ -255,6 +255,34 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertSame(0, (require $this->snapshot)['creaciones']['categorias'][0]['cantidad']);
     }
 
+    public function testGuardarSinCambiosNoActualizaLaLandingYLoDice(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $sucio = "<?php\n\nreturn ['viejo' => true];\n";
+        file_put_contents($this->snapshot, $sucio);
+
+        [$status] = $this->post("/admin/creaciones/{$id}", $this->formulario());
+
+        $this->assertSame(302, $status);
+        $this->assertSame($sucio, file_get_contents($this->snapshot));
+        $this->assertCount(1, $this->cambios->historial($id));
+        [, $html] = $this->get("/admin/creaciones/{$id}");
+        $this->assertStringContainsString('No había cambios.', $html);
+        $this->assertStringNotContainsString('Se guardó', $html);
+    }
+
+    public function testUnaOcultaNoLlevaAlSitio(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]], ['estado' => 'oculta']);
+
+        [, $html] = $this->get("/admin/creaciones/{$id}");
+
+        $this->assertStringNotContainsString('Ver en el sitio', $html);
+        $this->assertStringNotContainsString('/catalogo/producto/', $html);
+        $this->assertStringContainsString('Oculta: no se ve en el sitio', $html);
+        $this->assertStringContainsString('<span class="pill gris">Oculta</span>', $html);
+    }
+
     public function testSinTildarDestacadaDejaDeSerlo(): void
     {
         $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]], ['destacada' => true]);
@@ -278,6 +306,9 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertSame($antes, file_get_contents($this->snapshot));
         $this->assertStringContainsString('<div class="mensaje error" role="alert">', $html);
         $this->assertMatchesRegularExpression('#id="campo-codigo-error" class="campo-error">Ya lo usa «Otra»\.#', $html);
+        // El aviso del Código compara con el guardado, no con el que volvió
+        $this->assertStringContainsString('data-aviso-codigo="ACC-001"', $html);
+        $this->assertMatchesRegularExpression('#name="codigo"[^>]*value="ACC-002"#', $html);
         $this->assertMatchesRegularExpression('#id="campo-nombre-error" class="campo-error">Obligatorio\.#', $html);
         $this->assertMatchesRegularExpression('#name="descripcion_corta"[^>]*value="Nueva corta"#', $html);
         preg_match_all('#<input type="hidden" name="clasificacion\[\]" value="([^"]+)">#', $html, $m);
@@ -326,7 +357,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
     {
         return $this->creaciones->guardar(null, $datos + [
             'codigo' => $codigo, 'nombre' => $nombre, 'estado' => 'publicada', 'disponibilidad' => 'disponible',
-        ], $clasificacion, 'Admin');
+        ], $clasificacion, 'Admin')[0];
     }
 
     private function formulario(array $cambios = []): array

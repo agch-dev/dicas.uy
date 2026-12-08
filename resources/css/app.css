@@ -2488,6 +2488,20 @@
     }
   }
 
+  /* En lugar de «Ver en el sitio», para una Oculta */
+  .no-se-ve {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
   .portada-creacion {
     flex: none;
     width: 48px;

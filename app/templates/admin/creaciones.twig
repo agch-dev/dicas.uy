@@ -17,6 +17,7 @@
 {% set acciones_solo_en_computadora = true %}
 {% set bajada_solo_en_computadora = true %}
 {% set filtro = filtros.filtro ?? 'todas' %}
+{% set oculta = constant('App\\Catalogo::OCULTA') %}
 {# Los chips conservan la búsqueda, la Categoría y la Disponibilidad #}
 {% set sin_filtro = filtros|filter((v, k) => k != 'filtro') %}
 
@@ -112,7 +113,7 @@
                 </span>
               </td>
               <td class="text-tinta-suave">{{ f.principal(c) }}</td>
-              <td>{{ ui.pill(c.estado == 'publicada' ? 'Publicada' : 'Oculta') }}</td>
+              <td>{{ ui.pill(estados[c.estado]) }}</td>
               <td>
                 {%- if c.disponibilidad == 'disponible' -%}
                   <span class="text-tinta-suave">{{ disponibilidades.disponible.etiqueta }}</span>
@@ -138,7 +139,7 @@
     <ul class="lista-creaciones lg:hidden">
       {% for c in creaciones %}
         <li>
-          <a href="{{ base }}/admin/creaciones/{{ c.id }}" class="fila-creacion{{ c.estado == 'oculta' ? ' oculta' }}">
+          <a href="{{ base }}/admin/creaciones/{{ c.id }}" class="fila-creacion{{ c.estado == oculta ? ' oculta' }}">
             {{ f.portada(c) }}
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="fila-creacion-nombre">{{ c.nombre }}</span>
@@ -148,7 +149,7 @@
               {% if c.destacada %}<span class="text-dorado" title="Destacada">{{ icono('star-filled') }}</span>{% endif %}
               {% if c.disponibilidad == 'por_encargo' %}<span class="text-aviso" title="Por encargo">{{ icono('hourglass') }}</span>{% endif %}
               {% if c.disponibilidad == 'sin_stock' %}<span class="text-acento" title="Sin stock">{{ icono('package-off') }}</span>{% endif %}
-              {% if c.estado == 'oculta' %}<span class="text-tinta-suave" title="Oculta">{{ icono('eye-off') }}</span>{% endif %}
+              {% if c.estado == oculta %}<span class="text-tinta-suave" title="{{ estados[oculta] }}">{{ icono('eye-off') }}</span>{% endif %}
               {% if not c.fotos %}<span class="text-acento" title="Sin fotos">{{ icono('photo-off') }}</span>{% endif %}
             </span>
             <span class="fila-creacion-flecha">{{ icono('chevron-right') }}</span>

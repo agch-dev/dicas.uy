@@ -27,7 +27,7 @@ final class CreacionesTest extends BaseDeDatosTestCase
 
     public function testEditarElPrecioYLaClasificacionDejaUnCambioConLosDosValores(): void
     {
-        $id = $this->creaciones->guardar(null, $this->datos(['precio' => '$890']), [['accesorios', 'collares-gargantillas-y-panuelos']], 'Admin');
+        [$id] = $this->creaciones->guardar(null, $this->datos(['precio' => '$890']), [['accesorios', 'collares-gargantillas-y-panuelos']], 'Admin');
 
         $this->creaciones->guardar($id, $this->datos(['precio' => '$950']), [['oportunidades', null], ['accesorios', 'collares-gargantillas-y-panuelos']], 'Admin');
 
@@ -45,7 +45,7 @@ final class CreacionesTest extends BaseDeDatosTestCase
 
     public function testCrearRegistraUnCambioConLosValoresNuevos(): void
     {
-        $id = $this->creaciones->guardar(null, $this->datos(), [['flores', null]], 'Admin');
+        [$id] = $this->creaciones->guardar(null, $this->datos(), [['flores', null]], 'Admin');
 
         $creacion = $this->catalogo->porId($id);
         $this->assertSame(['ACC-001', 'Collar de flores en tela', 'collar-de-flores-en-tela'], [$creacion['codigo'], $creacion['nombre'], $creacion['slug']]);
@@ -59,7 +59,7 @@ final class CreacionesTest extends BaseDeDatosTestCase
 
     public function testGuardarSinCambiosNoRegistraUnCambio(): void
     {
-        $id = $this->creaciones->guardar(null, $this->datos(['descripcion_larga' => "Uno.\n\nDos.", 'medidas' => null]), [['flores', null]], 'Admin');
+        [$id] = $this->creaciones->guardar(null, $this->datos(['descripcion_larga' => "Uno.\n\nDos.", 'medidas' => null]), [['flores', null]], 'Admin');
 
         // El navegador manda los saltos de línea como \r\n y los campos vacíos como ''
         $this->creaciones->guardar($id, $this->datos(['descripcion_larga' => "Uno.\r\n\r\nDos.  ", 'medidas' => '']), [['flores', null]], 'Admin');
@@ -69,9 +69,18 @@ final class CreacionesTest extends BaseDeDatosTestCase
         $this->assertNull($this->catalogo->porId($id)['medidas']);
     }
 
+    public function testGuardarDiceSiCambioAlgo(): void
+    {
+        [$id, $creada] = $this->creaciones->guardar(null, $this->datos(), [['flores', null]], 'Admin');
+        [, $sinCambios] = $this->creaciones->guardar($id, $this->datos(), [['flores', null]], 'Admin');
+        [, $conCambios] = $this->creaciones->guardar($id, $this->datos(['precio' => '$1']), [['flores', null]], 'Admin');
+
+        $this->assertSame([true, false, true], [$creada, $sinCambios, $conCambios]);
+    }
+
     public function testElCodigoSePuedeCambiarYQuedaEnElHistorial(): void
     {
-        $id = $this->creaciones->guardar(null, $this->datos(), [['flores', null]], 'Admin');
+        [$id] = $this->creaciones->guardar(null, $this->datos(), [['flores', null]], 'Admin');
 
         $this->creaciones->guardar($id, $this->datos(['codigo' => ' FLO-001 ']), [['flores', null]], 'Admin');
 
@@ -82,7 +91,7 @@ final class CreacionesTest extends BaseDeDatosTestCase
     public function testElCodigoEsUnico(): void
     {
         $this->creaciones->guardar(null, $this->datos(['nombre' => 'Primera']), [['flores', null]], 'Admin');
-        $id = $this->creaciones->guardar(null, $this->datos(['codigo' => 'ACC-002']), [['flores', null]], 'Admin');
+        [$id] = $this->creaciones->guardar(null, $this->datos(['codigo' => 'ACC-002']), [['flores', null]], 'Admin');
 
         $errores = $this->errores(fn () => $this->creaciones->guardar($id, $this->datos(['codigo' => 'ACC-001']), [['flores', null]], 'Admin'));
 
@@ -132,8 +141,8 @@ final class CreacionesTest extends BaseDeDatosTestCase
 
     public function testElListadoTraeLoQueMuestraCadaFilaDeLaMasNuevaALaMasVieja(): void
     {
-        $vieja = $this->creaciones->guardar(null, $this->datos(['codigo' => 'FLO-001', 'nombre' => 'Flor']), [['flores', 'tela'], ['oportunidades', null]], 'Admin');
-        $nueva = $this->creaciones->guardar(null, $this->datos(['destacada' => true]), [['accesorios', 'collares-gargantillas-y-panuelos']], 'Admin');
+        [$vieja] = $this->creaciones->guardar(null, $this->datos(['codigo' => 'FLO-001', 'nombre' => 'Flor']), [['flores', 'tela'], ['oportunidades', null]], 'Admin');
+        [$nueva] = $this->creaciones->guardar(null, $this->datos(['destacada' => true]), [['accesorios', 'collares-gargantillas-y-panuelos']], 'Admin');
         $this->catalogo->actualizar($vieja, [], medios: [
             ['tipo' => 'foto', 'archivo' => 'flor-1', 'hash' => null],
             ['tipo' => 'foto', 'archivo' => 'flor-2', 'hash' => null],
@@ -170,7 +179,7 @@ final class CreacionesTest extends BaseDeDatosTestCase
         $this->creaciones->guardar(null, $this->datos(['codigo' => 'A', 'destacada' => true]), [['flores', null]], 'Admin');
         $this->creaciones->guardar(null, $this->datos(['codigo' => 'B', 'disponibilidad' => 'sin_stock']), [['flores', null]], 'Admin');
         $this->creaciones->guardar(null, $this->datos(['codigo' => 'C', 'estado' => 'oculta', 'disponibilidad' => 'sin_stock']), [['mesa', null]], 'Admin');
-        $conFoto = $this->creaciones->guardar(null, $this->datos(['codigo' => 'D']), [['mesa', null]], 'Admin');
+        [$conFoto] = $this->creaciones->guardar(null, $this->datos(['codigo' => 'D']), [['mesa', null]], 'Admin');
         $this->catalogo->actualizar($conFoto, [], medios: [['tipo' => 'foto', 'archivo' => 'd-1', 'hash' => null]]);
 
         $codigos = fn (string $filtro) => array_column($this->creaciones->listado(['filtro' => $filtro]), 'codigo');

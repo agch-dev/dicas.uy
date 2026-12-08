@@ -170,6 +170,19 @@ final class CatalogoTest extends BaseDeDatosTestCase
         $portadas = array_column($this->catalogo->creaciones('accesorios'), 'portada', 'codigo');
 
         $this->assertSame(['ACC-002' => null, 'ACC-001' => 'foto1'], $portadas);
+        // La misma Portada en una Creación sola
+        $this->assertSame('foto1', $this->catalogo->porId($conFotos)['portada']);
+        $this->assertNull($this->catalogo->porCodigo('ACC-002')['portada']);
+    }
+
+    public function testLosLugaresDeUnaClasificacionSonLasCategoriasYSusSubcategoriasEnOrden(): void
+    {
+        $lugares = $this->catalogo->lugares();
+
+        $this->assertSame(['accesorios', 'accesorios/bolsos-y-carteras'], array_slice(array_keys($lugares), 0, 2));
+        $this->assertSame(['texto' => 'Accesorios › Bolsos y carteras', 'corto' => 'Bolsos y carteras'], $lugares['accesorios/bolsos-y-carteras']);
+        $this->assertSame(['texto' => 'Mesa', 'corto' => 'Mesa'], $lugares['mesa']);
+        $this->assertCount(8 + 22, $lugares, 'también las Subcategorías ocultas');
     }
 
     public function testUnaCreacionPorSlugTraeSuClasificacionYSusMediosFotosPrimero(): void

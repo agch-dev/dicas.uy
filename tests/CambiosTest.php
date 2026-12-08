@@ -24,6 +24,20 @@ final class CambiosTest extends BaseDeDatosTestCase
         );
     }
 
+    public function testElResumenCuentaLosCambiosYDaElUltimo(): void
+    {
+        $this->assertSame(['cantidad' => 0, 'ultimo' => null], $this->cambios->resumen($this->creacion));
+
+        $this->assertTrue($this->cambios->registrar($this->creacion, Cambios::ADMIN, 'Admin', ['precio' => '$ 1.200'], ['precio' => '$ 1.500']));
+        $this->assertFalse($this->cambios->registrar($this->creacion, Cambios::ADMIN, 'Admin', ['precio' => '$ 1.500'], ['precio' => '$ 1.500']));
+        $this->cambios->registrar($this->creacion, Cambios::AGENTE, 'Agente', ['precio' => '$ 1.500'], ['precio' => '$ 1.600']);
+
+        $resumen = $this->cambios->resumen($this->creacion);
+        $this->assertSame(2, $resumen['cantidad']);
+        $this->assertSame(Cambios::AGENTE, $resumen['ultimo']['origen']);
+        $this->assertSame($this->cambios->historial($this->creacion)[0]['created_at'], $resumen['ultimo']['fecha']);
+    }
+
     public function testUnCambioDelAdminQuedaEnElHistorialConSusValoresAnterioresYNuevos(): void
     {
         $this->cambios->registrar(

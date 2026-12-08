@@ -33,7 +33,8 @@
           </div>
           {{ ui.campo({ nombre: 'nombre', etiqueta: 'Nombre', valor: valores.nombre, error: errores.nombre ?? null }) }}
         </div>
-        <p class="campo-ayuda -mt-2 max-lg:order-5" data-aviso-codigo>
+        {# El Código guardado, para avisar si se cambia (aunque el formulario vuelva con errores) #}
+        <p class="campo-ayuda -mt-2 max-lg:order-5" data-aviso-codigo="{{ creacion.codigo ?? '' }}">
           Las Importaciones encuentran la Creación por su Código: si lo cambiás, la planilla y el álbum de fotos tienen que usar el nuevo.
         </p>
         <div class="max-lg:order-6">{{ ui.campo({ nombre: 'descripcion_corta', etiqueta: 'Descripción corta', valor: valores.descripcion_corta }) }}</div>
@@ -55,7 +56,7 @@
       <section class="tarjeta max-lg:contents" aria-labelledby="titulo-publicacion">
         <h2 id="titulo-publicacion" class="tarjeta-titulo max-lg:sr-only">Publicación</h2>
         <div class="max-lg:order-1">
-          {{ ui.segmentado({ nombre: 'estado', etiqueta: 'Estado', opciones: { publicada: 'Publicada', oculta: 'Oculta' }, valor: valores.estado }) }}
+          {{ ui.segmentado({ nombre: 'estado', etiqueta: 'Estado', opciones: estados, valor: valores.estado }) }}
           {% if errores.estado ?? false %}<p class="campo-error">{{ errores.estado }}</p>{% endif %}
         </div>
         <div class="max-lg:order-2">
