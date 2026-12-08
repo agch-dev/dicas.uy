@@ -43,6 +43,6 @@ final class AuthController
         $_SESSION = [];
         session_regenerate_id(true);
 
-        return Redirect::to($request, '/');
+        return Redirect::to($request, '/admin/login');
     }
 }

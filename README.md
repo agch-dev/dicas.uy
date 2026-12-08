@@ -16,6 +16,18 @@ docker compose exec php php app/bin/migrate.php
 - MariaDB desde tu máquina: `localhost:3307`, usuario/clave `galeria`/`galeria`
 - El CSS se regenera solo al editar templates (contenedor `tailwind`).
 
+## Tests
+
+```sh
+docker compose exec php composer test
+```
+
+Usan la base `galeria_test`, que cada test vacía y vuelve a migrar. Se crea sola con un volumen nuevo de MariaDB. Con un volumen anterior, crearla una vez:
+
+```sh
+docker compose exec -T db mariadb -uroot -proot < docker/db/test.sql
+```
+
 Cambios de base de datos: agregar `app/migrations/NNN_descripcion.sql` y correr `migrate.php`. En producción se aplican solos al final del deploy.
 
 ## Estructura
@@ -24,10 +36,11 @@ Cambios de base de datos: agregar `app/migrations/NNN_descripcion.sql` y correr 
 public/            → raíz web: index.php, .htaccess, assets/, uploads/ (fotos, no van a git)
 app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
   routes.php       → todas las URLs de la app
-  src/             → controllers, middleware, repositorio de productos, procesado de fotos
+  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), procesado de fotos
   templates/       → Twig (components/ = piezas reutilizables)
   migrations/      → SQL versionado
 resources/css/     → entrada de Tailwind (tokens de colores y tipografía en @theme)
+tests/             → PHPUnit, contra MariaDB
 ```
 
 ## Deploy
