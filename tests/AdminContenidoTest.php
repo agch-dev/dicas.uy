@@ -140,6 +140,8 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertMatchesRegularExpression('#class="campo-error"[^>]*>Tiene que haber entre 1 y 4\.#', $html);
         // Lo que se escribió no se pierde: vuelven los 5 extras
         $this->assertStringContainsString('name="feria[extras][4][titulo]"', $html);
+        // Sigue en Contenido del sitio
+        $this->assertMatchesRegularExpression('#aria-current="page"[^>]*>.*?<span class="texto-nav">Contenido del sitio</span>#s', $html);
         // Las tarjetas con errores quedan abiertas
         $this->assertMatchesRegularExpression('#<details id="portada-feria" class="tarjeta-plegable" open#', $html);
     }

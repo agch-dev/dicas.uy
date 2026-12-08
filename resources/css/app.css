@@ -1048,11 +1048,11 @@
     background: var(--color-papel);
     color: var(--color-tinta-suave);
 
-    &.folleto {
+    &.miniatura-vertical {
       height: 96px;
     }
 
-    &.apaisada {
+    &.miniatura-apaisada {
       width: 120px;
       height: 63px;
     }

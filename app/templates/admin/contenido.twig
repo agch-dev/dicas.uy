@@ -55,12 +55,12 @@
 {% endmacro %}
 
 {# Una imagen de la landing: miniatura, la que está guardada (oculta) y el archivo para reemplazarla #}
-{% macro imagen(ruta, etiqueta, valor, errores, forma = 'cuadrada') %}
+{% macro imagen(ruta, etiqueta, valor, errores, forma = null) %}
   {% set id = ruta|replace({'.': '-'}) %}
   {% set error = errores[ruta] ?? null %}
   <div class="campo campo-imagen{{ error ? ' con-error' }}">
-    <span class="miniatura {{ forma }}">
-      {% if valor %}<img src="{{ base }}/uploads/landing/{{ valor }}.webp" alt="">{% else %}{{ icono('photo') }}{% endif %}
+    <span class="miniatura{{ forma ? ' miniatura-' ~ forma }}">
+      {% if valor %}<img src="{{ imagen_landing(valor) }}" alt="">{% else %}{{ icono('photo') }}{% endif %}
     </span>
     <div class="flex min-w-0 flex-1 flex-col gap-1.5">
       <label for="{{ id }}">{{ etiqueta }}</label>
@@ -157,7 +157,7 @@
         {{ f.texto('feria.mapa_url', 'Link a Google Maps (opcional)', d.feria.mapa_url, errores, 'url') }}
 
         <div class="flex flex-col gap-3.5 lg:flex-row lg:items-end">
-          {{ f.imagen('feria.folleto', 'Folleto', d.feria.folleto, errores, 'folleto') }}
+          {{ f.imagen('feria.folleto', 'Folleto', d.feria.folleto, errores, 'vertical') }}
           <div class="flex-1">{{ f.texto('feria.folleto_texto', 'Texto alternativo del folleto', d.feria.folleto_texto, errores) }}</div>
         </div>
         {{ f.texto('feria.nota_a_mano', 'Nota (opcional)', d.feria.nota_a_mano, errores) }}

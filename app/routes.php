@@ -40,7 +40,7 @@ return function (App $app): void {
             $private->get('/creaciones', [AdminController::class, 'pantalla'])->setName('admin.creaciones');
             $private->get('/categorias', [AdminController::class, 'pantalla'])->setName('admin.categorias');
             $private->get('/contenido', [ContenidoController::class, 'editar'])->setName('admin.contenido');
-            $private->post('/contenido', [ContenidoController::class, 'guardar']);
+            $private->post('/contenido', [ContenidoController::class, 'guardar'])->setName('admin.contenido.guardar');
             $private->get('/muestrario', [AdminController::class, 'muestrario'])->setName('admin.muestrario');
         })->add(RequireAdmin::class);
     })->add(MarcoAdmin::class)->add(CsrfMiddleware::class)->add(SessionMiddleware::class);
