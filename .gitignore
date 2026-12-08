@@ -6,3 +6,4 @@
 !/public/uploads/.htaccess
 /build/
 .DS_Store
+/.phpunit.result.cache

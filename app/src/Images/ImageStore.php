@@ -9,7 +9,7 @@ use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * Guarda cada foto en dos versiones WebP livianas, sin importar cuánto pese la original:
- *   {nombre}.webp        grande, para la página del producto
+ *   {nombre}.webp        grande, para el detalle de la Creación
  *   {nombre}-thumb.webp  cuadrada, para la grilla
  */
 final class ImageStore

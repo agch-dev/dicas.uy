@@ -19,6 +19,8 @@ services:
       - "3307:3306"
     volumes:
       - db-data:/var/lib/mysql
+      # Solo corre al crear el volumen; con un volumen existente, ver README (Tests)
+      - ./docker/db/test.sql:/docker-entrypoint-initdb.d/test.sql:ro
 
   # Regenera public/assets/app.css cada vez que cambia un template
   tailwind:

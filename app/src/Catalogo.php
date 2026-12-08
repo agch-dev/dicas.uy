@@ -1,0 +1,254 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App;
+
+use DomainException;
+use PDO;
+
+/** Las Creaciones del Catálogo, sus Categorías y su Clasificación, para el sitio público y el admin. */
+final class Catalogo
+{
+    private const CAMPOS = [
+        'codigo', 'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
+        'estado', 'disponibilidad', 'destacada',
+    ];
+
+    /** Lo que necesita la tarjeta de cada Creación en una lista: sus datos, su Portada y su Clasificación principal. */
+    private const LISTADO = "
+        SELECT c.*,
+            (SELECT m.archivo FROM medios m
+             WHERE m.creacion_id = c.id AND m.tipo = 'foto'
+             ORDER BY m.posicion, m.id LIMIT 1) AS portada,
+            cp.nombre AS categoria_principal, cp.slug AS categoria_principal_slug,
+            sp.nombre AS subcategoria_principal, sp.slug AS subcategoria_principal_slug
+        FROM creaciones c
+        JOIN clasificaciones principal ON principal.creacion_id = c.id AND principal.posicion = 0
+        JOIN categorias cp ON cp.id = principal.categoria_id
+        LEFT JOIN subcategorias sp ON sp.id = principal.subcategoria_id";
+
+    /**
+     * Se suma a LISTADO para quedarse con las Creaciones que aparecen en una Categoría (y Subcategoría, si no es null).
+     * `aca.posicion` es su mejor lugar en esa Clasificación: 0 si es la principal. Parámetros: categoría, subcategoría dos veces.
+     */
+    private const EN_CLASIFICACION = "
+        JOIN (
+            SELECT cl.creacion_id, MIN(cl.posicion) AS posicion
+            FROM clasificaciones cl
+            JOIN categorias cat ON cat.id = cl.categoria_id
+            LEFT JOIN subcategorias sub ON sub.id = cl.subcategoria_id
+            WHERE cat.slug = ? AND (? IS NULL OR sub.slug = ?)
+            GROUP BY cl.creacion_id
+        ) aca ON aca.creacion_id = c.id";
+
+    public function __construct(private PDO $db)
+    {
+    }
+
+    /** Las Categorías en orden, con `cantidad` = Creaciones Publicadas e `imagen` (null = placeholder). */
+    public function categorias(): array
+    {
+        return $this->db->query(
+            "SELECT cat.*,
+                (SELECT COUNT(DISTINCT c.id)
+                 FROM clasificaciones cl JOIN creaciones c ON c.id = cl.creacion_id
+                 WHERE cl.categoria_id = cat.id AND c.estado = 'publicada') AS cantidad
+             FROM categorias cat
+             ORDER BY cat.orden, cat.id"
+        )->fetchAll();
+    }
+
+    /**
+     * La Categoría con `subcategorias` = sus Subcategorías visibles y con Creaciones Publicadas, en orden
+     * y con su `cantidad`. Null si no existe.
+     */
+    public function categoria(string $slug): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM categorias WHERE slug = ?');
+        $stmt->execute([$slug]);
+        $categoria = $stmt->fetch();
+
+        if ($categoria === false) {
+            return null;
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT sub.*, COUNT(DISTINCT c.id) AS cantidad
+             FROM subcategorias sub
+             JOIN clasificaciones cl ON cl.subcategoria_id = sub.id
+             JOIN creaciones c ON c.id = cl.creacion_id AND c.estado = 'publicada'
+             WHERE sub.categoria_id = ? AND sub.visible
+             GROUP BY sub.id
+             ORDER BY sub.orden, sub.id"
+        );
+        $stmt->execute([$categoria['id']]);
+        $categoria['subcategorias'] = $stmt->fetchAll();
+
+        return $categoria;
+    }
+
+    /**
+     * Las Creaciones Publicadas de una Categoría (o de una de sus Subcategorías) en el orden fijo:
+     * las Destacadas que la tienen como Clasificación principal, las demás que la tienen como principal
+     * y las que la tienen como secundaria. Dentro de cada grupo, las más recientes primero.
+     */
+    public function creaciones(string $categoria, ?string $subcategoria = null): array
+    {
+        $stmt = $this->db->prepare(
+            self::LISTADO . self::EN_CLASIFICACION . "
+             WHERE c.estado = 'publicada'
+             ORDER BY aca.posicion = 0 AND c.destacada DESC, aca.posicion = 0 DESC, c.created_at DESC, c.id DESC"
+        );
+        $stmt->execute([$categoria, $subcategoria, $subcategoria]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Hasta `$cuantas` Creaciones Publicadas al azar (distintas en cada llamada) de una Clasificación,
+     * sin las de `$excepto` (por ejemplo, la actual y las que ya se mostraron).
+     *
+     * @param list<int> $excepto ids de Creaciones
+     */
+    public function alAzar(string $categoria, ?string $subcategoria, int $cuantas, array $excepto): array
+    {
+        if ($cuantas <= 0) {
+            return [];
+        }
+
+        $excepto = array_values(array_map('intval', $excepto));
+        $sinExcepto = $excepto ? 'AND c.id NOT IN (' . implode(', ', array_fill(0, count($excepto), '?')) . ')' : '';
+        $stmt = $this->db->prepare(
+            self::LISTADO . self::EN_CLASIFICACION . "
+             WHERE c.estado = 'publicada' {$sinExcepto}
+             ORDER BY RAND()
+             LIMIT {$cuantas}"
+        );
+        $stmt->execute([$categoria, $subcategoria, $subcategoria, ...$excepto]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * La Creación con su `clasificacion` (en orden, la primera es la principal) y sus `medios`
+     * (primero las fotos y después los Reels). Null si no existe. Incluye las Ocultas.
+     */
+    public function porSlug(string $slug): ?array
+    {
+        return $this->una('slug', $slug);
+    }
+
+    /** Como porSlug, buscando por Código. */
+    public function porCodigo(string $codigo): ?array
+    {
+        return $this->una('codigo', $codigo);
+    }
+
+    /**
+     * Crea una Creación y devuelve su id. El slug se genera acá, a partir del nombre, y no cambia después.
+     *
+     * @param array<string, mixed> $datos columnas de `creaciones` (codigo y nombre obligatorios)
+     * @param list<array{categoria: string, subcategoria: ?string}> $clasificacion slugs, la primera es la principal
+     */
+    public function crear(array $datos, array $clasificacion): int
+    {
+        $datos = array_intersect_key($datos, array_flip(self::CAMPOS));
+        if (trim((string) ($datos['nombre'] ?? '')) === '') {
+            throw new DomainException('La Creación necesita un nombre.');
+        }
+        if ($clasificacion === []) {
+            throw new DomainException("La Creación «{$datos['nombre']}» necesita al menos una Clasificación.");
+        }
+        $datos['slug'] = $this->slugLibre($datos['nombre']);
+
+        $this->db->beginTransaction();
+        try {
+            $columnas = implode(', ', array_keys($datos));
+            $marcas = implode(', ', array_fill(0, count($datos), '?'));
+            $this->db->prepare("INSERT INTO creaciones ({$columnas}) VALUES ({$marcas})")
+                ->execute(array_map(fn ($valor) => is_bool($valor) ? (int) $valor : $valor, array_values($datos)));
+            $id = (int) $this->db->lastInsertId();
+
+            $insertar = $this->db->prepare(
+                'INSERT INTO clasificaciones (creacion_id, categoria_id, subcategoria_id, posicion) VALUES (?, ?, ?, ?)'
+            );
+            foreach (array_values($clasificacion) as $posicion => $lugar) {
+                [$categoriaId, $subcategoriaId] = $this->idsDe($lugar['categoria'], $lugar['subcategoria'] ?? null);
+                $insertar->execute([$id, $categoriaId, $subcategoriaId, $posicion]);
+            }
+
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+
+        return $id;
+    }
+
+    private function una(string $columna, string $valor): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM creaciones WHERE {$columna} = ?");
+        $stmt->execute([$valor]);
+        $creacion = $stmt->fetch();
+
+        if ($creacion === false) {
+            return null;
+        }
+
+        $stmt = $this->db->prepare(
+            'SELECT cl.posicion,
+                cat.nombre AS categoria, cat.slug AS categoria_slug,
+                sub.nombre AS subcategoria, sub.slug AS subcategoria_slug
+             FROM clasificaciones cl
+             JOIN categorias cat ON cat.id = cl.categoria_id
+             LEFT JOIN subcategorias sub ON sub.id = cl.subcategoria_id
+             WHERE cl.creacion_id = ?
+             ORDER BY cl.posicion'
+        );
+        $stmt->execute([$creacion['id']]);
+        $creacion['clasificacion'] = $stmt->fetchAll();
+
+        $stmt = $this->db->prepare(
+            "SELECT * FROM medios WHERE creacion_id = ? ORDER BY tipo = 'reel', posicion, id"
+        );
+        $stmt->execute([$creacion['id']]);
+        $creacion['medios'] = $stmt->fetchAll();
+
+        return $creacion;
+    }
+
+    /** @return array{0: int, 1: ?int} ids de la Categoría y de la Subcategoría */
+    private function idsDe(string $categoria, ?string $subcategoria): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT cat.id, sub.id
+             FROM categorias cat LEFT JOIN subcategorias sub ON sub.categoria_id = cat.id AND sub.slug = ?
+             WHERE cat.slug = ?'
+        );
+        $stmt->execute([$subcategoria, $categoria]);
+        $ids = $stmt->fetch(PDO::FETCH_NUM);
+
+        if ($ids === false || ($subcategoria !== null && $ids[1] === null)) {
+            throw new DomainException("No existe la Clasificación «{$categoria}» › «{$subcategoria}».");
+        }
+
+        return [$ids[0], $ids[1]];
+    }
+
+    /** "Collar Ñandú" → "collar-nandu" (o "collar-nandu-2" si ya existe) */
+    private function slugLibre(string $nombre): string
+    {
+        $texto = strtr(mb_strtolower($nombre), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+        $base = trim(preg_replace('/[^a-z0-9]+/', '-', $texto), '-') ?: 'creacion';
+
+        $existe = $this->db->prepare('SELECT 1 FROM creaciones WHERE slug = ?');
+        $slug = $base;
+        for ($n = 2; $existe->execute([$slug]) && $existe->fetchColumn(); $n++) {
+            $slug = "{$base}-{$n}";
+        }
+
+        return $slug;
+    }
+}
