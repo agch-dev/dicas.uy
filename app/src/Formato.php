@@ -44,13 +44,16 @@ final class Formato
         return $cantidad . ' ' . ($cantidad === 1 ? $singular : $plural);
     }
 
-    /** «a», «a y b», «a, b y c». */
-    public static function enumerar(array $partes): string
+    /** «a», «a y b», «a, b y c» (o «a, b o c», con `$conjuncion` «o», que es «u» antes de «o»: «Publicada u Oculta»). */
+    public static function enumerar(array $partes, string $conjuncion = 'y'): string
     {
         $partes = array_values($partes);
         $ultima = array_pop($partes);
+        if ($conjuncion === 'o' && preg_match('/^h?o/iu', (string) $ultima)) {
+            $conjuncion = 'u';
+        }
 
-        return $partes === [] ? (string) $ultima : implode(', ', $partes) . ' y ' . $ultima;
+        return $partes === [] ? (string) $ultima : implode(', ', $partes) . " {$conjuncion} " . $ultima;
     }
 
     private static function duracion(int $minutos): string

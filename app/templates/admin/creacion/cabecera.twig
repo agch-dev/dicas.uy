@@ -1,0 +1,52 @@
+{#
+  Cabecera de una Creación (frames «Admin – Creación (Datos)» y «Admin Mobile – Editar Creación»): «← Creaciones»,
+  la Portada, el nombre, el Código, el Estado y el último Cambio, «Ver en el sitio» (si está Oculta, que no se ve)
+  y «Guardar», y las pestañas Datos
+  e Historial. Recibe lo de CreacionesController::cabecera (con `creacion` null si es nueva), `pestana` (la activa)
+  y `titulo`. Guardar envía el formulario #creacion, que está solo en Datos.
+#}
+{% import 'admin/componentes.twig' as ui %}
+{% set publicada = creacion and creacion.estado == constant('App\\Catalogo::PUBLICADA') %}
+<header class="cabecera-creacion">
+  <a href="{{ base }}/admin/creaciones" class="hidden w-fit items-center gap-1.5 text-[13px] text-tinta-suave hover:text-tinta lg:flex">{{ icono('arrow-left') }}Creaciones</a>
+  <div class="flex items-center gap-4">
+    {% if creacion %}
+      {% if creacion.portada %}
+        <img src="{{ base }}/uploads/{{ creacion.portada }}-thumb.webp" alt="" class="portada-creacion hidden lg:block">
+      {% else %}
+        <span class="portada-creacion hidden bg-neutro-fondo lg:block"></span>
+      {% endif %}
+    {% endif %}
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      {% if creacion %}
+        <p class="text-xs text-tinta-suave lg:hidden">{{ creacion.codigo }}{{ principal ? ' · ' ~ principal }}</p>
+      {% endif %}
+      <h1 class="font-titulos text-2xl leading-tight lg:text-[30px] lg:font-medium">{{ titulo }}</h1>
+      {% if creacion %}
+        <p class="hidden items-center gap-2.5 text-[13px] text-tinta-suave lg:flex">
+          <span class="font-mono">{{ creacion.codigo }}</span>
+          {{ ui.pill(estados[creacion.estado]) }}
+          {% if ultimo_cambio %}<span>Último Cambio: {{ ultimo_cambio.fecha }} · {{ origenes[ultimo_cambio.origen] }}</span>{% endif %}
+        </p>
+      {% endif %}
+    </div>
+    <div class="hidden gap-3 lg:flex">
+      {# Una Oculta no se ve en el sitio: su link daría 404 #}
+      {% if publicada %}
+        <a href="{{ base }}/catalogo/producto/{{ creacion.slug }}" target="_blank" rel="noopener" class="boton boton-secundario boton-chico">{{ icono('external-link') }}Ver en el sitio</a>
+      {% elseif creacion %}
+        <span class="no-se-ve">{{ icono('eye-off') }}Oculta: no se ve en el sitio</span>
+      {% endif %}
+      {% if pestana == 'Datos' %}
+        <button form="creacion" class="boton boton-primario">Guardar</button>
+      {% endif %}
+    </div>
+  </div>
+  {% if creacion %}
+    {# El Historial es de #35: por ahora su pestaña lleva a un lugar vacío #}
+    {{ ui.pestanas([
+      { texto: 'Datos', href: base ~ '/admin/creaciones/' ~ creacion.id },
+      { texto: 'Historial · ' ~ cambios ~ (cambios == 1 ? ' Cambio' : ' Cambios'), href: base ~ '/admin/creaciones/' ~ creacion.id ~ '/historial' },
+    ], pestana == 'Datos' ? 'Datos' : 'Historial · ' ~ cambios ~ (cambios == 1 ? ' Cambio' : ' Cambios')) }}
+  {% endif %}
+</header>

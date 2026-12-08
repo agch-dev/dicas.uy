@@ -10,6 +10,18 @@ use PDO;
 /** Las Creaciones del Catálogo, sus Categorías y su Clasificación, para el sitio público y el admin. */
 final class Catalogo
 {
+    /** Los estados de una Creación (ver Vistas::ESTADOS) */
+    public const PUBLICADA = 'publicada';
+    public const OCULTA = 'oculta';
+
+    /**
+     * La Portada de la Creación `c`: su foto de menor posición (un Reel nunca es la Portada).
+     * Se usa como columna: «… AS portada».
+     */
+    public const PORTADA = "(SELECT m.archivo FROM medios m
+             WHERE m.creacion_id = c.id AND m.tipo = 'foto'
+             ORDER BY m.posicion, m.id LIMIT 1)";
+
     /** El slug de Oportunidades, que en el Catálogo va siempre última y con su propia bajada */
     public const OPORTUNIDADES = 'oportunidades';
 
@@ -24,10 +36,7 @@ final class Catalogo
      * Una Subcategoría oculta no sale en el Catálogo: la tarjeta muestra su Categoría.
      */
     private const LISTADO = "
-        SELECT c.*,
-            (SELECT m.archivo FROM medios m
-             WHERE m.creacion_id = c.id AND m.tipo = 'foto'
-             ORDER BY m.posicion, m.id LIMIT 1) AS portada,
+        SELECT c.*, " . self::PORTADA . " AS portada,
             cp.nombre AS categoria_principal, cp.slug AS categoria_principal_slug,
             sp.nombre AS subcategoria_principal, sp.slug AS subcategoria_principal_slug
         FROM creaciones c
@@ -124,6 +133,25 @@ final class Catalogo
     }
 
     /**
+     * Todos los lugares posibles de una Clasificación, en orden, por su clave: «categoría» o «categoría/subcategoría»
+     * (slugs). `texto` es «Accesorios › Collares» y `corto`, «Collares» (o el nombre de la Categoría sola).
+     *
+     * @return array<string, array{texto: string, corto: string}>
+     */
+    public function lugares(): array
+    {
+        $lugares = [];
+        foreach ($this->estructura() as $categoria) {
+            $lugares[$categoria['slug']] = ['texto' => $categoria['nombre'], 'corto' => $categoria['nombre']];
+            foreach ($categoria['subcategorias'] as $sub) {
+                $lugares["{$categoria['slug']}/{$sub['slug']}"] = ['texto' => "{$categoria['nombre']} › {$sub['nombre']}", 'corto' => $sub['nombre']];
+            }
+        }
+
+        return $lugares;
+    }
+
+    /**
      * Las Creaciones Publicadas de una Categoría (o de una de sus Subcategorías) en el orden fijo:
      * las Destacadas que la tienen como Clasificación principal, las demás que la tienen como principal
      * y las que la tienen como secundaria. Dentro de cada grupo, las más recientes primero.
@@ -185,7 +213,7 @@ final class Catalogo
     }
 
     /**
-     * La Creación con su `clasificacion` (en orden, la primera es la principal) y sus `medios`
+     * La Creación con su `portada`, su `clasificacion` (en orden, la primera es la principal) y sus `medios`
      * (primero las fotos y después los Reels). Null si no existe. Incluye las Ocultas.
      */
     public function porSlug(string $slug): ?array
@@ -197,6 +225,12 @@ final class Catalogo
     public function porCodigo(string $codigo): ?array
     {
         return $this->una('codigo', $codigo);
+    }
+
+    /** Como porSlug, buscando por id: el admin la encuentra así aunque cambie su Código. */
+    public function porId(int $id): ?array
+    {
+        return $this->una('id', (string) $id);
     }
 
     /**
@@ -307,7 +341,7 @@ final class Catalogo
 
     private function una(string $columna, string $valor): ?array
     {
-        $stmt = $this->db->prepare("SELECT * FROM creaciones WHERE {$columna} = ?");
+        $stmt = $this->db->prepare("SELECT c.*, " . self::PORTADA . " AS portada FROM creaciones c WHERE c.{$columna} = ?");
         $stmt->execute([$valor]);
         $creacion = $stmt->fetch();
 

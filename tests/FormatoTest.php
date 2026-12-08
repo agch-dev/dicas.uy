@@ -32,5 +32,7 @@ final class FormatoTest extends TestCase
         $this->assertSame('a', Formato::enumerar(['a']));
         $this->assertSame('a y b', Formato::enumerar(['a', 'b']));
         $this->assertSame('a, b y c', Formato::enumerar([2 => 'a', 5 => 'b', 9 => 'c']));
+        $this->assertSame('a, b o c', Formato::enumerar(['a', 'b', 'c'], 'o'));
+        $this->assertSame('Publicada u Oculta', Formato::enumerar(['Publicada', 'Oculta'], 'o'));
     }
 }

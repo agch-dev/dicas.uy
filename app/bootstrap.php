@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Admin\Navegacion;
+use App\Cambios;
 use App\Catalogo;
 use App\Categorias;
+use App\Creaciones;
 use App\Database;
 use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
@@ -67,6 +69,10 @@ $container->set(Navegacion::class, fn (Container $c) => new Navegacion(
 ));
 $container->set(CreacionesController::class, fn (Container $c) => new CreacionesController(
     $c->get(Twig::class),
+    $c->get(Creaciones::class),
+    $c->get(Catalogo::class),
+    $c->get(Cambios::class),
+    $c->get(Contenido::class),
     fn () => $c->get(Motor::class)->anteriores(),
 ));
 $container->set(Twig::class, fn (Container $c) => Vistas::crear(

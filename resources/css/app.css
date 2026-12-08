@@ -2244,3 +2244,398 @@
     color: var(--color-tinta-suave);
   }
 }
+
+/* Admin – Creaciones (admin/creaciones.twig, admin/creacion.twig y admin/creacion/*.twig). Valores de los frames
+   «Admin – Creaciones», «Admin – Creación (Datos)», «Admin Mobile – Creaciones» y «Admin Mobile – Editar Creación» */
+@layer components {
+  /* Búsqueda, chips y selectores, arriba del listado */
+  .filtros-creaciones {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    @variant lg {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+  }
+
+  .busqueda {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--color-blanco);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+
+    &:focus-within {
+      outline: 2px solid var(--color-acento);
+      outline-offset: -1px;
+    }
+
+    .icono {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      color: var(--color-tinta-suave);
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      font-size: 14px;
+      color: var(--color-tinta);
+      outline: none;
+
+      &::placeholder {
+        color: color-mix(in srgb, var(--color-tinta-suave) 60%, transparent);
+      }
+    }
+
+    @variant lg {
+      width: 340px;
+      padding: 9px 12px;
+    }
+  }
+
+  .chips {
+    display: flex;
+    gap: 6px;
+
+    @variant lg {
+      gap: 12px;
+    }
+  }
+
+  .selector {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    select {
+      appearance: none;
+      padding: 8px 32px 8px 12px;
+      border-radius: 8px;
+      background: var(--color-blanco);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+      font-size: 13px;
+      color: var(--color-tinta);
+      cursor: pointer;
+    }
+
+    .icono {
+      position: absolute;
+      right: 12px;
+      width: 14px;
+      height: 14px;
+      color: var(--color-tinta-suave);
+      pointer-events: none;
+    }
+
+    @variant max-lg {
+      flex: 1;
+
+      select {
+        width: 100%;
+        font-size: 12px;
+      }
+    }
+  }
+
+  /* Tabla de computadora: toda la fila lleva a la Creación (el link del nombre la cubre) */
+  .tabla-creaciones {
+    tr {
+      position: relative;
+    }
+
+    tbody tr:hover {
+      background: var(--color-admin-gris);
+    }
+
+    td:nth-child(3) {
+      font-size: 14px;
+      font-weight: 600;
+    }
+  }
+
+  .fila-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .destacada .icono {
+    width: 14px;
+    height: 14px;
+    color: var(--color-dorado);
+  }
+
+  .fotos {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+
+    &.sin-fotos {
+      color: var(--color-acento);
+    }
+  }
+
+  /* La Portada en chico, 3:4 */
+  .miniatura-creacion {
+    display: block;
+    flex: none;
+    width: 42px;
+    height: 56px;
+    border-radius: 6px;
+    object-fit: cover;
+
+    @variant max-lg {
+      border-radius: 5px;
+    }
+  }
+
+  /* Lista del celular, de borde a borde. Deja lugar abajo para el botón flotante */
+  .lista-creaciones {
+    margin: 0 -16px;
+    padding-bottom: 72px;
+    background: var(--color-blanco);
+  }
+
+  .fila-creacion {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+  }
+
+  .fila-creacion-nombre {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .iconos-estado {
+    display: flex;
+    gap: 6px;
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  .fila-creacion-flecha .icono {
+    width: 16px;
+    height: 16px;
+    color: color-mix(in srgb, var(--color-tinta-suave) 50%, transparent);
+  }
+
+  .boton-flotante {
+    position: fixed;
+    right: 14px;
+    bottom: 32px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-radius: 999px;
+    background: var(--color-acento);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--color-espresso) 25%, transparent);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-blanco);
+
+    .icono {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  /* Una Creación: cabecera propia (con la Portada y las pestañas) y el formulario en dos columnas */
+  .cabecera-creacion {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+
+    @variant max-lg {
+      gap: 12px;
+      margin: -14px -16px 0;
+      padding: 16px 16px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
+
+      .pestanas {
+        gap: 20px;
+        border-bottom: 0;
+      }
+
+      .pestana {
+        padding-bottom: 8px;
+      }
+    }
+  }
+
+  /* En lugar de «Ver en el sitio», para una Oculta */
+  .no-se-ve {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  .portada-creacion {
+    flex: none;
+    width: 48px;
+    height: 64px;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+
+  .form-creacion {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    @variant lg {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 24px;
+    }
+
+    @variant max-lg {
+      .campo > :is(input, textarea) {
+        padding: 10px 12px;
+        font-size: 15px;
+      }
+
+      .segmentado span {
+        padding-block: 8px;
+      }
+    }
+  }
+
+  /* «Destacada en …» con su interruptor: el checkbox está oculto y el label lo dibuja */
+  .campo-destacada {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    cursor: pointer;
+
+    > .icono {
+      width: 18px;
+      height: 18px;
+      color: var(--color-dorado);
+    }
+  }
+
+  .interruptor-destacada {
+    width: 40px;
+    height: 24px;
+    padding: 3px;
+
+    &::after {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .campo-destacada:has(input:checked) .interruptor {
+    background: var(--color-tinta);
+
+    &::after {
+      translate: 16px;
+    }
+  }
+
+  .campo-destacada:has(input:focus-visible) .interruptor {
+    outline: 2px solid var(--color-acento);
+    outline-offset: 2px;
+  }
+
+  .tarjeta-clasificacion {
+    @variant max-lg {
+      gap: 6px;
+      padding: 0;
+      border: 0;
+
+      .tarjeta-titulo {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--color-tinta-suave);
+      }
+    }
+  }
+
+  .lista-clasificacion {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .fila-clasificacion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--color-admin-gris);
+    font-size: 13px;
+
+    &.arrastrando {
+      opacity: 0.6;
+    }
+
+    @variant max-lg {
+      padding: 10px;
+      font-size: 14px;
+    }
+  }
+
+  /* «+ Agregar Clasificación»: un select que se ve como link */
+  .agregar-clasificacion select {
+    appearance: none;
+    width: fit-content;
+    max-width: 100%;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-acento);
+    cursor: pointer;
+
+    option {
+      font-weight: 400;
+      color: var(--color-tinta);
+    }
+  }
+}
+
+/* En el celular la pantalla de una Creación es blanca, sin tarjetas. Fuera de las capas: le gana a bg-admin-fondo del body */
+@media (width < 62rem) {
+  body:has(.cabecera-creacion) {
+    background: var(--color-blanco);
+  }
+}

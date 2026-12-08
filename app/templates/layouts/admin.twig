@@ -8,6 +8,7 @@
              a la derecha de la barra del celular (Guardar envía el formulario con ese id)
     acciones_solo_en_computadora (opcional) true si los botones de `acciones` no se ven en el celular: así el
              encabezado no queda vacío ahí (Creaciones, que en el celular importa desde el «⋯»)
+    bajada_solo_en_computadora (opcional) true si la `bajada` no va en el celular (Creaciones)
     encabezado (opcional) false si la pantalla dibuja su propio encabezado en `content`, con su h1
              (la Importación, que lleva cosas entre «← volver» y el título)
   y los bloques:
@@ -23,7 +24,7 @@
 {% set encabezado_extra %}{% block encabezado_extra %}{% endblock %}{% endset %}
 {% set modo_edicion = volver ?? false %}
 {# En el celular el título va en la barra; el encabezado se muestra si tiene algo más (o si es de edición, que no lleva título en la barra) #}
-{% set encabezado_en_celular = modo_edicion or (bajada ?? false) or (acciones|trim and not (acciones_solo_en_computadora ?? false)) or encabezado_inicio|trim or encabezado_extra|trim %}
+{% set encabezado_en_celular = modo_edicion or ((bajada ?? false) and not (bajada_solo_en_computadora ?? false)) or (acciones|trim and not (acciones_solo_en_computadora ?? false)) or encabezado_inicio|trim or encabezado_extra|trim %}
 <!doctype html>
 <html lang="es-UY">
 <head>
@@ -79,7 +80,7 @@
             {{ encabezado_inicio }}
             <div class="flex min-w-0 flex-1 flex-col gap-1">
               <h1 class="{{ modo_edicion ? '' : 'hidden lg:block ' }}font-titulos text-[26px] leading-tight font-medium lg:text-[32px]">{{ titulo }}</h1>
-              {% if bajada ?? false %}<p class="text-sm text-tinta-suave">{{ bajada }}</p>{% endif %}
+              {% if bajada ?? false %}<p class="{{ (bajada_solo_en_computadora ?? false) ? 'hidden lg:block ' }}text-sm text-tinta-suave">{{ bajada }}</p>{% endif %}
               {{ encabezado_extra }}
             </div>
           </div>

@@ -7,11 +7,13 @@ namespace Tests;
 use App\Admin\Navegacion;
 use App\Cambios;
 use App\Catalogo;
+use App\Creaciones;
 use App\Http\Controllers\CreacionesController;
 use App\Http\Controllers\ImportacionController;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
 use App\Importacion\VistaPrevia;
+use App\Landing\Contenido;
 use App\Settings;
 use App\Vistas;
 use DI\Container;
@@ -425,7 +427,15 @@ final class AdminImportacionTest extends BaseDeDatosTestCase
         $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => VistaPrevia::avisos($this->motor)));
         $container->set(Motor::class, $this->motor);
         $container->set(Takeout::class, $this->takeout);
-        $container->set(CreacionesController::class, new CreacionesController($twig, fn () => $this->motor->anteriores()));
+        $cambios = new Cambios($this->db);
+        $container->set(CreacionesController::class, new CreacionesController(
+            $twig,
+            new Creaciones($this->db, $this->catalogo, $cambios),
+            $this->catalogo,
+            $cambios,
+            new Contenido(fn () => $this->db, sys_get_temp_dir() . '/no-existe.php'),
+            fn () => $this->motor->anteriores(),
+        ));
 
         AppFactory::setContainer($container);
         $app = AppFactory::create();
