@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Cambios;
 use App\Catalogo;
+use App\Creaciones;
 use App\Importacion\Gancho;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
@@ -300,6 +301,24 @@ final class TakeoutTest extends BaseDeDatosTestCase
         $this->assertSame([$a1], array_column($this->catalogo->porCodigo('ACC-001')['medios'], 'archivo'));
         $this->assertFileExists("{$this->dir}/uploads/{$a1}.webp");
         $this->assertCount(2, glob("{$this->dir}/uploads/*"), 'La foto que no se tomó no queda en uploads.');
+    }
+
+    public function testDespuesDeReordenarEnElAdminUnTakeoutConOtroOrdenEsUnaDiscrepanciaYNoVuelveASubirLasFotos(): void
+    {
+        $this->importar(['ACC-001' => [$this->foto('a1'), $this->foto('a2'), $this->foto('a3')]]);
+        $creacion = $this->catalogo->porCodigo('ACC-001');
+        [$a1, $a2, $a3] = array_column($creacion['medios'], 'archivo');
+        (new Creaciones($this->db, $this->catalogo, new Cambios($this->db)))->guardarMedios($creacion['id'], [$a1, $a2, $a3], [$a3, $a1, $a2], [], 'Admin');
+
+        $this->assertSame([self::hash('a3'), self::hash('a1'), self::hash('a2')], $this->takeout->hashes()['ACC-001'], 'El script no las vuelve a subir.');
+        // En el álbum también se reordenaron, distinto que en el admin
+        $id = $this->abrir();
+        $this->subir($id, 'ACC-001', [$this->foto('a2', conArchivos: false), $this->foto('a1', conArchivos: false), $this->foto('a3', conArchivos: false)]);
+        $this->pedir('POST', self::API . "/{$id}/cerrar");
+
+        $this->assertSame('discrepancia', $this->motor->importacion($id)['vista_previa']['creaciones']['ACC-001']['tipo']);
+        $this->motor->aplicar($id, ['ACC-001']);
+        $this->assertSame([$a3, $a1, $a2], array_column($this->catalogo->porCodigo('ACC-001')['medios'], 'archivo'), 'Sin elegir el álbum, queda el orden del admin.');
     }
 
     public function testNoSeSubeAUnaImportacionQueNoEstaPendienteYNoQuedaNadaEscrito(): void
