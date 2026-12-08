@@ -56,6 +56,25 @@ Los archivos nuevos esperan en `app/var/takeout/<id>/` hasta que el admin aplica
 
 `config.php` necesita la clave `takeoutToken` (ver `config.example.php`): un `config.php` local anterior no arranca sin ella.
 
+### Script de la Importación de fotos
+
+`app/bin/importar-takeout.php` corre en la computadora, no en el servidor ni en Docker: lee la carpeta descomprimida del Takeout (la que tiene `Google Fotos`, o su carpeta `Takeout/`), procesa solo lo que el servidor no tiene y sube cada Creación a la API de arriba. Al final cierra la Importación, que queda para revisar y aplicar en el admin.
+
+Necesita PHP 8.4 o más con `gd` (con WebP), `exif` y `curl`, `ffmpeg` y `ffprobe` (en macOS: `brew install php ffmpeg`) y las dependencias instaladas (`composer install`, o el de Docker, que escribe la misma `app/vendor/`).
+
+```sh
+# Solo lee, valida e informa: no contacta al servidor ni procesa nada
+php app/bin/importar-takeout.php --simular ~/Descargas/Takeout
+
+# Contra el Docker local (token de config.example.php)
+TAKEOUT_URL=http://localhost:8080 TAKEOUT_TOKEN=dev-takeout php app/bin/importar-takeout.php ~/Descargas/Takeout
+```
+
+- Solo cuentan los álbumes `CAT_<Código>` y, en ellos, los archivos con `f<n>` (foto) o `r<n>` (Reel) en la descripción. Un índice repetido o un álbum sin archivos con descripción dejan esa Creación sin tocar, con el error en el informe.
+- Si el álbum trae la versión editada en Google Photos de una foto (`…-editado.jpg`), se usa esa. Las HEIC se pasan a JPG con `sips` (macOS) o `ffmpeg`.
+- Fotos: WebP de 1600 px y miniatura 3:4 de 600×800. Reels: 720p por debajo de 15 MB, con póster; el que no entra se saltea con un aviso.
+- Una Creación que no entra en un pedido (64 MB o 100 archivos) se sube en varios.
+
 ## Estructura
 
 ```
