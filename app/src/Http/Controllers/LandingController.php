@@ -9,6 +9,7 @@ use App\Landing\Contenido;
 use App\Landing\DatosEstructurados;
 use App\Landing\Feria;
 use App\Landing\SinContenido;
+use App\Landing\Validacion;
 use App\Sitio;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -34,12 +35,16 @@ final class LandingController
         $feria = new Feria($documento['feria'], $this->sitio);
         $modo = $this->modo($request, $documento['modo']);
         $ahora = new \DateTimeImmutable();
-        $conFeria = $feria->hayFeria($modo, $ahora);
+        // Sin Feria, la Feria puede no estar completa: la vista previa con Feria se ve sin ella, con un aviso
+        $hayFeria = $feria->hayFeria($modo, $ahora);
+        $feriaIncompleta = $hayFeria && !Validacion::feriaCompleta($documento);
+        $conFeria = $hayFeria && !$feriaIncompleta;
 
         return $this->view->render($response, 'landing/index.twig', [
             'contenido' => $documento,
             'con_feria' => $conFeria,
-            'menu_feria' => $feria->menuHoy($modo, $ahora),
+            'menu_feria' => $conFeria ? $feria->menu() : null,
+            'feria_incompleta' => $feriaIncompleta,
             'og_image' => DatosEstructurados::imagenJpg($this->sitio, $conFeria ? $feria->folleto() : $documento['sitio']['foto_compartir']),
             'json_ld' => DatosEstructurados::json($this->sitio, $documento, $conFeria ? $feria : null),
             'feria' => $feria,

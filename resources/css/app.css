@@ -873,6 +873,12 @@
         color: var(--color-acento);
         text-decoration: underline wavy;
       }
+
+      /* Vacío: Safari igual muestra la fecha o la hora de hoy, que no tiene que parecer cargada */
+      &.vacio {
+        opacity: 0.4;
+        text-decoration: none;
+      }
     }
 
     button {

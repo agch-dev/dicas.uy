@@ -20,13 +20,16 @@ final class FeriaController
 
     /**
      * El .ics del botón «Agendar»: sale aunque la Feria ya haya pasado o la landing esté sin Feria.
-     * Sin contenido todavía no hay Feria: 404.
+     * Sin contenido todavía no hay Feria: 404. Tampoco sin días (con el modo `sin feria` pueden no estar).
      */
     public function calendario(Request $request, Response $response): Response
     {
         try {
             $feria = $this->contenido->documento()['feria'];
         } catch (SinContenido) {
+            throw new HttpNotFoundException($request);
+        }
+        if ($feria['dias'] === []) {
             throw new HttpNotFoundException($request);
         }
         $calendario = new Calendario($feria, $this->sitio);

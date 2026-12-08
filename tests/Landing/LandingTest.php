@@ -304,6 +304,42 @@ final class LandingTest extends TestCase
         $this->assertMatchesRegularExpression('#</h1>.*La Feria vuelve en noviembre.*id="creaciones".*id="contacto"#s', $sinFeria);
     }
 
+    public function testSinFeriaConLaFeriaSinCompletarLaLandingSeVeSinFeria(): void
+    {
+        [$status, $html] = $this->get('/', self::feriaVacia());
+
+        $this->assertSame(200, $status);
+        $this->assertStringNotContainsString('id="feria"', $html);
+        $this->assertStringContainsString('La Feria vuelve en noviembre.', $html);
+        $this->assertSame(['@context' => 'https://schema.org', '@graph' => [self::NEGOCIO]], $this->jsonLd($html));
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#contacto' => 'Contacto']), $this->menu($html));
+    }
+
+    public function testLaVistaPreviaConFeriaSinLaFeriaCompletaAvisaYMuestraLaLandingSinFeria(): void
+    {
+        [$status, $html] = $this->get('/?modo=feria', self::feriaVacia(), admin: true);
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('La Feria no está completa: la vista previa se muestra sin Feria.', $html);
+        $this->assertStringNotContainsString('id="feria"', $html);
+        $this->assertSame(['@context' => 'https://schema.org', '@graph' => [self::NEGOCIO]], $this->jsonLd($html));
+    }
+
+    public function testLaVistaPreviaConFeriaCompletaNoAvisa(): void
+    {
+        [, $html] = $this->get('/?modo=feria', ['modo' => 'sin feria'], admin: true);
+
+        $this->assertStringNotContainsString('La Feria no está completa', $html);
+    }
+
+    /** Los cambios al documento para dejar la Feria sin completar, con el modo `sin feria` */
+    private static function feriaVacia(): array
+    {
+        $documento = DocumentoDePrueba::conFeriaVacia();
+
+        return ['modo' => 'sin feria', 'feria' => $documento['feria'], 'portada_feria' => $documento['portada_feria']];
+    }
+
     private const NEGOCIO = [
         '@type' => 'LocalBusiness',
         '@id' => 'https://dicas.uy/#dicas',

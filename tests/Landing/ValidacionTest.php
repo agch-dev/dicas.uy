@@ -172,4 +172,57 @@ final class ValidacionTest extends TestCase
             Validacion::errores($documento, categorias: ['accesorios', 'flores']),
         );
     }
+
+    public function testSinFeriaLaFeriaPuedeQuedarVacia(): void
+    {
+        $documento = DocumentoDePrueba::conFeriaVacia('sin feria');
+
+        $this->assertSame([], Validacion::errores($documento));
+        unset($documento['feria'], $documento['portada_feria']);
+        $this->assertSame([], Validacion::errores($documento));
+    }
+
+    public function testEnAutoLaFeriaVaciaTieneLosErroresDeSiempre(): void
+    {
+        $this->assertSame([
+            'feria.titulo' => 'Obligatorio.',
+            'feria.dias' => 'Tiene que haber al menos 1.',
+            'feria.calle' => 'Obligatorio.',
+            'feria.barrio' => 'Obligatorio.',
+            'feria.folleto' => 'Obligatorio.',
+            'feria.folleto_texto' => 'Obligatorio.',
+            'feria.antetitulo' => 'Obligatorio.',
+            'feria.extras' => 'Tiene que haber entre 1 y 4.',
+            'portada_feria.titulo' => 'Obligatorio.',
+            'portada_feria.bajada' => 'Obligatorio.',
+        ], Validacion::errores(DocumentoDePrueba::conFeriaVacia('auto')));
+    }
+
+    public function testSinFeriaLoQueSeCompletaDeLaFeriaSeValida(): void
+    {
+        $documento = DocumentoDePrueba::conFeriaVacia('sin feria');
+        $documento['feria']['dias'] = [
+            ['fecha' => '2026-11-21', 'abre' => '', 'cierra' => '25:00'],
+            ['fecha' => '2026-11-20', 'abre' => '11:00', 'cierra' => '20:00'],
+        ];
+        $documento['feria']['extras'] = [['icono' => 'gift', 'titulo' => 'Sorteo', 'texto' => '']];
+
+        $this->assertSame([
+            'feria.dias.0.abre' => 'Falta la hora.',
+            'feria.dias.0.cierra' => 'Hora inválida (HH:MM).',
+            'feria.extras.0.texto' => 'Obligatorio.',
+            'feria.dias.1.fecha' => 'Tiene que ser posterior al día anterior.',
+        ], Validacion::errores($documento));
+    }
+
+    public function testAUnDiaLeFaltanLaFechaOLaHora(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['feria']['dias'][0] = ['fecha' => '', 'abre' => '', 'cierra' => '20:00'];
+
+        $this->assertSame([
+            'feria.dias.0.fecha' => 'Falta la fecha.',
+            'feria.dias.0.abre' => 'Falta la hora.',
+        ], Validacion::errores($documento));
+    }
 }

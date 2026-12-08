@@ -21,6 +21,10 @@
 {% endblock %}
 
 {% block content %}
+  {# Solo en la vista previa con Feria del admin (ver LandingController) #}
+  {% if feria_incompleta %}
+    <p role="status" class="bg-tinta px-6 py-3 text-center text-[14px] text-crema">La Feria no está completa: la vista previa se muestra sin Feria.</p>
+  {% endif %}
   {% include 'landing/portada.twig' %}
   {% if not con_feria %}
     {% include 'landing/aviso-feria.twig' %}

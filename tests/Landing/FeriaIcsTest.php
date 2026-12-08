@@ -54,6 +54,13 @@ final class FeriaIcsTest extends TestCase
         $this->assertStringContainsString("UID:feria-20201120@dicas.uy\r\n", (string) $response->getBody());
     }
 
+    public function testSinDiasNoHayCalendario(): void
+    {
+        $response = $this->get(DocumentoDePrueba::conFeriaVacia());
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
     private function get(array $documento): \Psr\Http\Message\ResponseInterface
     {
         file_put_contents($this->snapshot, '<?php return ' . var_export($documento, true) . ';');
