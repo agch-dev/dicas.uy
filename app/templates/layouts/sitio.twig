@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es-UY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ sitio.titulo }}{% endblock %}</title>
+  {% block meta %}{% endblock %}
+  <link rel="icon" href="{{ base }}/favicon.ico">
+  <meta name="theme-color" content="#D6B36F">
+  <link rel="stylesheet" href="{{ base }}/assets/app.css">
+  {# Alpine solo en las páginas que lo usan: el resto no carga JS #}
+  {% block scripts %}{% endblock %}
+</head>
+<body class="sitio flex min-h-screen flex-col bg-crema font-texto text-tinta antialiased">
+  {% include 'sitio/menu.twig' %}
+  {% include 'sitio/arpillera.twig' %}
+
+  <main class="flex-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% include 'sitio/arpillera.twig' %}
+  {% include 'sitio/pie.twig' %}
+</body>
+</html>

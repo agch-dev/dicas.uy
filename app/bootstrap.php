@@ -6,6 +6,8 @@ use App\Database;
 use App\Images\ImageStore;
 use App\Migrator;
 use App\Settings;
+use App\Sitio;
+use App\Vistas;
 use DI\Container;
 use Slim\App;
 use Slim\Factory\AppFactory;
@@ -24,15 +26,11 @@ $container->set(Settings::class, $settings);
 $container->set(PDO::class, fn () => Database::connect($settings->db));
 $container->set(Migrator::class, fn (Container $c) => new Migrator($c->get(PDO::class), __DIR__ . '/migrations'));
 $container->set(ImageStore::class, fn () => new ImageStore($publicDir . '/uploads'));
-$container->set(Twig::class, function () use ($settings, $basePath) {
-    $twig = Twig::create(__DIR__ . '/templates', [
-        'cache' => $settings->debug ? false : __DIR__ . '/cache/twig',
-        'auto_reload' => true,
-    ]);
-    $twig->getEnvironment()->addGlobal('base', $basePath);
-
-    return $twig;
-});
+$container->set(Twig::class, fn () => Vistas::crear(
+    Sitio::load(__DIR__ . '/sitio.php'),
+    $basePath,
+    $settings->debug ? false : __DIR__ . '/cache/twig',
+));
 
 AppFactory::setContainer($container);
 $app = AppFactory::create();

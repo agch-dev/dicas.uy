@@ -1,0 +1,38 @@
+{# Menú como el de dicas.uy: los links van a las secciones de la landing #}
+{% set links = [
+  { texto: 'Creaciones', href: base ~ '/#creaciones' },
+  { texto: 'Contacto', href: base ~ '/#contacto' },
+] %}
+<header class="bg-dorado">
+  {# Computadora #}
+  <div class="hidden items-center gap-10 px-(--margen) py-6 lg:flex">
+    <nav class="flex flex-1 items-center gap-[clamp(24px,2.8vw,40px)] text-[17px] font-medium whitespace-nowrap" aria-label="Secciones">
+      {% for link in links %}
+        <a href="{{ link.href }}" class="underline-offset-4 hover:underline">{{ link.texto }}</a>
+      {% endfor %}
+    </nav>
+    <a href="{{ base }}/" class="rounded-full">
+      <img src="{{ base }}/LogoDicas_blanco.png" alt="{{ sitio.nombre }}" width="148" height="148" class="block rounded-full shadow-[0_10px_28px_color-mix(in_srgb,var(--color-espresso)_20%,transparent)]">
+    </a>
+    <div class="flex flex-1 items-center justify-end gap-[clamp(20px,2vw,28px)] font-medium whitespace-nowrap">
+      <a href="{{ sitio.instagramUrl }}" target="_blank" rel="noopener" class="flex items-center gap-2 underline-offset-4 hover:underline">{{ icono('brand-instagram') }}@{{ sitio.instagram }}</a>
+      <a href="{{ sitio.whatsappUrl }}" target="_blank" rel="noopener" class="flex items-center gap-2 underline-offset-4 hover:underline">{{ icono('brand-whatsapp') }}{{ sitio.telefonoVisible }}</a>
+    </div>
+  </div>
+
+  {# Celular y tablet #}
+  <div class="px-5 pt-[18px] pb-4 lg:hidden">
+    <div class="mb-3.5 flex items-center justify-between">
+      <a href="{{ sitio.instagramUrl }}" target="_blank" rel="noopener" aria-label="Instagram @{{ sitio.instagram }}" class="boton-redondo">{{ icono('brand-instagram') }}</a>
+      <a href="{{ base }}/" class="rounded-full">
+        <img src="{{ base }}/LogoDicas_blanco.png" alt="{{ sitio.nombre }}" width="88" height="88" class="block rounded-full shadow-[0_6px_16px_color-mix(in_srgb,var(--color-espresso)_20%,transparent)]">
+      </a>
+      <a href="{{ sitio.whatsappUrl }}" target="_blank" rel="noopener" aria-label="WhatsApp {{ sitio.telefonoVisible }}" class="boton-redondo">{{ icono('brand-whatsapp') }}</a>
+    </div>
+    <nav class="flex justify-center gap-7 border-t border-tinta/15 pt-2.5 text-[15px] font-medium" aria-label="Secciones">
+      {% for link in links %}
+        <a href="{{ link.href }}">{{ link.texto }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</header>

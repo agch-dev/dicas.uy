@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\MigrateController;
 use App\Http\Middleware\CsrfMiddleware;
 use App\Http\Middleware\RequireAdmin;
@@ -12,6 +13,9 @@ use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
 
 return function (App $app): void {
+    // Sitio público
+    $app->get('/catalogo', [CatalogoController::class, 'index']);
+
     // Admin (los middleware corren de abajo hacia arriba: sesión → CSRF → login)
     $app->group('/admin', function (RouteCollectorProxy $admin) {
         $admin->get('/login', [AuthController::class, 'showLogin']);

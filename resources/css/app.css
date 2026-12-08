@@ -2,11 +2,131 @@
 
 @source "../../app/templates";
 
-/* Identidad visual: cambiando estos tokens cambia todo el sitio */
+/* Identidad visual de DICAS (la de css/landing.css de dicas.uy): cambiando estos tokens cambia todo el sitio */
 @theme {
-  --color-brand: oklch(0.45 0.12 30);
-  --color-brand-dark: oklch(0.37 0.11 30);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-dorado: #D6B36F;        /* menú, pie, recuadro "Dónde" */
+  --color-dorado-suave: #EFDDB4;  /* etiqueta de la portada, franja de aviso */
+  --color-crema: #FBF6EC;         /* fondo general y paneles */
+  --color-papel: #F4EADA;         /* recuadro de horarios, círculos de íconos */
+  --color-tinta: #2F261D;         /* texto principal */
+  --color-tinta-suave: #6B5D4D;   /* texto secundario */
+  --color-acento: #A8402B;        /* botones, letra a mano, íconos, foco */
+  --color-acento-hover: #8F3523;
+  --color-polaroid: #FFFDF8;
+  --color-linea: color-mix(in srgb, var(--color-tinta) 12%, transparent);
+  --color-espresso: #2A2119;      /* admin */
+
+  --font-titulos: "Fraunces", Georgia, serif;
+  --font-texto: "DM Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mano: "Caveat", "Comic Sans MS", cursive;
+
+  --shadow-panel: 0 24px 60px color-mix(in srgb, var(--color-espresso) 25%, transparent);
+
+  /* Ancho máximo del contenido: max-w-sitio */
+  --container-sitio: 1280px;
+
+  /* Un solo corte en todo el sitio, como el de dicas.uy */
+  --breakpoint-lg: 62rem;
+}
+
+/* Fuentes servidas desde la app (subconjunto latin de Google Fonts, licencia OFL): nada de pedidos a terceros */
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("fonts/fraunces.woff2") format("woff2"); /* variable: opsz 9–144, wght 400–500 */
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("fonts/dm-sans.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Caveat";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/caveat.woff2") format("woff2");
+}
+
+@layer base {
+  :root {
+    /* Margen a los costados del contenido */
+    --margen: 20px;
+
+    /* Textura de arpillera: se repite sin cortes y se muestra siempre al
+       mismo tamaño, para que la trama se vea igual en toda la página */
+    --arpillera: url("arpillera-textura.jpg") center / 2000px auto;
+
+    @variant lg {
+      --margen: clamp(40px, 5.5vw, 80px);
+    }
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    line-height: 1.5;
+  }
+
+  /* Solo en el sitio público (layouts/sitio.twig): el admin tiene sus propios títulos */
+  .sitio :where(h1, h2, h3) {
+    font-family: var(--font-titulos);
+    font-weight: 500;
+  }
+
+  a:focus-visible {
+    outline: 2px solid var(--color-acento);
+    outline-offset: 3px;
+  }
+
+  /* Que el menú no tape el título al saltar a una sección */
+  section[id] {
+    scroll-margin-top: 16px;
+  }
+}
+
+@layer components {
+  /* Íconos de icono(): toman el color del texto */
+  .icono {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+  }
+
+  .boton-redondo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-tinta) 25%, transparent);
+
+    .icono {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  /* Tira de arpillera bajo el menú y sobre el pie */
+  .tira-arpillera {
+    height: 18px;
+    background: var(--arpillera);
+  }
+
+  /* Fondo de arpillera con un velo dorado, detrás de los paneles */
+  .fondo-arpillera {
+    --velo-dorado: color-mix(in srgb, var(--color-dorado) 15%, transparent);
+    background:
+      linear-gradient(var(--velo-dorado), var(--velo-dorado)),
+      var(--arpillera);
+  }
 }
 
 /* Alpine: oculta los elementos con x-cloak hasta que arranca */
