@@ -6,12 +6,15 @@ namespace Tests;
 
 use App\Admin\Mensajes;
 use App\Admin\Navegacion;
+use App\Categorias;
+use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
 use App\Images\ImageStore;
 use App\Landing\Contenido;
 use App\Settings;
 use App\Vistas;
 use DI\Container;
+use PDO;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
@@ -61,7 +64,7 @@ final class AdminTest extends TestCase
     public function testLaSidebarResaltaLaPantallaQueSeEstaViendo(): void
     {
         $creaciones = $this->sidebar($this->get('/admin/creaciones')[1]);
-        $categorias = $this->sidebar($this->get('/admin/categorias')[1]);
+        $categorias = $this->sidebar($this->get('/admin/categorias/nueva')[1]);
         $contenido = $this->sidebar($this->get('/admin/contenido')[1]);
 
         $this->assertSame(['Creaciones', 'Categorías', 'Contenido del sitio'], $this->textos($creaciones));
@@ -73,7 +76,7 @@ final class AdminTest extends TestCase
 
     public function testSinImportacionPendienteCreacionesMuestraElTotal(): void
     {
-        [, $html] = $this->get('/admin/categorias');
+        [, $html] = $this->get('/admin/creaciones');
 
         $this->assertStringContainsString('<span class="nota-nav">156</span>', $html);
         $this->assertStringNotContainsString('pendiente', $html);
@@ -83,7 +86,7 @@ final class AdminTest extends TestCase
     {
         $this->importacionPendiente = true;
 
-        [, $html] = $this->get('/admin/categorias');
+        [, $html] = $this->get('/admin/creaciones');
 
         // Una vez en la sidebar y otra en el panel del celular
         $this->assertSame(2, substr_count($html, '<span class="nota-nav aviso">1 pendiente</span>'));
@@ -102,7 +105,7 @@ final class AdminTest extends TestCase
 
     public function testLaBarraDelCelularLlevaElTituloDeLaPantallaYElMenu(): void
     {
-        [, $html] = $this->get('/admin/categorias');
+        [, $html] = $this->get('/admin/creaciones');
 
         $this->assertStringContainsString('popovertarget="menu-admin"', $html);
         $this->assertStringContainsString('<nav id="menu-admin" popover', $html);
@@ -111,18 +114,18 @@ final class AdminTest extends TestCase
 
     public function testHayUnSoloH1PorAncho(): void
     {
-        [, $html] = $this->get('/admin/categorias');
+        [, $html] = $this->get('/admin/creaciones');
 
         // En el celular, el de la barra (que no se ve en computadora); en computadora, el del encabezado
         $this->assertSame(2, substr_count($html, '<h1'));
-        $this->assertStringContainsString('<h1 class="barra-titulo">Categorías</h1>', $html);
+        $this->assertStringContainsString('<h1 class="barra-titulo">Creaciones</h1>', $html);
         $this->assertMatchesRegularExpression('#<header class="barra[^"]*lg:hidden[^"]*">.*<h1 class="barra-titulo">#s', $html);
-        $this->assertMatchesRegularExpression('#<h1 class="hidden lg:block [^"]*">Categorías</h1>#', $html);
+        $this->assertMatchesRegularExpression('#<h1 class="hidden lg:block [^"]*">Creaciones</h1>#', $html);
     }
 
     public function testElMenuDelCelularSeDistingueDeLaSidebarYEnfocaElPrimerItem(): void
     {
-        [, $html] = $this->get('/admin/categorias');
+        [, $html] = $this->get('/admin/contenido');
 
         $this->assertStringContainsString('<nav aria-label="Navegación del admin">', $html);
         $this->assertStringContainsString('<nav id="menu-admin" popover class="panel-nav" aria-label="Menú del admin">', $html);
@@ -200,7 +203,7 @@ final class AdminTest extends TestCase
     {
         Mensajes::error('No se pudo guardar.');
 
-        [, $html] = $this->get('/admin/categorias');
+        [, $html] = $this->get('/admin/creaciones');
 
         $this->assertStringContainsString('<div class="mensaje error" role="alert">', $html);
         $this->assertStringContainsString('No se pudo guardar.', $html);
@@ -263,6 +266,13 @@ final class AdminTest extends TestCase
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
         $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionPendiente));
         $container->set(ContenidoController::class, fn () => $this->contenidoController($container->get(Twig::class)));
+        // Solo se pide la Categoría nueva, que no toca la base
+        $container->set(CategoriasController::class, fn () => new CategoriasController(
+            $container->get(Twig::class),
+            new Categorias(new PDO('sqlite::memory:')),
+            new ImageStore(sys_get_temp_dir()),
+            new Contenido(fn () => throw new \LogicException('sin base'), sys_get_temp_dir() . '/no-existe.php'),
+        ));
 
         AppFactory::setContainer($container);
         $app = AppFactory::create();

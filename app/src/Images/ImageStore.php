@@ -13,6 +13,9 @@ use Psr\Http\Message\UploadedFileInterface;
  *   {nombre}-thumb.webp  cuadrada, para la grilla
  * Las imágenes de la landing usan solo la grande (storeLarge), y el folleto y la foto para compartir
  * también en {nombre}.jpg, porque og:image no siempre acepta WebP.
+ * Un recorte (storeRecorte, la imagen 5:2 de una Categoría) no tiene miniatura cuadrada:
+ *   {nombre}.webp        hasta 1600 de ancho
+ *   {nombre}-chica.webp  hasta 800 de ancho, para el celular
  */
 final class ImageStore
 {
@@ -21,6 +24,7 @@ final class ImageStore
     public const LARGE_QUALITY = 80;
     public const THUMB_QUALITY = 75;
     private const THUMB_SIZE = 600;
+    private const RECORTE_CHICO = 800;
 
     /** Más que esto no se decodifica: una imagen chica en bytes puede pedirle a GD gigas de memoria */
     public const MAX_PIXELS = 40_000_000;
@@ -68,11 +72,7 @@ final class ImageStore
      */
     public function storeLarge(string $original, bool $withJpg = false): string
     {
-        $tamano = @getimagesizefromstring($original);
-        if ($tamano !== false && $tamano[0] * $tamano[1] > self::MAX_PIXELS) {
-            throw new ImagenDemasiadoGrande("La imagen tiene {$tamano[0]} × {$tamano[1]} píxeles");
-        }
-
+        $this->revisarTamano($original);
         $name = bin2hex(random_bytes(8));
 
         try {
@@ -90,16 +90,66 @@ final class ImageStore
         return $name;
     }
 
+    /**
+     * Un recorte de proporción fija (la imagen de una Categoría): {nombre}.webp (hasta 1600 de ancho, no se agranda)
+     * y {nombre}-chica.webp (hasta 800). Si algo falla a mitad de camino, no deja archivos.
+     * @param float $proporcion ancho sobre alto del recorte
+     * @param ?array{x: mixed, y: mixed, ancho: mixed} $recorte la esquina y el ancho del recuadro, como fracción
+     *        del ancho y del alto de la imagen (ya girada según su EXIF). Si falta o no sirve, se recorta al centro;
+     *        si se sale de la imagen, se acomoda adentro.
+     * @throws ImagenDemasiadoGrande si tiene más de MAX_PIXELS
+     * @throws \Intervention\Image\Exceptions\DecoderException si no es una imagen
+     */
+    public function storeRecorte(string $original, ?array $recorte, float $proporcion): string
+    {
+        $this->revisarTamano($original);
+        $name = bin2hex(random_bytes(8));
+
+        try {
+            $image = $this->manager->read($original);
+            [$ancho, $alto] = [$image->width(), $image->height()];
+            $w = (int) min($ancho, floor($alto * $proporcion));
+            $valido = is_array($recorte) && is_numeric($recorte['x'] ?? null) && is_numeric($recorte['y'] ?? null)
+                && is_numeric($recorte['ancho'] ?? null) && $recorte['ancho'] > 0;
+            if ($valido) {
+                $w = (int) max(1, min($w, round($recorte['ancho'] * $ancho)));
+            }
+            $h = (int) max(1, round($w / $proporcion));
+            $x = $valido ? (int) round($recorte['x'] * $ancho) : intdiv($ancho - $w, 2);
+            $y = $valido ? (int) round($recorte['y'] * $alto) : intdiv($alto - $h, 2);
+            $x = max(0, min($x, $ancho - $w));
+            $y = max(0, min($y, $alto - $h));
+
+            $image->crop($w, $h, $x, $y)->scaleDown(width: self::LARGE_SIZE);
+            $image->toWebp(quality: self::LARGE_QUALITY)->save("{$this->dir}/{$name}.webp");
+            $image->scaleDown(width: self::RECORTE_CHICO)->toWebp(quality: self::THUMB_QUALITY)->save("{$this->dir}/{$name}-chica.webp");
+        } catch (\Throwable $e) {
+            $this->delete($name);
+            throw $e;
+        }
+
+        return $name;
+    }
+
     /** Si hay una imagen guardada con ese nombre base (los nombres que no podría haber devuelto storeLarge, no) */
     public function exists(string $name): bool
     {
         return preg_match('/^[A-Za-z0-9_-]+$/', $name) === 1 && is_file("{$this->dir}/{$name}.webp");
     }
 
-    /** Borra todas las versiones de un nombre base, también las de un Reel del Takeout ({nombre}.mp4 y {nombre}-poster.webp). */
+    /** @throws ImagenDemasiadoGrande si tiene más de MAX_PIXELS (se mira la cabecera, sin decodificarla) */
+    private function revisarTamano(string $original): void
+    {
+        $tamano = @getimagesizefromstring($original);
+        if ($tamano !== false && $tamano[0] * $tamano[1] > self::MAX_PIXELS) {
+            throw new ImagenDemasiadoGrande("La imagen tiene {$tamano[0]} × {$tamano[1]} píxeles");
+        }
+    }
+
+    /** Borra todas las versiones de un nombre base: también las de un recorte ({nombre}-chica.webp) y las de un Reel del Takeout ({nombre}.mp4 y {nombre}-poster.webp). */
     public function delete(string $name): void
     {
-        foreach (["{$name}.webp", "{$name}-thumb.webp", "{$name}.jpg", "{$name}.mp4", "{$name}-poster.webp"] as $file) {
+        foreach (["{$name}.webp", "{$name}-thumb.webp", "{$name}-chica.webp", "{$name}.jpg", "{$name}.mp4", "{$name}-poster.webp"] as $file) {
             if (is_file("{$this->dir}/{$file}")) {
                 unlink("{$this->dir}/{$file}");
             }

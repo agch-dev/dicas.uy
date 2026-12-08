@@ -10,13 +10,19 @@ use PDO;
 /** Las Creaciones del Catálogo, sus Categorías y su Clasificación, para el sitio público y el admin. */
 final class Catalogo
 {
+    /** El slug de Oportunidades, que en el Catálogo va siempre última y con su propia bajada */
+    public const OPORTUNIDADES = 'oportunidades';
+
     /** Las columnas de `creaciones` que se cargan a mano o por Importación (el slug se genera). */
     public const CAMPOS = [
         'codigo', 'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
         'estado', 'disponibilidad', 'destacada',
     ];
 
-    /** Lo que necesita la tarjeta de cada Creación en una lista: sus datos, su Portada y su Clasificación principal. */
+    /**
+     * Lo que necesita la tarjeta de cada Creación en una lista: sus datos, su Portada y su Clasificación principal.
+     * Una Subcategoría oculta no sale en el Catálogo: la tarjeta muestra su Categoría.
+     */
     private const LISTADO = "
         SELECT c.*,
             (SELECT m.archivo FROM medios m
@@ -27,7 +33,7 @@ final class Catalogo
         FROM creaciones c
         JOIN clasificaciones principal ON principal.creacion_id = c.id AND principal.posicion = 0
         JOIN categorias cp ON cp.id = principal.categoria_id
-        LEFT JOIN subcategorias sp ON sp.id = principal.subcategoria_id";
+        LEFT JOIN subcategorias sp ON sp.id = principal.subcategoria_id AND sp.visible";
 
     /**
      * Se suma a LISTADO para quedarse con las Creaciones que aparecen en una Categoría (y Subcategoría, si no es null).
@@ -53,17 +59,20 @@ final class Catalogo
         return (int) $this->db->query('SELECT COUNT(*) FROM creaciones')->fetchColumn();
     }
 
-    /** Las Categorías en orden, con `cantidad` = Creaciones Publicadas e `imagen` (null = placeholder). */
+    /** Las Categorías en orden (Oportunidades siempre última), con `cantidad` = Creaciones Publicadas e `imagen` (null = placeholder). */
     public function categorias(): array
     {
-        return $this->db->query(
+        $stmt = $this->db->prepare(
             "SELECT cat.*,
                 (SELECT COUNT(DISTINCT c.id)
                  FROM clasificaciones cl JOIN creaciones c ON c.id = cl.creacion_id
                  WHERE cl.categoria_id = cat.id AND c.estado = 'publicada') AS cantidad
              FROM categorias cat
-             ORDER BY cat.orden, cat.id"
-        )->fetchAll();
+             ORDER BY cat.slug = ?, cat.orden, cat.id"
+        );
+        $stmt->execute([self::OPORTUNIDADES]);
+
+        return $stmt->fetchAll();
     }
 
     /**

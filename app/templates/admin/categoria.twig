@@ -1,0 +1,208 @@
+{#
+  Una Categoría, o una nueva (CategoriasController). Frames «Admin – Categoría (Accesorios)», «Admin Mobile – Editar
+  Categoría», «Admin Mobile – Subcategoría (hoja)» y «Admin Mobile – Imagen de la Categoría» de dicas.pen.
+  Recibe `categoria` (Categorias::una; null si es nueva), `valores` (lo que muestran los campos: nombre, intro, slug,
+  imagen, cantidad e imagen_nueva), `subcategorias` (en orden, con `creaciones`), `errores` (Categorias::errores,
+  más `imagen`) y `ancho_recomendado`.
+  Todo se guarda con Guardar: las Subcategorías van en subcategorias[<clave>][…] en el orden en que se ven (las nuevas,
+  sin id, con una clave inventada) y la imagen nueva en `imagen` con su recorte 5:2 en recorte[x|y|ancho].
+#}
+{% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+{% import _self as f %}
+
+{% set titulo = categoria ? categoria.nombre : 'Nueva Categoría' %}
+{% set volver = { href: base ~ '/admin/categorias', texto: 'Categorías' } %}
+{% set accion = { texto: 'Guardar', form: 'categoria' } %}
+{% set link = valores.slug ? '/catalogo/' ~ valores.slug : null %}
+{# La que se ve: la recién subida (si el formulario volvió con errores) o la guardada #}
+{% set imagen = valores.imagen_nueva ?? valores.imagen %}
+
+{% block encabezado_inicio %}
+  {% if categoria %}
+    <span class="hidden lg:block">{{ f.miniatura(imagen, 'h-10 w-25') }}</span>
+  {% endif %}
+{% endblock %}
+
+{% block encabezado_extra %}
+  {% if categoria %}
+    {% set cuantas = subcategorias|length %}
+    <p class="hidden text-[13px] text-tinta-suave lg:block">{{ link }} · {{ valores.cantidad }} {{ valores.cantidad == 1 ? 'Creación Publicada' : 'Creaciones Publicadas' }} · {{ cuantas }} {{ cuantas == 1 ? 'Subcategoría' : 'Subcategorías' }}</p>
+  {% endif %}
+{% endblock %}
+
+{% block acciones %}
+  {% if link %}
+    <a href="{{ base }}{{ link }}" target="_blank" rel="noopener" class="boton boton-secundario boton-chico hidden lg:inline-flex">{{ icono('external-link') }}Ver en el sitio</a>
+  {% endif %}
+  <button form="categoria" class="boton boton-primario hidden lg:inline-flex">Guardar</button>
+{% endblock %}
+
+{% block content %}
+  <form id="categoria" method="post" action="{{ base }}/admin/categorias/{{ categoria ? categoria.id : 'nueva' }}" enctype="multipart/form-data" class="flex flex-col gap-4.5 lg:flex-row lg:items-start lg:gap-6">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+
+    {# Celular: la imagen es una tira que abre su pantalla #}
+    <div class="tira-imagen lg:hidden">
+      {{ f.miniatura(imagen, 'h-8 w-20', true) }}
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span class="text-sm font-semibold">Imagen</span>
+        <span class="text-xs text-tinta-suave">5:2 · landing y Catálogo</span>
+      </span>
+      <a href="#imagen" data-abrir-imagen class="text-[13px] font-semibold text-acento">Cambiar ›</a>
+    </div>
+
+    <div class="flex min-w-0 flex-1 flex-col gap-4.5 lg:gap-5">
+      <section class="tarjeta tarjeta-datos" aria-labelledby="titulo-datos">
+        <h2 id="titulo-datos" class="tarjeta-titulo max-lg:sr-only">Datos</h2>
+        {{ ui.campo({ nombre: 'nombre', etiqueta: 'Nombre', valor: valores.nombre, error: errores.nombre ?? null,
+          ayuda: link ? 'El link ' ~ link ~ ' no cambia aunque la renombres.' : 'El link se arma con el nombre al crearla y no cambia aunque la renombres.' }) }}
+        {{ ui.campo({ nombre: 'intro', etiqueta: 'Intro', valor: valores.intro, tipo: 'textarea', filas: 3,
+          ayuda: 'Opcional. Se muestra arriba de la lista de la Categoría en el Catálogo.' }) }}
+      </section>
+
+      <section class="tarjeta tarjeta-subcategorias" aria-labelledby="titulo-subcategorias">
+        <div class="flex items-center gap-3">
+          <h2 id="titulo-subcategorias" class="tarjeta-titulo flex-1">Subcategorías</h2>
+          <p class="hidden text-xs text-tinta-suave lg:block">Arrastrá para ordenar · las ocultas no aparecen en el Catálogo</p>
+          <button type="button" class="text-[13px] font-semibold text-acento lg:hidden" data-ordenar="lista-subcategorias" aria-pressed="false" hidden>Ordenar</button>
+        </div>
+        <ol id="lista-subcategorias" class="lista-subcategorias" data-ordenable>
+          {% for i, sub in subcategorias %}
+            {{ f.subcategoria(i, sub, errores) }}
+          {% endfor %}
+        </ol>
+        <template id="plantilla-subcategoria">{{ f.subcategoria('__i__', { id: null, nombre: '', intro: '', visible: true, creaciones: 0 }, {}) }}</template>
+        <button type="button" class="agregar max-lg:text-sm" data-agregar="lista-subcategorias">+ Agregar Subcategoría</button>
+        <p class="hidden text-xs text-tinta-suave lg:block">Solo se puede borrar una Subcategoría sin Creaciones. Si tiene, ocultala o mové sus Creaciones.</p>
+      </section>
+    </div>
+
+    {# Computadora: columna lateral. Celular: pantalla aparte que abre la tira (#imagen) #}
+    <aside id="imagen" class="panel-imagen" aria-labelledby="titulo-imagen">
+      <div class="barra flex items-center gap-2.5 bg-espresso px-4 py-3.5 lg:hidden">
+        <a href="#" data-cerrar-imagen class="-ml-1 flex items-center gap-2.5 text-sm text-crema/70">{{ icono('chevron-left') }}{{ valores.nombre ?: 'Volver' }}</a>
+        <span class="flex-1"></span>
+        <a href="#" data-cerrar-imagen class="barra-accion">Listo</a>
+      </div>
+      <section class="tarjeta tarjeta-imagen{{ errores.imagen ?? false ? ' con-error' }}">
+        <h2 id="titulo-imagen" class="tarjeta-titulo"><span class="hidden lg:inline">Imagen</span><span class="lg:hidden">Imagen de la Categoría</span></h2>
+        <p class="text-xs text-tinta-suave">Se usa en la tarjeta de la landing y en el inicio del Catálogo, en 5:2.<span class="lg:hidden"> Arrastrá el recuadro para elegir qué parte se ve.</span></p>
+
+        {# El recorte aparece al elegir una imagen (admin-categorias.js) #}
+        <div class="recorte" data-recorte hidden>
+          <img alt="" data-recorte-imagen>
+          <div class="recorte-recuadro" data-recorte-recuadro>
+            <span class="recorte-manija">{{ icono('arrows-move') }}</span>
+          </div>
+        </div>
+        <p class="hidden text-xs text-tinta-suave lg:block" data-recorte-ayuda hidden>Arrastrá el recuadro para elegir qué parte se ve.</p>
+        <input type="hidden" name="recorte[x]" value="" data-recorte-x>
+        <input type="hidden" name="recorte[y]" value="" data-recorte-y>
+        <input type="hidden" name="recorte[ancho]" value="" data-recorte-ancho>
+        <input type="hidden" name="imagen_nueva" value="{{ valores.imagen_nueva ?? '' }}" data-imagen-nueva>
+
+        <p class="text-xs font-semibold text-tinta-suave">Así se ve</p>
+        <div class="vista-previa">
+          {% if imagen %}
+            <img src="{{ imagen_categoria(imagen) }}" alt="" data-vista-previa>
+          {% else %}
+            <span class="vista-previa-vacia fondo-placeholder" data-vista-previa-vacia><span class="font-titulos">{{ valores.nombre ?: 'Nombre' }}</span></span>
+          {% endif %}
+          {% if valores.imagen %}
+            <span class="vista-previa-vacia fondo-placeholder" data-si-se-quita><span class="font-titulos">{{ valores.nombre }}</span></span>
+          {% endif %}
+        </div>
+
+        <div class="flex flex-col items-center gap-3 lg:flex-row lg:gap-2.5">
+          <label class="boton boton-secundario boton-chico boton-archivo max-lg:w-full max-lg:justify-center">
+            {{ icono('upload') }}<span class="hidden lg:inline">{{ imagen ? 'Cambiar imagen' : 'Subir imagen' }}</span><span class="lg:hidden">{{ imagen ? 'Elegir otra imagen' : 'Elegir imagen' }}</span>
+            <input type="file" id="campo-imagen" name="imagen" accept="image/*" class="sr-only"{% if errores.imagen ?? false %} aria-invalid="true" aria-describedby="campo-imagen-error"{% endif %}>
+          </label>
+          <span class="hidden flex-1 lg:block"></span>
+          {% if valores.imagen %}
+            <label class="quitar-imagen">
+              <input type="checkbox" name="quitar_imagen" value="1" class="sr-only" data-quitar-imagen>
+              <span class="si-no-quitada"><span class="hidden lg:inline">Quitar</span><span class="lg:hidden">Quitar imagen</span></span>
+              <span class="deshacer">Se quita al guardar · Deshacer</span>
+            </label>
+          {% endif %}
+        </div>
+        {% if errores.imagen ?? false %}<p id="campo-imagen-error" class="campo-error">{{ errores.imagen }}</p>{% endif %}
+        <p class="campo-error" data-aviso-ancho hidden></p>
+        <p class="text-xs text-tinta-suave" data-ancho-recomendado="{{ ancho_recomendado }}">Recomendado: {{ ancho_recomendado }} px de ancho o más. Sin imagen se muestra la arpillera con el nombre.</p>
+      </section>
+    </aside>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ base }}/assets/admin-categorias.js" defer></script>
+{% endblock %}
+
+{# La imagen 5:2 en chico, o la arpillera si no hay #}
+{% macro miniatura(imagen, tamano, vista_previa = false) %}
+  {% if imagen %}
+    <img src="{{ imagen_categoria(imagen, 'chica') }}" alt="" class="{{ tamano }} rounded object-cover"{% if vista_previa %} data-vista-previa{% endif %}>
+  {% else %}
+    <span class="{{ tamano }} fondo-placeholder block rounded opacity-60"{% if vista_previa %} data-vista-previa-vacia{% endif %}></span>
+  {% endif %}
+{% endmacro %}
+
+{#
+  Una Subcategoría: la fila (manija, nombre, Creaciones, Visible y el tacho si está vacía) y su edición, que en
+  computadora se abre en el lugar y en el celular como hoja inferior. Visible y Borrar son un solo checkbox cada uno,
+  con un interruptor en la fila (computadora) y otro en la hoja (celular).
+#}
+{% macro subcategoria(i, sub, errores) %}
+  {% set ruta = 'subcategorias.' ~ i %}
+  {% set nombre = 'subcategorias[' ~ i ~ ']' %}
+  {% set id = 'sub-' ~ i %}
+  {% set con_errores = errores|keys|filter(r => r == ruta or r starts with ruta ~ '.')|length > 0 %}
+  {% set creaciones = sub.creaciones ?? 0 %}
+  {% set meta = sub.id ? (creaciones ? creaciones ~ (creaciones == 1 ? ' Creación' : ' Creaciones') : 'Sin Creaciones') : 'Nueva' %}
+  <li class="fila-sub{{ con_errores or not sub.id ? ' abierta' }}" data-fila>
+    <input type="hidden" name="{{ nombre }}[id]" value="{{ sub.id }}">
+    <input type="checkbox" name="{{ nombre }}[visible]" value="1"{% if sub.visible %} checked{% endif %} id="{{ id }}-visible" class="sr-only visible-input">
+    {% if not creaciones %}
+      <input type="checkbox" name="{{ nombre }}[borrar]" value="1"{% if sub.borrar ?? false %} checked{% endif %} id="{{ id }}-borrar" class="sr-only borrar-input">
+    {% endif %}
+    <div class="fila-sub-resumen">
+      <button type="button" class="agarre" data-mover aria-label="Mover (flechas arriba y abajo)">{{ icono('grip-vertical') }}</button>
+      <button type="button" class="fila-sub-abrir" data-abrir aria-expanded="{{ con_errores or not sub.id ? 'true' : 'false' }}" aria-controls="{{ id }}">
+        <span class="fila-sub-nombre" data-nombre-sub>{{ sub.nombre ?: 'Subcategoría nueva' }}</span>
+        <span class="fila-sub-meta">{{ meta }}{{ sub.intro|trim ? ' · con intro' }}<span class="solo-oculta"> · Oculta</span><span class="solo-borrada"> · Se borra al guardar</span></span>
+      </button>
+      <label for="{{ id }}-visible" class="interruptor-con-texto max-lg:hidden"><span>Visible</span><span class="interruptor"></span></label>
+      {% if not creaciones %}
+        <label for="{{ id }}-borrar" class="borrar max-lg:hidden" title="Borrar">{{ icono('trash') }}<span class="sr-only">Borrar {{ sub.nombre }}</span></label>
+      {% endif %}
+      <span class="solo-oculta text-tinta-suave lg:hidden [&_.icono]:size-[15px]">{{ icono('eye-off') }}</span>
+      {# En computadora, el tacho de las vacías va en lugar de la flecha (se abren tocando el nombre) #}
+      <span class="fila-sub-flecha{{ not creaciones and sub.id ? ' lg:hidden' }}" aria-hidden="true">{{ icono('chevron-down') }}</span>
+    </div>
+    <div class="fila-sub-edicion" id="{{ id }}" role="group" aria-label="{{ sub.nombre ?: 'Subcategoría nueva' }}">
+      <div class="flex items-center lg:hidden">
+        <span class="flex-1 text-lg font-bold" data-nombre-sub>{{ sub.nombre ?: 'Subcategoría nueva' }}</span>
+        <button type="button" class="text-sm font-semibold text-acento" data-cerrar>Listo</button>
+      </div>
+      {% import 'admin/componentes.twig' as ui %}
+      {{ ui.campo({ id: id ~ '-nombre', nombre: nombre ~ '[nombre]', etiqueta: 'Nombre', valor: sub.nombre, error: errores[ruta ~ '.nombre'] ?? null }) }}
+      {{ ui.campo({ id: id ~ '-intro', nombre: nombre ~ '[intro]', etiqueta: 'Intro', valor: sub.intro, tipo: 'textarea', filas: 2,
+        ayuda: 'Opcional. Se muestra arriba de la Subcategoría.' }) }}
+      <div class="flex items-center gap-3 lg:hidden">
+        <label for="{{ id }}-visible" class="flex flex-1 flex-col gap-0.5">
+          <span class="text-sm font-semibold">Visible en el Catálogo</span>
+          <span class="text-xs text-tinta-suave">{{ meta }}</span>
+        </label>
+        <label for="{{ id }}-visible" class="interruptor interruptor-grande" aria-hidden="true"></label>
+      </div>
+      {% if not creaciones %}
+        <label for="{{ id }}-borrar" class="borrar-texto lg:hidden"><span class="si-no-borrada">Borrar Subcategoría</span><span class="solo-borrada">Se borra al guardar · Deshacer</span></label>
+      {% else %}
+        <p class="text-xs text-tinta-suave lg:hidden">Para borrarla no tiene que tener Creaciones.</p>
+      {% endif %}
+    </div>
+    {% if errores[ruta] ?? false %}<p class="campo-error" role="alert">{{ errores[ruta] }}</p>{% endif %}
+  </li>
+{% endmacro %}

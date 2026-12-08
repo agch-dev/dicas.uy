@@ -94,6 +94,19 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         );
     }
 
+    public function testEnElCelularLaImagenDeLaCategoriaEsLaChica(): void
+    {
+        $this->db->exec("UPDATE categorias SET imagen = 'a1b2c3' WHERE slug = 'accesorios'");
+
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertSame(
+            ['/uploads/categorias/a1b2c3-chica.webp 800w, /uploads/categorias/a1b2c3.webp 1600w'],
+            $this->atributos($html, '//a[@data-categoria]//img', 'srcset'),
+        );
+        $this->assertSame(['(min-width: 992px) 50vw, 100vw'], $this->atributos($html, '//a[@data-categoria]//img', 'sizes'));
+    }
+
     public function testLaListaDeUnaCategoriaTraeSusPublicadasEnElOrdenFijo(): void
     {
         $this->crear('ACC-010', 'Collar viejo', [['accesorios', 'collares-gargantillas-y-panuelos']]);
@@ -538,6 +551,16 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
 
         $this->assertCount(0, $this->nodos($this->get('/catalogo/producto/servilletero')[1], '//*[@data-parecidas]'));
+    }
+
+    public function testLasMigasDelDetalleNoMuestranUnaSubcategoriaOculta(): void
+    {
+        $this->crear('ACC-040', 'Cuello bordado', [['accesorios', 'cuellos-y-punos']]);
+
+        [, $html] = $this->get('/catalogo/producto/cuello-bordado');
+
+        $this->assertSame(['Inicio', 'Catálogo', 'Accesorios', 'Cuello bordado'], $this->textos($html, '//nav[@aria-label="Migas"]//li'));
+        $this->assertStringNotContainsString('Cuellos y puños', $html);
     }
 
     public function testLasMigasDelDetalleVanALaClasificacionPrincipal(): void

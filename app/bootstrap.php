@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Admin\Navegacion;
 use App\Catalogo;
+use App\Categorias;
 use App\Database;
+use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
 use App\Images\ImageStore;
 use App\Importacion\Motor;
@@ -44,6 +46,13 @@ $container->set(ContenidoController::class, fn (Container $c) => new ContenidoCo
     new ImageStore($publicDir . '/uploads/landing'),
     $c->get(Sitio::class),
     fn () => $c->get(Catalogo::class)->categorias(),
+));
+// La imagen 5:2 de cada Categoría (imagen_categoria() en las vistas)
+$container->set(CategoriasController::class, fn (Container $c) => new CategoriasController(
+    $c->get(Twig::class),
+    $c->get(Categorias::class),
+    new ImageStore($publicDir . '/uploads/categorias'),
+    $c->get(Contenido::class),
 ));
 $container->set(Navegacion::class, fn (Container $c) => new Navegacion(
     fn () => $c->get(Catalogo::class)->total(),

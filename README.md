@@ -45,6 +45,10 @@ Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): 
 
 El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y «Cómo comprar» (al pie de `/catalogo`, en `#sobre` y `#como-comprar`), el texto de entrega del detalle y las plantillas del mensaje de WhatsApp de cada Creación (`{nombre}`, `{codigo}` y `{link}`; una para Sin stock). Son texto plano: una línea en blanco separa párrafos. Un documento guardado antes de que existiera la sección toma los valores por defecto (`TextosDelCatalogo::POR_DEFECTO`): «Sobre nuestras creaciones» y «Cómo comprar» quedan vacíos, y hasta que se carguen no se muestran ni el bloque ni sus links desde el detalle. La carga inicial también los deja vacíos. Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
 
+### Categorías
+
+Se editan en el admin, en **Categorías** (`/admin/categorias`): nombre, intro, orden, Subcategorías e imagen. El slug se genera al crear y no cambia al renombrar. La imagen se sube con su recorte 5:2 y se guarda en `public/uploads/categorias/` como `{nombre}.webp` (hasta 1600 px de ancho) y `{nombre}-chica.webp` (800 px, para el celular), que en las vistas se piden con `imagen_categoria(nombre)` e `imagen_categoria(nombre, 'chica')`. Al guardar se regenera el snapshot de la landing. En el Catálogo, Oportunidades va siempre última y las Subcategorías ocultas no aparecen.
+
 ### API del Takeout
 
 El script local de la Importación de fotos llama a `/admin/api/importaciones/takeout` con `Authorization: Bearer <takeoutToken>` (de `config.php`; en local, `dev-takeout`). Sin sesión ni CSRF. Responde JSON y los errores van en `error`.
@@ -88,7 +92,7 @@ public/            → raíz web: index.php, .htaccess, logo, favicon, assets/ (
 app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
   routes.php       → todas las URLs de la app
   sitio.php        → identidad y contacto de DICAS (menú y pie del sitio público)
-  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), Importacion (motor de la Importación,
+  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Categorias (edición de Categorías y Subcategorías), Cambios (historial), Importacion (motor de la Importación,
                      lector de la planilla y lado servidor del Takeout), Admin/ (navegación y mensajes del admin), procesado de fotos
   templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
                      layouts/admin.twig + admin/marco/ = sidebar, barra y panel del admin;
@@ -108,7 +112,7 @@ Una pantalla nueva son dos cosas: **la ruta con nombre** y **la plantilla**.
 
    ```php
    // Sin datos propios: AdminController::pantalla dibuja admin/<algo>.twig (los puntos del nombre son carpetas)
-   $private->get('/categorias', [AdminController::class, 'pantalla'])->setName('admin.categorias');
+   $private->get('/creaciones', [AdminController::class, 'pantalla'])->setName('admin.creaciones');
    // Con datos: su propio controller
    $private->get('/creaciones/{id:[0-9]+}', [CreacionesController::class, 'editar'])->setName('admin.creaciones.editar');
    ```

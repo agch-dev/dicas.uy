@@ -21,14 +21,10 @@
         <li class="hidden items-center gap-2 lg:flex"><a href="{{ base }}/" class="hover:underline">Inicio</a></li>
         <li class="hidden items-center gap-2 lg:flex">{{ separador }}<a href="{{ base }}/catalogo" class="hover:underline">Catálogo</a></li>
         <li class="flex items-center gap-2">{{ separadorEscritorio }}<a href="{{ enCategoria }}" class="hover:underline">{{ principal.categoria }}</a></li>
-        {% if principal.subcategoria_slug %}
+        {# Una Subcategoría oculta no sale en el Catálogo: queda solo la Categoría, como en la tarjeta #}
+        {% if principal.subcategoria_slug and principal.subcategoria_visible %}
           <li class="flex items-center gap-2 lg:hidden">
-            {{ separador }}
-            {% if principal.subcategoria_visible %}
-              <a href="{{ enCategoria }}/{{ principal.subcategoria_slug }}" class="hover:underline">{{ principal.subcategoria }}</a>
-            {% else %}
-              {{ principal.subcategoria }}
-            {% endif %}
+            {{ separador }}<a href="{{ enCategoria }}/{{ principal.subcategoria_slug }}" class="hover:underline">{{ principal.subcategoria }}</a>
           </li>
         {% endif %}
         <li class="hidden items-center gap-2 lg:flex">{{ separador }}<span aria-current="page" class="font-semibold text-tinta">{{ creacion.nombre }}</span></li>
