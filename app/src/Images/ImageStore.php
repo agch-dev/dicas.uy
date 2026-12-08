@@ -16,7 +16,10 @@ use Psr\Http\Message\UploadedFileInterface;
  */
 final class ImageStore
 {
-    private const LARGE_SIZE = 1600;
+    /** El lado mayor de la grande y la calidad de cada versión; el script del Takeout procesa igual. */
+    public const LARGE_SIZE = 1600;
+    public const LARGE_QUALITY = 80;
+    public const THUMB_QUALITY = 75;
     private const THUMB_SIZE = 600;
 
     /** Más que esto no se decodifica: una imagen chica en bytes puede pedirle a GD gigas de memoria */
@@ -45,7 +48,7 @@ final class ImageStore
         try {
             $this->manager->read($original)
                 ->cover(self::THUMB_SIZE, self::THUMB_SIZE)
-                ->toWebp(quality: 75)
+                ->toWebp(quality: self::THUMB_QUALITY)
                 ->save("{$this->dir}/{$name}-thumb.webp");
         } catch (\Throwable $e) {
             $this->delete($name);
@@ -75,7 +78,7 @@ final class ImageStore
         try {
             // Intervention gira la foto según su EXIF, así las del celular no quedan acostadas
             $image = $this->manager->read($original)->scaleDown(self::LARGE_SIZE, self::LARGE_SIZE);
-            $image->toWebp(quality: 80)->save("{$this->dir}/{$name}.webp");
+            $image->toWebp(quality: self::LARGE_QUALITY)->save("{$this->dir}/{$name}.webp");
             if ($withJpg) {
                 $image->toJpeg(quality: 82)->save("{$this->dir}/{$name}.jpg");
             }
