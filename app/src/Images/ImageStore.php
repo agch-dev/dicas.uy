@@ -121,8 +121,8 @@ final class ImageStore
             $y = max(0, min($y, $alto - $h));
 
             $image->crop($w, $h, $x, $y)->scaleDown(width: self::LARGE_SIZE);
-            $image->toWebp(quality: 80)->save("{$this->dir}/{$name}.webp");
-            $image->scaleDown(width: self::RECORTE_CHICO)->toWebp(quality: 75)->save("{$this->dir}/{$name}-chica.webp");
+            $image->toWebp(quality: self::LARGE_QUALITY)->save("{$this->dir}/{$name}.webp");
+            $image->scaleDown(width: self::RECORTE_CHICO)->toWebp(quality: self::THUMB_QUALITY)->save("{$this->dir}/{$name}-chica.webp");
         } catch (\Throwable $e) {
             $this->delete($name);
             throw $e;
