@@ -143,44 +143,7 @@ final class Creaciones
      */
     public function guardar(?int $id, array $datos, array $clasificacion, string $autor, ?array $medios = null): array
     {
-        $datos = self::normalizados($datos);
-        $anterior = $id !== null ? $this->catalogo->porId($id) ?? throw new DomainException("No existe la Creación {$id}.") : null;
-        $errores = $this->errores($id, $datos, $clasificacion);
-        if ($medios !== null && ($error = self::errorDeMedios($anterior['medios'] ?? [], $medios['antes'], $medios['archivos'], $medios['subidas'])) !== null) {
-            $errores['medios'] = $error;
-        }
-        if ($errores) {
-            throw new CreacionInvalida($errores);
-        }
-        $lugares = array_map(fn (array $par) => ['categoria' => $par[0], 'subcategoria' => $par[1]], $clasificacion);
-
-        $this->db->beginTransaction();
-        try {
-            if ($id === null) {
-                $id = $this->catalogo->crear($datos, $lugares);
-            } else {
-                $this->catalogo->actualizar($id, $datos, $lugares);
-            }
-            $sinUso = $medios !== null ? $this->escribirMedios($id, $anterior['medios'] ?? [], $medios['archivos'], $medios['subidas']) : [];
-            $nuevos = Valores::de($this->catalogo->porId($id));
-            if ($medios === null) {
-                unset($nuevos['medios']);
-            }
-            $cambio = $this->cambios->registrar($id, Cambios::ADMIN, $autor, $anterior !== null ? Valores::de($anterior) : [], $nuevos);
-            $this->db->commit();
-        } catch (PDOException $e) {
-            $this->db->rollBack();
-            // Otro guardado (o una Importación) tomó el Código mientras tanto
-            if ($e->getCode() === '23000' && $this->usado($datos['codigo'], $id) !== null) {
-                throw new CreacionInvalida($this->errores($id, $datos, $clasificacion));
-            }
-            throw $e;
-        } catch (\Throwable $e) {
-            $this->db->rollBack();
-            throw $e;
-        }
-
-        return [$id, $cambio, $sinUso];
+        return $this->escribir($id, self::normalizados($datos), $clasificacion, $autor, $medios);
     }
 
     /**
@@ -196,24 +159,63 @@ final class Creaciones
      */
     public function guardarMedios(int $id, array $antes, array $archivos, array $subidas, string $autor): array
     {
-        $anterior = $this->catalogo->porId($id) ?? throw new DomainException("No existe la Creación {$id}.");
-        $error = self::errorDeMedios($anterior['medios'], $antes, $archivos, $subidas);
-        if ($error !== null) {
-            throw new CreacionInvalida(['medios' => $error]);
+        [, $cambio, $sinUso] = $this->escribir($id, null, null, $autor, ['antes' => $antes, 'archivos' => $archivos, 'subidas' => $subidas]);
+
+        return [$cambio, $sinUso];
+    }
+
+    /**
+     * Valida y escribe, en una transacción, los datos y la Clasificación (si no son null) y el conjunto de medios (si
+     * no es null), y registra un solo Cambio con los valores que se tocaron.
+     *
+     * @param ?array<string, mixed> $datos normalizados; null solo con una Creación que existe
+     * @return array{0: int, 1: bool, 2: list<string>}
+     */
+    private function escribir(?int $id, ?array $datos, ?array $clasificacion, string $autor, ?array $medios): array
+    {
+        $anterior = $id !== null ? $this->catalogo->porId($id) ?? throw new DomainException("No existe la Creación {$id}.") : null;
+        $errores = $datos !== null ? $this->errores($id, $datos, $clasificacion) : [];
+        if ($medios !== null && ($error = self::errorDeMedios($anterior['medios'] ?? [], $medios['antes'], $medios['archivos'], $medios['subidas'])) !== null) {
+            $errores['medios'] = $error;
+        }
+        if ($errores) {
+            throw new CreacionInvalida($errores);
         }
 
         $this->db->beginTransaction();
         try {
-            $sinUso = $this->escribirMedios($id, $anterior['medios'], $archivos, $subidas);
-            $nuevos = ['medios' => Valores::de($this->catalogo->porId($id))['medios']];
-            $cambio = $this->cambios->registrar($id, Cambios::ADMIN, $autor, Valores::de($anterior), $nuevos);
+            if ($datos !== null) {
+                $lugares = array_map(fn (array $par) => ['categoria' => $par[0], 'subcategoria' => $par[1]], $clasificacion);
+                if ($id === null) {
+                    $id = $this->catalogo->crear($datos, $lugares);
+                } else {
+                    $this->catalogo->actualizar($id, $datos, $lugares);
+                }
+            }
+            $sinUso = $medios !== null ? $this->escribirMedios($id, $anterior['medios'] ?? [], $medios['archivos'], $medios['subidas']) : [];
+            // Solo los valores que se tocaron: los demás no pueden haber cambiado desde este guardado
+            $nuevos = Valores::de($this->catalogo->porId($id));
+            if ($medios === null) {
+                unset($nuevos['medios']);
+            }
+            if ($datos === null) {
+                $nuevos = array_intersect_key($nuevos, ['medios' => true]);
+            }
+            $cambio = $this->cambios->registrar($id, Cambios::ADMIN, $autor, $anterior !== null ? Valores::de($anterior) : [], $nuevos);
             $this->db->commit();
+        } catch (PDOException $e) {
+            $this->db->rollBack();
+            // Otro guardado (o una Importación) tomó el Código mientras tanto
+            if ($datos !== null && $e->getCode() === '23000' && $this->usado($datos['codigo'], $id) !== null) {
+                throw new CreacionInvalida($this->errores($id, $datos, $clasificacion));
+            }
+            throw $e;
         } catch (\Throwable $e) {
             $this->db->rollBack();
             throw $e;
         }
 
-        return [$cambio, $sinUso];
+        return [$id, $cambio, $sinUso];
     }
 
     /**
