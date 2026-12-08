@@ -61,7 +61,7 @@
           </div>
           <div class="tira-medios lg:hidden">
             {%- for medio in creacion.medios -%}
-              <img src="{{ base }}/uploads/{{ medio.archivo }}{{ medio.tipo == 'reel' ? '-poster.webp' : '-thumb.webp' }}" alt="" loading="lazy"{% if loop.first and medio.tipo == 'foto' %} class="portada"{% endif %}>
+              <img src="{{ miniatura(medio) }}" alt="" loading="lazy"{% if loop.first and medio.tipo == 'foto' %} class="portada"{% endif %}>
             {%- else -%}
               <p class="text-xs text-tinta-suave">Sin fotos todavía.</p>
             {%- endfor -%}

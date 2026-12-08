@@ -133,6 +133,16 @@ final class ImageStore
         return $name;
     }
 
+    /**
+     * El archivo de la miniatura de un medio de una Creación: la 3:4 de una foto o el póster de un Reel del Takeout.
+     *
+     * @param string $tipo `foto` o `reel`
+     */
+    public static function miniatura(string $tipo, string $archivo): string
+    {
+        return $archivo . ($tipo === 'reel' ? '-poster.webp' : '-thumb.webp');
+    }
+
     /** Si hay una imagen guardada con ese nombre base (los nombres que no podría haber devuelto storeLarge, no) */
     public function exists(string $name): bool
     {

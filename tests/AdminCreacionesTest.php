@@ -505,7 +505,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $sucio = "<?php\n\nreturn ['viejo' => true];\n";
         file_put_contents($this->snapshot, $sucio);
 
-        [$status, , $headers] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => 'a b', 'medios' => [$nueva, 'a']]);
+        [$status, , $headers] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => 'a b', 'medios' => [$nueva, 'a'], 'subidas' => [$nueva, $descartada]]);
 
         $this->assertSame(302, $status);
         $this->assertSame("/admin/creaciones/{$id}", $headers['Location'][0]);
@@ -519,7 +519,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         [, $html] = $this->get("/admin/creaciones/{$id}");
         $this->assertStringContainsString('Se guardaron las fotos.', $html);
         // Las subidas ya se usaron: no se vuelven a aceptar
-        [$status] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => "{$nueva} a", 'medios' => [$nueva, 'a', $descartada]]);
+        [$status] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => "{$nueva} a", 'medios' => [$nueva, 'a', $descartada], 'subidas' => [$nueva, $descartada]]);
         $this->assertSame(422, $status);
     }
 
@@ -531,7 +531,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $nueva = json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
         $cambios = count($this->cambios->historial($id));
 
-        [$status] = $this->post("/admin/creaciones/{$id}", $this->formulario(['precio' => '$950', 'medios_antes' => 'a b', 'medios' => ['b', $nueva]]));
+        [$status] = $this->post("/admin/creaciones/{$id}", $this->formulario(['precio' => '$950', 'medios_antes' => 'a b', 'medios' => ['b', $nueva], 'subidas' => [$nueva]]));
 
         $this->assertSame(302, $status);
         $this->assertSame(['b', $nueva], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
@@ -540,6 +540,21 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertSame(['precio', 'medios'], array_column($historial[0]['valores'], 'valor'));
         $this->assertFileDoesNotExist("{$this->dir}/uploads/a.webp");
         $this->assertFileExists("{$this->dir}/uploads/b.webp");
+    }
+
+    public function testGuardarSinTocarLasFotosNoLasMiraAunqueUnaImportacionLasHayaCambiado(): void
+    {
+        // En el celular la grilla está escondida dentro del formulario: Guardar la manda tal como se abrió
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'a', 'hash' => null]]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'b', 'hash' => str_repeat('b', 64)], ['tipo' => 'foto', 'archivo' => 'a', 'hash' => null]]);
+
+        [$status] = $this->post("/admin/creaciones/{$id}", $this->formulario(['precio' => '$950', 'medios_antes' => 'a', 'medios' => ['a']]));
+
+        $this->assertSame(302, $status);
+        $this->assertSame('$950', $this->catalogo->porId($id)['precio']);
+        $this->assertSame(['b', 'a'], array_column($this->catalogo->porId($id)['medios'], 'archivo'), 'las de la Importación siguen');
+        $this->assertSame(['precio'], array_column($this->cambios->historial($id)[0]['valores'], 'valor'));
     }
 
     public function testSiLosDatosTienenErroresLasFotosVuelvenComoSeOrdenaronSinGuardarse(): void
@@ -551,16 +566,51 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->enUploads('a.webp', 'a-thumb.webp');
         $nueva = json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
 
-        [$status, $html] = $this->post("/admin/creaciones/{$id}", $this->formulario(['nombre' => '', 'medios_antes' => 'a b r', 'medios' => [$nueva, 'r', 'a', 'ajena']]));
+        [$status, $html] = $this->post("/admin/creaciones/{$id}", $this->formulario(['nombre' => '', 'medios_antes' => 'a b r', 'medios' => [$nueva, 'r', 'a', 'ajena'], 'subidas' => [$nueva]]));
 
         $this->assertSame(422, $status);
         preg_match_all('#<input type="hidden" name="medios\[\]" value="([^"]+)">#', $html, $m);
         $this->assertSame([$nueva, 'a', 'r'], $m[1], 'las fotos antes que los Reels; lo ajeno no se muestra');
         $this->assertStringContainsString('<input type="hidden" name="medios_antes" value="a b r">', $html);
         $this->assertStringContainsString('Hay una foto que no es de esta Creación', $html);
+        $this->assertStringContainsString('<input type="hidden" name="subidas[]" value="' . $nueva . '">', $html, 'para volver a guardarla');
         $this->assertSame(['a', 'b', 'r'], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
         $this->assertFileExists("{$this->dir}/uploads/a.webp");
         $this->assertFileExists("{$this->dir}/uploads/{$nueva}.webp", 'La subida sigue esperando.');
+    }
+
+    public function testConDosPestanasCadaGuardadoSoloUsaYDescartaSusPropiasSubidas(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $subir = fn () => json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+        $deLaOtra = $subir();
+        [$usada, $borrada] = [$subir(), $subir()];
+
+        [$status] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '', 'medios' => [$usada], 'subidas' => [$usada, $borrada]]);
+
+        $this->assertSame(302, $status);
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$borrada}.webp");
+        $this->assertFileExists("{$this->dir}/uploads/{$deLaOtra}.webp", 'La subida de la otra pestaña sigue.');
+        [$status] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => $usada, 'medios' => [$usada, $deLaOtra], 'subidas' => [$deLaOtra]]);
+        $this->assertSame(302, $status);
+        $this->assertSame([$usada, $deLaOtra], array_column($this->catalogo->porId($id)['medios'], 'archivo'));
+    }
+
+    public function testAlSubirUnaFotoSeBorranLasSubidasDeMasDe24HorasQueNoSeGuardaron(): void
+    {
+        $id = $this->crear('ACC-001', 'Collar', [['accesorios', null]]);
+        $otra = $this->crear('ACC-002', 'Pulsera', [['accesorios', null]]);
+        $subir = fn (int $creacion) => json_decode($this->post("/admin/creaciones/{$creacion}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
+        [$vieja, $reciente] = [$subir($otra), $subir($otra)];
+        $_SESSION['creaciones_subidas'][$otra][$vieja] = time() - 25 * 3600;
+
+        $subir($id);
+
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$vieja}.webp");
+        $this->assertFileDoesNotExist("{$this->dir}/uploads/{$vieja}-thumb.webp");
+        $this->assertFileExists("{$this->dir}/uploads/{$reciente}.webp");
+        [$status] = $this->post("/admin/creaciones/{$otra}/fotos", ['medios_antes' => '', 'medios' => [$vieja], 'subidas' => [$vieja]]);
+        $this->assertSame(422, $status, 'Ya no se acepta.');
     }
 
     public function testNoSeAceptaUnaFotoSubidaParaOtraCreacion(): void
@@ -569,7 +619,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $otra = $this->crear('ACC-002', 'Pulsera', [['accesorios', null]]);
         $ajena = json_decode($this->post("/admin/creaciones/{$otra}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
 
-        [$status, $html] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '', 'medios' => [$ajena]]);
+        [$status, $html] = $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '', 'medios' => [$ajena], 'subidas' => [$ajena]]);
 
         $this->assertSame(422, $status);
         $this->assertStringContainsString('Hay una foto que no es de esta Creación o que está dos veces', $html);
@@ -593,7 +643,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $nueva = json_decode($this->post("/admin/creaciones/{$id}/fotos/subir", [], ['foto' => $this->imagen(300, 400)])[1], true)['archivo'];
         $this->romperElSnapshot();
 
-        $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '', 'medios' => [$nueva]]);
+        $this->post("/admin/creaciones/{$id}/fotos", ['medios_antes' => '', 'medios' => [$nueva], 'subidas' => [$nueva]]);
 
         $this->assertSame($nueva, $this->catalogo->porId($id)['portada']);
         $this->assertStringContainsString('No se pudo regenerar el snapshot de la landing', file_get_contents("{$this->dir}/error.log"));

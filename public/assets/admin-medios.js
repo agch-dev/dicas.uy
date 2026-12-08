@@ -36,17 +36,26 @@
     numerar();
   });
 
-  // Cada foto elegida aparece al final de las fotos mientras se sube; si falla, se va y se dice por qué
+  // Lo que dice el servidor cuando no es la foto subida: su `error` (JSON), su aviso en texto (el del CSRF: la
+  // sesión expiró o las fotos pesan demasiado) o, si redirigió al login o respondió una página, que se cerró la sesión
+  const motivo = async (respuesta) => {
+    const tipo = respuesta.headers.get('Content-Type') ?? '';
+    if (respuesta.redirected || tipo.startsWith('text/html')) return 'Se cerró la sesión: volvé a entrar.';
+    if (tipo.startsWith('application/json')) return (await respuesta.json()).error ?? 'No se pudo subir la foto.';
+    return (await respuesta.text()) || 'No se pudo subir la foto.';
+  };
+
+  // Cada foto elegida aparece al final de las fotos mientras se sube; si falla, se va y se dice por qué. Las que se
+  // suben se anotan en `subidas[]`: al guardar, el servidor borra las de este formulario que no se usaron
   const subirFoto = async (archivo, fila) => {
     const datos = new FormData();
     datos.append('_csrf', form.querySelector('input[name="_csrf"]').value);
     datos.append('foto', archivo);
     try {
       const respuesta = await fetch(contenedor.dataset.subirUrl, { method: 'POST', body: datos });
-      const texto = await respuesta.text();
-      let json = null;
-      try { json = JSON.parse(texto); } catch { /* el servidor respondió texto (p. ej. la sesión expiró) */ }
-      if (!respuesta.ok || !json?.archivo) throw new Error(json?.error ?? (texto || 'No se pudo subir la foto.'));
+      const json = respuesta.status === 201 && !respuesta.redirected ? await respuesta.json() : null;
+      if (!json?.archivo) throw new Error(await motivo(respuesta));
+      contenedor.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'subidas[]', value: json.archivo }));
       fila.querySelector('input').value = json.archivo;
       const img = fila.querySelector('img');
       img.src = json.miniatura;

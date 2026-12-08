@@ -6,8 +6,8 @@ namespace App\Admin;
 
 use App\Cambios;
 use App\Formato;
+use App\Images\ImageStore;
 use App\Importacion\Fuente;
-use App\Importacion\Takeout;
 use App\Valores;
 use Closure;
 
@@ -112,7 +112,7 @@ final class Historial
     }
 
     /**
-     * La miniatura de un medio si sigue en disco: la de una foto o el póster de un Reel (ver Takeout::ARCHIVOS).
+     * La miniatura de un medio si sigue en disco: la de una foto o el póster de un Reel (ver ImageStore::miniatura).
      * Un medio del Takeout se busca por su hash; uno subido desde el admin ya trae su archivo.
      *
      * @param array{tipo: string, hash?: string, archivo?: string} $medio
@@ -123,7 +123,7 @@ final class Historial
         if ($archivo === null) {
             return null;
         }
-        $miniatura = $archivo . ($medio['tipo'] === 'reel' ? Takeout::ARCHIVOS['reel']['poster'] : Takeout::ARCHIVOS['foto']['miniatura']);
+        $miniatura = ImageStore::miniatura($medio['tipo'], $archivo);
 
         return ($this->existe)($miniatura) ? $miniatura : null;
     }

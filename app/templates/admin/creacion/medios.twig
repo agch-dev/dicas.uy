@@ -3,9 +3,10 @@
   (frame «Admin – Creación (Datos)») y la pantalla del celular («Admin Mobile – Fotos de una Creación»). Cada medio es
   su miniatura 3:4 con su número de orden y el botón de borrar; la primera foto lleva «Portada» y los Reels «▶ Reel».
   Las fotos y los Reels se ordenan por separado (las fotos van siempre antes). Cada medio manda su archivo en
-  `medios[]`, y `medios_antes` los que había al abrir (ver Creaciones::guardarMedios). Una foto se procesa en el
+  `medios[]`, `medios_antes` los que había al abrir (ver Creaciones::guardarMedios) y `subidas[]` las fotos
+  subidas desde este formulario. Una foto se procesa en el
   servidor apenas se elige, y entra al conjunto recién al guardar (admin-medios.js).
-  Recibe `creacion`, `medios` y `medios_antes` (CreacionesController::conjunto), `subir` (el texto de la casilla para
+  Recibe `creacion`, `medios`, `medios_antes` y `subidas` (CreacionesController::conjunto), `subir` (el texto de la casilla para
   subir) y `camara` (si la casilla lleva el ícono de la cámara, en el celular).
 #}
 {% import _self as m %}
@@ -13,6 +14,8 @@
 {% set reels = medios|filter(medio => medio.tipo == 'reel') %}
 <div class="grilla-medios" data-medios data-subir-url="{{ base }}/admin/creaciones/{{ creacion.id }}/fotos/subir">
   <input type="hidden" name="medios_antes" value="{{ medios_antes }}">
+  {# Las fotos subidas desde este formulario (admin-medios.js agrega cada una): al guardar, las que no se usan se borran #}
+  {% for subida in subidas ?? [] %}<input type="hidden" name="subidas[]" value="{{ subida }}">{% endfor %}
   <ol class="contents" data-fotos>
     {% for medio in fotos %}{{ m.medio(medio, loop.index, loop.first) }}{% endfor %}
   </ol>
@@ -34,7 +37,7 @@
   <li class="medio" data-fila data-tipo="{{ medio.tipo }}">
     <input type="hidden" name="medios[]" value="{{ medio.archivo }}">
     {% if medio.archivo %}
-      <img src="{{ base }}/uploads/{{ medio.archivo }}{{ medio.tipo == 'reel' ? '-poster.webp' : '-thumb.webp' }}" alt="" draggable="false" loading="lazy">
+      <img src="{{ miniatura(medio) }}" alt="" draggable="false" loading="lazy">
     {% else %}
       <img alt="" draggable="false" hidden>
     {% endif %}

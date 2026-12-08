@@ -13,10 +13,8 @@ use App\Creaciones;
 use App\Formato;
 use App\Http\Redirect;
 use App\Images\ImageStore;
-use App\Images\ImagenDemasiadoGrande;
 use App\Landing\Contenido;
 use Closure;
-use Intervention\Image\Exceptions\DecoderException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\UploadedFileInterface;
@@ -37,10 +35,14 @@ final class CreacionesController
     private const SIN_SITIO = 'pero no se pudo actualizar el sitio: avisá si sigue mostrando lo anterior.';
 
     /**
-     * Las fotos subidas desde el admin que todavía no se guardaron en un conjunto, por Creación: las únicas que se
-     * aceptan como fotos nuevas al guardarlo. Las que no se usan se borran al guardar.
+     * Las fotos subidas desde el admin que todavía no se guardaron en un conjunto, por Creación y con la hora en que
+     * se subieron: las únicas que se aceptan como fotos nuevas al guardarlo. Cada formulario manda las suyas
+     * (`subidas[]`), así otra pestaña de la misma Creación no las toca: al guardar, las que no usó se borran.
      */
     private const SUBIDAS = 'creaciones_subidas';
+
+    /** Una subida que no se guardó en este tiempo se borra cuando se sube otra foto (la pestaña quedó abandonada) */
+    private const VIDA_SUBIDA = 24 * 3600;
 
     /** Los valores de una Creación nueva */
     private const NUEVA = [
@@ -142,10 +144,15 @@ final class CreacionesController
             }
         }
 
+        // El conjunto va solo si se tocó: en el celular la grilla está escondida dentro de este formulario y lo manda
+        // tal como se abrió, y si mientras tanto una Importación cambió las fotos, guardar los textos no tiene que fallar
         $medios = null;
+        $subidas = [];
         if ($creacion !== null && array_key_exists('medios_antes', $post)) {
-            [$antes, $archivos] = self::medios($post);
-            $medios = ['antes' => $antes, 'archivos' => $archivos, 'subidas' => $this->subidas($creacion['id'])];
+            [$antes, $archivos, $subidas] = $this->medios($creacion['id'], $post);
+            if ($archivos !== $antes) {
+                $medios = ['antes' => $antes, 'archivos' => $archivos, 'subidas' => $subidas];
+            }
         }
 
         try {
@@ -158,12 +165,11 @@ final class CreacionesController
                 $clasificacion,
                 $e->errores,
                 'No se guardó: revisá los campos marcados.',
-                $medios !== null ? $post : null,
+                $creacion !== null ? $post : null,
             );
         }
-        if ($medios !== null) {
-            $this->sinUso($id, $sinUso);
-        }
+        // Sin el conjunto, las fotos que se subieron en este formulario se descartaron
+        $this->borrarSinUso($id, $medios !== null ? $sinUso : $subidas, $subidas);
 
         // Sin cambios no hay nada que la landing tenga que mostrar distinto
         $guardada = 'Se guardó «' . trim($datos['nombre']) . '»';
@@ -191,17 +197,17 @@ final class CreacionesController
     {
         $creacion = $this->creacion($request, $args);
         $post = (array) $request->getParsedBody();
-        [$antes, $archivos] = self::medios($post);
+        [$antes, $archivos, $subidas] = $this->medios($creacion['id'], $post);
 
         try {
-            [$cambio, $sinUso] = $this->creaciones->guardarMedios($creacion['id'], $antes, $archivos, $this->subidas($creacion['id']), self::AUTOR);
+            [$cambio, $sinUso] = $this->creaciones->guardarMedios($creacion['id'], $antes, $archivos, $subidas, self::AUTOR);
         } catch (CreacionInvalida $e) {
             return $this->view->render($response->withStatus(422), 'admin/creacion-fotos.twig', ['creacion' => $creacion] + $this->conjunto($creacion, $post) + [
                 'errores' => $e->errores,
                 'error' => 'No se guardó: revisá las fotos.',
             ]);
         }
-        $this->sinUso($creacion['id'], $sinUso);
+        $this->borrarSinUso($creacion['id'], $sinUso, $subidas);
 
         if (!$cambio) {
             Mensajes::exito('No había cambios.');
@@ -216,41 +222,26 @@ final class CreacionesController
 
     /**
      * Procesa una foto apenas se elige (la grande y la miniatura 3:4, ver ImageStore::store) y la anota en la sesión
-     * para el conjunto de esa Creación, que la usa recién cuando se guarda. Responde JSON: `archivo` y `miniatura`
-     * (201), o `error` (422).
+     * para el conjunto de esa Creación, que la usa recién cuando se guarda. Antes borra las subidas de esta sesión
+     * que llevan más de VIDA_SUBIDA sin guardarse. Responde JSON: `archivo` y `miniatura` (201), o `error` (422).
      */
     public function subirFoto(Request $request, Response $response, array $args): Response
     {
         $creacion = $this->creacion($request, $args);
         $subida = $request->getUploadedFiles()['foto'] ?? null;
 
+        $this->borrarSubidasViejas();
+
         try {
-            if (!$subida instanceof UploadedFileInterface || $subida->getError() !== UPLOAD_ERR_OK) {
-                throw new SubidaFallida('No se pudo subir la foto. Probá con una más liviana.');
-            }
-            $archivo = $this->guardarFoto($subida);
+            $archivo = SubidaFallida::alProcesar(fn () => $this->imagenes->store(SubidaFallida::recibida($subida, 'la foto')), 'la foto');
         } catch (SubidaFallida $e) {
             return self::json($response->withStatus(422), ['error' => $e->getMessage()]);
         }
-        $_SESSION[self::SUBIDAS][$creacion['id']][] = $archivo;
+        $_SESSION[self::SUBIDAS][$creacion['id']][$archivo] = time();
 
         $base = RouteContext::fromRequest($request)->getBasePath();
 
-        return self::json($response->withStatus(201), ['archivo' => $archivo, 'miniatura' => "{$base}/uploads/{$archivo}-thumb.webp"]);
-    }
-
-    /** @throws SubidaFallida con el mensaje para mostrar */
-    private function guardarFoto(UploadedFileInterface $subida): string
-    {
-        try {
-            return $this->imagenes->store($subida);
-        } catch (ImagenDemasiadoGrande) {
-            throw new SubidaFallida('La foto es demasiado grande (más de ' . ImageStore::MAX_PIXELS / 1_000_000 . ' megapíxeles).');
-        } catch (DecoderException) {
-            throw new SubidaFallida('No es una imagen.');
-        } catch (\Exception) {
-            throw new SubidaFallida('No se pudo procesar la foto.');
-        }
+        return self::json($response->withStatus(201), ['archivo' => $archivo, 'miniatura' => "{$base}/uploads/" . ImageStore::miniatura('foto', $archivo)]);
     }
 
     /**
@@ -259,17 +250,21 @@ final class CreacionesController
      * formulario volvió con errores, el que se mandó: los archivos que no son de la Creación ni se subieron para
      * ella no se muestran.
      *
-     * @return array{medios: list<array{tipo: string, archivo: string}>, medios_antes: string}
+     * @return array{medios: list<array{tipo: string, archivo: string}>, medios_antes: string, subidas: list<string>}
      */
     private function conjunto(array $creacion, ?array $post = null): array
     {
         $tipos = array_column($creacion['medios'], 'tipo', 'archivo');
-        if ($post === null) {
-            return ['medios' => array_map(fn (array $medio) => ['tipo' => $medio['tipo'], 'archivo' => $medio['archivo']], $creacion['medios']), 'medios_antes' => implode(' ', array_keys($tipos))];
+        if ($post === null || !array_key_exists('medios_antes', $post)) {
+            return [
+                'medios' => array_map(fn (array $medio) => ['tipo' => $medio['tipo'], 'archivo' => $medio['archivo']], $creacion['medios']),
+                'medios_antes' => implode(' ', array_keys($tipos)),
+                'subidas' => [],
+            ];
         }
 
-        [$antes, $archivos] = self::medios($post);
-        $tipos += array_fill_keys($this->subidas($creacion['id']), 'foto');
+        [$antes, $archivos, $subidas] = $this->medios($creacion['id'], $post);
+        $tipos += array_fill_keys($subidas, 'foto');
         $medios = [];
         foreach (array_unique($archivos) as $archivo) {
             if (isset($tipos[$archivo])) {
@@ -277,31 +272,50 @@ final class CreacionesController
             }
         }
 
-        return ['medios' => $medios, 'medios_antes' => implode(' ', $antes)];
+        return ['medios' => $medios, 'medios_antes' => implode(' ', $antes), 'subidas' => $subidas];
     }
 
-    /** @return array{0: list<string>, 1: list<string>} los archivos de `medios_antes` y los de `medios[]`, como llegaron */
-    private static function medios(array $post): array
+    /**
+     * Los archivos de `medios_antes` y los de `medios[]`, como llegaron, y las fotos que se subieron desde este
+     * formulario (`subidas[]`) y que la sesión todavía tiene anotadas para la Creación.
+     *
+     * @return array{0: list<string>, 1: list<string>, 2: list<string>}
+     */
+    private function medios(int $id, array $post): array
     {
+        $lista = fn (mixed $valor) => array_values(array_filter((array) $valor, fn ($archivo) => is_string($archivo) && $archivo !== ''));
         $antes = preg_split('/\s+/', trim(is_string($post['medios_antes'] ?? null) ? $post['medios_antes'] : ''), flags: PREG_SPLIT_NO_EMPTY);
-        $archivos = array_values(array_filter((array) ($post['medios'] ?? []), fn ($archivo) => is_string($archivo) && $archivo !== ''));
+        $subidas = array_values(array_intersect(array_unique($lista($post['subidas'] ?? [])), array_keys($_SESSION[self::SUBIDAS][$id] ?? [])));
 
-        return [$antes, $archivos];
+        return [$antes, $lista($post['medios'] ?? []), $subidas];
     }
 
-    /** @return list<string> las fotos subidas para la Creación que todavía no se guardaron */
-    private function subidas(int $id): array
+    /**
+     * Después de guardar: borra los archivos que dejaron de usarse y olvida las subidas de ese formulario, que ya se
+     * usaron o se descartaron. Las de otra pestaña siguen esperando.
+     *
+     * @param list<string> $sinUso
+     * @param list<string> $subidas
+     */
+    private function borrarSinUso(int $id, array $sinUso, array $subidas): void
     {
-        return $_SESSION[self::SUBIDAS][$id] ?? [];
-    }
-
-    /** Después de guardar el conjunto: borra los archivos que dejaron de usarse y olvida las subidas, ya usadas o borradas. */
-    private function sinUso(int $id, array $archivos): void
-    {
-        foreach ($archivos as $archivo) {
+        foreach ($sinUso as $archivo) {
             $this->imagenes->delete($archivo);
         }
-        unset($_SESSION[self::SUBIDAS][$id]);
+        $_SESSION[self::SUBIDAS][$id] = array_diff_key($_SESSION[self::SUBIDAS][$id] ?? [], array_flip($subidas));
+    }
+
+    /** Borra las subidas de esta sesión que llevan más de VIDA_SUBIDA sin guardarse, de cualquier Creación */
+    private function borrarSubidasViejas(): void
+    {
+        foreach ($_SESSION[self::SUBIDAS] ?? [] as $id => $subidas) {
+            foreach ($subidas as $archivo => $hora) {
+                if ($hora < time() - self::VIDA_SUBIDA) {
+                    $this->imagenes->delete($archivo);
+                    unset($_SESSION[self::SUBIDAS][$id][$archivo]);
+                }
+            }
+        }
     }
 
     private static function json(Response $response, array $datos): Response

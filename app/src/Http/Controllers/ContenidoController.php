@@ -7,7 +7,6 @@ namespace App\Http\Controllers;
 use App\Admin\Mensajes;
 use App\Http\Redirect;
 use App\Images\ImageStore;
-use App\Images\ImagenDemasiadoGrande;
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
 use App\Landing\Feria;
@@ -16,7 +15,6 @@ use App\Landing\TextosDelCatalogo;
 use App\Landing\Validacion;
 use App\Sitio;
 use Closure;
-use Intervention\Image\Exceptions\DecoderException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\UploadedFileInterface;
@@ -164,18 +162,8 @@ final class ContenidoController
     /** @throws SubidaFallida con el mensaje para mostrar junto al campo */
     private function subir(UploadedFileInterface $subida, bool $conJpg): string
     {
-        if ($subida->getError() !== UPLOAD_ERR_OK) {
-            throw new SubidaFallida('No se pudo subir la imagen. Probá con una más liviana.');
-        }
+        SubidaFallida::recibida($subida);
 
-        try {
-            return $this->imagenes->storeLarge((string) $subida->getStream(), withJpg: $conJpg);
-        } catch (ImagenDemasiadoGrande) {
-            throw new SubidaFallida('La imagen es demasiado grande (más de ' . ImageStore::MAX_PIXELS / 1_000_000 . ' megapíxeles).');
-        } catch (DecoderException) {
-            throw new SubidaFallida('No es una imagen.');
-        } catch (\Exception) {
-            throw new SubidaFallida('No se pudo procesar la imagen.');
-        }
+        return SubidaFallida::alProcesar(fn () => $this->imagenes->storeLarge((string) $subida->getStream(), withJpg: $conJpg));
     }
 }

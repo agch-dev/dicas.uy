@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App;
 
+use App\Images\ImageStore;
 use App\Landing\Imagen;
 use App\Landing\TextosDelCatalogo;
 use App\Twig\Iconos;
@@ -50,6 +51,8 @@ final class Vistas
         // La imagen 5:2 de una Categoría (`imagen` de Catalogo::categorias), subida a mano en el admin:
         // la de 1600 de ancho o, con 'chica', la de 800 para el celular ({nombre}-chica.webp, ver ImageStore::storeRecorte)
         $env->addFunction(new TwigFunction('imagen_categoria', fn (string $nombre, string $version = '') => "{$base}/uploads/categorias/{$nombre}" . ($version === 'chica' ? '-chica' : '') . '.webp'));
+        // La miniatura de un medio de una Creación ({tipo, archivo}): la 3:4 de una foto o el póster de un Reel
+        $env->addFunction(new TwigFunction('miniatura', fn (array $medio) => "{$base}/uploads/" . ImageStore::miniatura($medio['tipo'], $medio['archivo'])));
         $env->addFunction(new TwigFunction('imagen_landing', fn (string $nombre, string $formato = 'webp') => $base . Imagen::ruta($nombre, $formato)));
         $env->addFilter(new TwigFilter('con_instagram', Instagram::conLinks(...), ['is_safe' => ['html']]));
         // Texto plano en párrafos (los separa una línea en blanco); cada uno se escapa al mostrarlo
