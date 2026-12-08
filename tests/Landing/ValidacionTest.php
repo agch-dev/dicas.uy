@@ -140,4 +140,36 @@ final class ValidacionTest extends TestCase
 
         $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], Validacion::errores($documento, opcionales: ['catalogo.sobre']));
     }
+
+    public function testCadaTarjetaDeCreacionesTieneUnaCategoria(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'][0]['categoria'] = '';
+
+        $this->assertSame(['creaciones.categorias.0.categoria' => 'Elegí una Categoría.'], Validacion::errores($documento));
+    }
+
+    public function testUnaCategoriaNoSePuedeRepetir(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = [
+            ['categoria' => 'accesorios', 'texto' => 'Collares.'],
+            ['categoria' => 'flores', 'texto' => 'De tela.'],
+            ['categoria' => 'accesorios', 'texto' => 'Bolsos.'],
+        ];
+
+        $this->assertSame(['creaciones.categorias.2.categoria' => 'Ya está en otra tarjeta.'], Validacion::errores($documento));
+    }
+
+    public function testConLasCategoriasDelCatalogoCadaUnaTieneQueExistir(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'][] = ['categoria' => 'ceramica', 'texto' => 'Tazas.'];
+
+        $this->assertSame([], Validacion::errores($documento));
+        $this->assertSame(
+            ['creaciones.categorias.1.categoria' => 'No existe esa Categoría.'],
+            Validacion::errores($documento, categorias: ['accesorios', 'flores']),
+        );
+    }
 }

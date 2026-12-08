@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Landing;
 
+use App\Catalogo;
 use Closure;
 use PDO;
 
 /**
  * El contenido editable de la landing: un documento JSON en la tabla `landing_contenido` (una sola fila),
- * publicado como snapshot en un archivo PHP. La landing lee solo el snapshot; la base se toca al guardar
- * y, si el snapshot falta, para regenerarlo.
+ * publicado como snapshot en un archivo PHP. La landing lee solo el snapshot; la base se toca al guardar,
+ * al regenerarlo porque cambió el Catálogo y, si el snapshot falta, para regenerarlo.
+ *
+ * El snapshot es el documento con lo que cada tarjeta de Creaciones toma de su Categoría del Catálogo:
+ * `nombre`, `slug`, `imagen` (null = placeholder) y `cantidad` de Creaciones Publicadas, como en /catalogo.
  */
 final class Contenido
 {
@@ -47,7 +51,8 @@ final class Contenido
      */
     public function guardar(array $documento, array $vacios = []): void
     {
-        $errores = Validacion::errores($documento, opcionales: $vacios);
+        $categorias = array_column($this->categorias(), 'slug');
+        $errores = Validacion::errores($documento, opcionales: $vacios, categorias: $categorias);
         if ($errores) {
             throw new DocumentoInvalido($errores);
         }
@@ -88,15 +93,15 @@ final class Contenido
             if ($documento === null) {
                 throw new SinContenido('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
             }
-            $this->publicar($documento);
 
-            return $documento;
+            return $this->publicar($documento);
         });
     }
 
     /**
      * Vuelve a publicar el snapshot con lo que está en la base, para cuando cambia algo del Catálogo
-     * que la landing muestra (por ejemplo, al guardar una Categoría). Sin contenido en la base, no hace nada.
+     * que la landing muestra: un Cambio de una Creación, una Importación aplicada (una vez) o una Categoría
+     * guardada. Sin contenido en la base, no hace nada.
      */
     public function regenerar(): void
     {
@@ -113,6 +118,36 @@ final class Contenido
         $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
 
         return $json === false ? null : json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /** Las Categorías del Catálogo, con su `cantidad` de Creaciones Publicadas (Catalogo::categorias) */
+    private function categorias(): array
+    {
+        return (new Catalogo(($this->db)()))->categorias();
+    }
+
+    /**
+     * Cada tarjeta de Creaciones con el nombre, el slug, la imagen y la cantidad de su Categoría.
+     * Una tarjeta cuya Categoría ya no existe no se publica.
+     */
+    private function conCategorias(array $documento): array
+    {
+        $categorias = array_column($this->categorias(), null, 'slug');
+        $tarjetas = [];
+        foreach ($documento['creaciones']['categorias'] ?? [] as $tarjeta) {
+            $categoria = $categorias[$tarjeta['categoria'] ?? ''] ?? null;
+            if ($categoria !== null) {
+                $tarjetas[] = $tarjeta + [
+                    'nombre' => $categoria['nombre'],
+                    'slug' => $categoria['slug'],
+                    'imagen' => $categoria['imagen'],
+                    'cantidad' => (int) $categoria['cantidad'],
+                ];
+            }
+        }
+        $documento['creaciones']['categorias'] = $tarjetas;
+
+        return $documento;
     }
 
     /**
@@ -142,9 +177,11 @@ final class Contenido
     /**
      * Escribe el snapshot de forma atómica: un temporal en el mismo directorio (para que rename sea atómico)
      * que se renombra solo si quedó entero. Nadie llega a leer un archivo vacío o a medio escribir.
+     * @return array lo publicado: el documento con los datos de las Categorías de sus tarjetas
      */
-    private function publicar(array $documento): void
+    private function publicar(array $documento): array
     {
+        $documento = $this->conCategorias($documento);
         $dir = dirname($this->snapshot);
         $php = "<?php\n\n// Generado al guardar el contenido de la landing. No editar a mano.\n\nreturn " . var_export($documento, true) . ";\n";
 
@@ -173,5 +210,7 @@ final class Contenido
         if (function_exists('opcache_invalidate')) {
             opcache_invalidate($this->snapshot, true);
         }
+
+        return $documento;
     }
 }

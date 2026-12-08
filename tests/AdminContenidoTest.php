@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Admin\Navegacion;
+use App\Catalogo;
 use App\Http\Controllers\ContenidoController;
 use App\Images\ImageStore;
 use App\Landing\Contenido;
@@ -31,9 +32,6 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
     private string $snapshot;
     private string $uploads;
     private ImageStore $imagenes;
-
-    /** @var list<array{nombre: string, slug: string, imagen: ?string}> las Categorías del Catálogo */
-    private array $categorias = [];
 
     protected function setUp(): void
     {
@@ -210,8 +208,8 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertSame('/admin/contenido', $headers['Location'][0]);
         $esperado = DocumentoDePrueba::valido();
         $esperado['feria']['dias'] = $post['feria']['dias'];
-        $this->assertSame($esperado, require $this->snapshot);
         $this->assertSame($esperado, json_decode($this->db->query('SELECT documento FROM landing_contenido')->fetchColumn(), true));
+        $this->assertSame($esperado['feria'], (require $this->snapshot)['feria']);
 
         [, $html] = $this->get('/admin/contenido');
         $this->assertStringContainsString('Se publicó el contenido del sitio.', $html);
@@ -309,17 +307,20 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertFileExists("{$this->uploads}/{$m[1]}.webp");
     }
 
-    public function testLasTarjetasDeCreacionesMuestranLaImagenDeSuCategoria(): void
+    public function testCadaTarjetaDeCreacionesEligeSuCategoriaYMuestraSuImagen(): void
     {
-        $this->categorias = [['nombre' => 'Accesorios', 'slug' => 'accesorios', 'imagen' => 'acc52']];
+        $this->db->exec("UPDATE categorias SET imagen = 'acc52' WHERE slug = 'accesorios'");
 
         [, $html] = $this->get('/admin/contenido');
 
         $this->assertStringContainsString('<img src="/uploads/categorias/acc52.webp"', $html);
-        // No se sube foto acá: la de la tarjeta viaja oculta hasta que la reemplace la de la Categoría (#40)
-        $this->assertStringContainsString('<input type="hidden" name="creaciones[categorias][0][foto]" value="ban-acc">', $html);
+        $this->assertMatchesRegularExpression('#<select id="creaciones-categorias-0-categoria" name="creaciones\[categorias\]\[0\]\[categoria\]"[^>]*>#', $html);
+        $this->assertMatchesRegularExpression('#<option value="accesorios" data-imagen="/uploads/categorias/acc52.webp" selected>Accesorios</option>#', $html);
+        $this->assertStringContainsString('<option value="oportunidades" data-imagen="">Oportunidades</option>', $html);
+        // El nombre y la foto ya no se editan acá: son los de la Categoría
+        $this->assertStringNotContainsString('creaciones[categorias][0][nombre]', $html);
+        $this->assertStringNotContainsString('creaciones[categorias][0][foto]', $html);
         $this->assertStringNotContainsString('archivo[creaciones.categorias', $html);
-        $this->assertStringNotContainsString('Agregar Categoría', $html);
     }
 
     public function testUnaTarjetaSinCategoriaConImagenLlevaACategorias(): void
@@ -329,17 +330,38 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertMatchesRegularExpression('#Sin imagen.*?<a href="/admin/categorias"#s', $html);
     }
 
-    public function testLasTarjetasDeCreacionesSePuedenReordenarYQuitar(): void
+    public function testSePuedeAgregarUnaCategoria(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertMatchesRegularExpression('#<template>.*?name="creaciones\[categorias\]\[__i__\]\[categoria\]".*?</template>\s*<button type="button" class="agregar" data-agregar>\+ Agregar Categoría</button>#s', $html);
+    }
+
+    public function testLasTarjetasDeCreacionesSePuedenAgregarReordenarYQuitar(): void
     {
         $post = DocumentoDePrueba::valido();
         $post['creaciones']['categorias'] = [
-            '1' => ['nombre' => 'Flores', 'texto' => 'De tela.', 'foto' => 'ban-flor'],
-            '0' => ['nombre' => 'Accesorios', 'texto' => 'Collares y bolsos.', 'foto' => 'ban-acc'],
+            'n1' => ['categoria' => 'mesa', 'texto' => 'Individuales.'],
+            '1' => ['categoria' => 'flores', 'texto' => 'De tela.'],
+            '0' => ['categoria' => 'accesorios', 'texto' => 'Collares y bolsos.'],
         ];
 
         $this->post($post);
 
-        $this->assertSame(['Flores', 'Accesorios'], array_column((require $this->snapshot)['creaciones']['categorias'], 'nombre'));
+        $this->assertSame(['Mesa', 'Flores', 'Accesorios'], array_column((require $this->snapshot)['creaciones']['categorias'], 'nombre'));
+    }
+
+    public function testUnaCategoriaRepetidaNoSeGuardaYSeMarcaEnSuTarjeta(): void
+    {
+        $antes = file_get_contents($this->snapshot);
+        $post = DocumentoDePrueba::valido();
+        $post['creaciones']['categorias'][] = ['categoria' => 'accesorios', 'texto' => 'Otra vez.'];
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertMatchesRegularExpression('#<p id="creaciones-categorias-1-categoria-error" class="campo-error">Ya está en otra tarjeta.</p>#', $html);
+        $this->assertSame($antes, file_get_contents($this->snapshot));
     }
 
     public function testLosExtrasEligenSuIconoDeLaListaCerrada(): void
@@ -435,18 +457,6 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertSame(['contacto'], $m[1]);
     }
 
-    public function testLaTarjetaSeEmparejaConSuCategoriaPorSlug(): void
-    {
-        $documento = DocumentoDePrueba::valido();
-        $documento['creaciones']['categorias'][0]['nombre'] = 'Objetos utiles';
-        $this->contenido()->guardar($documento);
-        $this->categorias = [['nombre' => 'Objetos útiles', 'slug' => 'objetos-utiles', 'imagen' => 'obj52']];
-
-        [, $html] = $this->get('/admin/contenido');
-
-        $this->assertStringContainsString('<img src="/uploads/categorias/obj52.webp"', $html);
-    }
-
     private function contenido(): Contenido
     {
         return new Contenido(fn () => $this->db, $this->snapshot);
@@ -513,7 +523,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
             $this->contenido(),
             $this->imagenes,
             SitioTest::sitio(),
-            fn () => $this->categorias,
+            fn () => (new Catalogo($this->db))->categorias(),
         ));
 
         AppFactory::setContainer($container);

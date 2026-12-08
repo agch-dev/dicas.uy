@@ -108,7 +108,6 @@ final class FormularioTest extends TestCase
             'portada_sin_feria.polaroids.0.foto' => 'ban-flor',
             'portada_sin_feria.polaroids.1.foto' => 'ban-acc',
             'portada_sin_feria.polaroids.2.foto' => 'ban-cem2',
-            'creaciones.categorias.0.foto' => 'ban-acc',
         ], Formulario::imagenes(DocumentoDePrueba::valido()));
     }
 

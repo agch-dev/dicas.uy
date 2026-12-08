@@ -6,6 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Catalogo;
 use App\Landing\Contenido;
+use App\Landing\Feria;
+use App\Landing\SinContenido;
 use App\Landing\TextosDelCatalogo;
 use App\Sitio;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -23,7 +25,7 @@ final class CatalogoController
     {
         return $this->view->render($response, 'catalogo/index.twig', [
             'categorias' => $this->catalogo->categorias(),
-        ] + $this->textos());
+        ] + $this->textos() + $this->menu());
     }
 
     /** La lista de una Categoría o, con `subcategoria`, de una de sus Subcategorías (solo las que se ven en los chips). */
@@ -41,7 +43,7 @@ final class CatalogoController
             'categoria' => $categoria,
             'subcategoria' => $subcategoria,
             'creaciones' => $this->catalogo->creaciones($categoria['slug'], $subcategoria['slug'] ?? null),
-        ]);
+        ] + $this->menu());
     }
 
     /** El detalle de una Creación Publicada (una Oculta da 404). */
@@ -59,7 +61,20 @@ final class CatalogoController
             'creacion' => $creacion,
             'parecidas' => $this->catalogo->parecidas($creacion),
             'whatsapp' => $this->sitio->whatsappUrl(TextosDelCatalogo::mensaje($textos['textos'], $creacion, $link)),
-        ] + $textos);
+        ] + $textos + $this->menu());
+    }
+
+    /** El link a la Feria del menú («Feria 2026»), como en la landing: solo si hoy hay Feria */
+    private function menu(): array
+    {
+        try {
+            $documento = $this->contenido->documento();
+        } catch (SinContenido) {
+            return ['menu_feria' => null];
+        }
+        $feria = new Feria($documento['feria'], $this->sitio);
+
+        return ['menu_feria' => $feria->hayFeria($documento['modo'], new \DateTimeImmutable()) ? $feria->menu() : null];
     }
 
     /**

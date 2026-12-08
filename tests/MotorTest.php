@@ -10,8 +10,10 @@ use App\Database;
 use App\Importacion\Gancho;
 use App\Importacion\ImportacionNoPendiente;
 use App\Importacion\Motor;
+use App\Landing\Contenido;
 use DomainException;
 use PDOException;
+use Tests\Landing\DocumentoDePrueba;
 use TypeError;
 
 final class MotorTest extends BaseDeDatosTestCase
@@ -752,6 +754,55 @@ final class MotorTest extends BaseDeDatosTestCase
     }
 
     /** Una lectura como la que da Planilla::leer. */
+    public function testUnaImportacionAplicadaRegeneraLaLandingUnaSolaVez(): void
+    {
+        $veces = 0;
+        $motor = new Motor($this->db, alCambiarElCatalogo: function () use (&$veces) {
+            $veces++;
+        });
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([
+            'ACC-001' => $this->creacion('ACC-001'),
+            'ACC-002' => $this->creacion('ACC-002'),
+        ]));
+
+        $motor->aplicar($importacion, ['ACC-001', 'ACC-002']);
+
+        $this->assertSame(1, $veces);
+    }
+
+    public function testUnaImportacionQueNoEscribeNadaNoRegeneraLaLanding(): void
+    {
+        $veces = 0;
+        $motor = new Motor($this->db, alCambiarElCatalogo: function () use (&$veces) {
+            $veces++;
+        });
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura(['ACC-001' => $this->creacion('ACC-001')]));
+
+        $motor->aplicar($importacion, []);
+
+        $this->assertSame(0, $veces);
+    }
+
+    public function testPublicarUnaCreacionConUnaImportacionSubeLaCantidadEnLaLandingSinGuardarElContenido(): void
+    {
+        $snapshot = sys_get_temp_dir() . '/motor-landing-' . bin2hex(random_bytes(4)) . '/landing.php';
+        $contenido = new Contenido(fn () => $this->db, $snapshot);
+        $contenido->guardar(DocumentoDePrueba::valido());
+        $motor = new Motor($this->db, alCambiarElCatalogo: $contenido->regenerar(...));
+        $importacion = $motor->abrir('planilla', 'catalogo.ods', 'Agustina', $this->lectura([
+            'ACC-001' => $this->creacion('ACC-001'),
+            'ACC-002' => $this->creacion('ACC-002', estado: 'oculta'),
+        ]));
+
+        try {
+            $motor->aplicar($importacion, ['ACC-001', 'ACC-002']);
+
+            $this->assertSame(1, (require $snapshot)['creaciones']['categorias'][0]['cantidad']);
+        } finally {
+            exec('rm -rf ' . escapeshellarg(dirname($snapshot)));
+        }
+    }
+
     private function lectura(array $creaciones, array $errores = [], array $avisos = []): array
     {
         return ['creaciones' => $creaciones, 'errores' => $errores, 'avisos' => $avisos];

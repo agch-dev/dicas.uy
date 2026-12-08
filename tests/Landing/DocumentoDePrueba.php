@@ -47,7 +47,7 @@ final class DocumentoDePrueba
             ],
             'creaciones' => [
                 'intro' => 'Cada material abre una posibilidad.',
-                'categorias' => [['nombre' => 'Accesorios', 'texto' => 'Collares y bolsos.', 'foto' => 'ban-acc']],
+                'categorias' => [['categoria' => 'accesorios', 'texto' => 'Collares y bolsos.']],
                 'mas_antetitulo' => '…y hay mucho más',
                 'mas_texto' => 'Esto es solo una muestra.',
                 'mas_boton' => 'Ver catálogo completo',

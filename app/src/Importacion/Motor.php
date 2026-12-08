@@ -7,6 +7,7 @@ namespace App\Importacion;
 use App\Cambios;
 use App\Catalogo;
 use App\Valores;
+use Closure;
 use DomainException;
 use PDO;
 use PDOException;
@@ -53,8 +54,12 @@ final class Motor
     private Catalogo $catalogo;
     private Cambios $cambios;
 
-    /** @param array<string, Gancho> $ganchos por fuente */
-    public function __construct(private PDO $db, private array $ganchos = [])
+    /**
+     * @param array<string, Gancho> $ganchos por fuente
+     * @param ?Closure(): void $alCambiarElCatalogo se llama una vez por Importación aplicada que escribió alguna
+     *        Creación, después de escribirlas (la landing regenera su snapshot: Contenido::regenerar)
+     */
+    public function __construct(private PDO $db, private array $ganchos = [], private ?Closure $alCambiarElCatalogo = null)
     {
         $this->catalogo = new Catalogo($db);
         $this->cambios = new Cambios($db);
@@ -235,6 +240,9 @@ final class Motor
                 $resumen['en_discrepancia'], $resumen['con_errores'], $id,
             ]);
             $this->gancho($importacion['fuente'])?->alAplicar($id, $aplicadas);
+            if ($aplicadas !== [] && $this->alCambiarElCatalogo !== null) {
+                ($this->alCambiarElCatalogo)();
+            }
         }
 
         return $resumen;

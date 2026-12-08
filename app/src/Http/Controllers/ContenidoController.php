@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Admin\Mensajes;
-use App\Catalogo;
 use App\Http\Redirect;
 use App\Images\ImageStore;
 use App\Images\ImagenDemasiadoGrande;
@@ -78,7 +77,8 @@ final class ContenidoController
             }
 
             if ($erroresDeSubida) {
-                throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento));
+                $categorias = array_column(($this->categorias)(), 'slug');
+                throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento, categorias: $categorias));
             }
             $this->contenido->guardar($documento);
         } catch (DocumentoInvalido $e) {
@@ -106,17 +106,6 @@ final class ContenidoController
     /** @param array<string, string> $errores los de Validacion::errores */
     private function formulario(Request $request, Response $response, array $documento, array $errores = [], ?string $error = null): Response
     {
-        // Hasta #40 la tarjeta solo tiene el nombre: se busca su Categoría por slug y, si no, por nombre
-        $categorias = [];
-        foreach (($this->categorias)() as $categoria) {
-            $categorias[$categoria['slug']] = $categoria;
-            $categorias[mb_strtolower($categoria['nombre'])] ??= $categoria;
-        }
-        $imagenesDeTarjetas = array_map(
-            fn (array $tarjeta) => ($categorias[Catalogo::slug($tarjeta['nombre'])] ?? $categorias[mb_strtolower($tarjeta['nombre'])] ?? null)['imagen'] ?? null,
-            $documento['creaciones']['categorias'],
-        );
-
         return $this->view->render($response, 'admin/contenido.twig', [
             'documento' => $documento,
             'errores' => $errores,
@@ -126,7 +115,7 @@ final class ContenidoController
             'vista_previa' => $this->vistaPrevia($documento['catalogo'], $ejemplo),
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
-            'imagenes_de_tarjetas' => $imagenesDeTarjetas,
+            'categorias' => array_column(($this->categorias)(), null, 'slug'),
         ] + ($error !== null ? ['error' => $error] : []));
     }
 

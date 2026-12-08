@@ -1,7 +1,8 @@
 <?php
 
 // Carga inicial, una sola vez: pasa el contenido.php de dicas-landing al contenido de la landing,
-// baja sus imágenes de dicas.uy y publica el snapshot.
+// baja sus imágenes de dicas.uy, pasa las tarjetas de Creaciones a sus Categorías (MigracionDeTarjetas: la foto
+// de cada tarjeta queda como imagen de su Categoría si no tiene) y publica el snapshot.
 //
 // Uso local:
 //   gh api 'repos/agch-dev/dicas-landing/contents/contenido.php' --jq .content | base64 -d > contenido.php
@@ -14,6 +15,8 @@ use App\Images\ImageStore;
 use App\Landing\CargaInicial;
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
+use App\Landing\MigracionDeTarjetas;
+use App\Landing\TarjetasSinCategoria;
 use App\Settings;
 use App\Sitio;
 
@@ -53,7 +56,19 @@ $documento = CargaInicial::convertir($viejo, function (string $ruta, bool $conJp
     return $nombre;
 }, $sitio->ciudad());
 
-$contenido = new Contenido(fn () => Database::connect($settings->db), dirname(__DIR__) . '/var/landing.php');
+$db = Database::connect($settings->db);
+$contenido = new Contenido(fn () => $db, dirname(__DIR__) . '/var/landing.php');
+$migracion = new MigracionDeTarjetas($db, $contenido, $publicDir . '/uploads/landing', $publicDir . '/uploads/categorias');
+try {
+    $documento = $migracion->convertir($documento);
+} catch (TarjetasSinCategoria $e) {
+    fwrite(STDERR, 'Estas tarjetas no tienen una Categoría del Catálogo con su nombre: ' . implode(', ', $e->nombres) . "\n");
+    exit(1);
+}
+foreach ($migracion->informe as $linea) {
+    echo "  {$linea}\n";
+}
+
 try {
     $contenido->guardar($documento, vacios: CargaInicial::VACIOS);
 } catch (DocumentoInvalido $e) {

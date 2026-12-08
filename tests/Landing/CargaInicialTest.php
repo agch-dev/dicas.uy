@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Landing;
 
 use App\Landing\CargaInicial;
+use App\Landing\MigracionDeTarjetas;
 use App\Landing\Feria;
 use App\Landing\TextosDelCatalogo;
 use App\Landing\Validacion;
@@ -29,13 +30,16 @@ final class CargaInicialTest extends TestCase
         }, 'Montevideo');
     }
 
-    public function testElDocumentoEsValidoSalvoLosTextosQueCargaElSeed(): void
+    public function testElDocumentoEsValidoSalvoLosTextosQueCargaElSeedYLasTarjetasQueMigraMigracionDeTarjetas(): void
     {
-        $this->assertSame([
-            'catalogo.sobre' => 'Obligatorio.',
-            'catalogo.como_comprar' => 'Obligatorio.',
-        ], Validacion::errores($this->documento));
-        $this->assertSame(CargaInicial::VACIOS, array_keys(Validacion::errores($this->documento)));
+        $errores = Validacion::errores($this->documento);
+
+        $this->assertSame(CargaInicial::VACIOS, array_keys(array_slice($errores, -2, 2, true)));
+        $this->assertSame(
+            array_map(fn ($i) => "creaciones.categorias.{$i}.categoria", array_keys($this->viejo['creaciones']['categorias'])),
+            array_keys(array_slice($errores, 0, -2, true)),
+        );
+        $this->assertTrue(MigracionDeTarjetas::faltaMigrar($this->documento));
     }
 
     public function testLosTextosDelCatalogoTomanSusValoresPorDefecto(): void

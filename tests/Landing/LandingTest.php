@@ -206,18 +206,43 @@ final class LandingTest extends TestCase
         $this->assertStringContainsString('<span>Seguime en Instagram.</span>', $html);
     }
 
-    public function testCreacionesMuestraLasCategoriasYElCierreAInstagram(): void
+    public function testCadaTarjetaDeCreacionesEsUnLinkASuCategoriaConSuCantidad(): void
     {
         [, $html] = $this->get('/', ['modo' => 'sin feria', 'creaciones' => ['categorias' => [
-            ['nombre' => 'Accesorios', 'texto' => 'Collares y bolsos.', 'foto' => 'ban-acc'],
-            ['nombre' => 'Flores', 'texto' => 'De tela y de papel.', 'foto' => 'ban-flor'],
+            self::tarjeta('accesorios', 'Accesorios', 'Collares y bolsos.', 'acc52', 38),
+            self::tarjeta('flores', 'Flores', 'De tela y de papel.', null, 0),
+            self::tarjeta('mesa', 'Mesa', 'Individuales.', null, 1),
         ]]]);
+        $seccion = $this->seccionCreaciones($html);
 
-        $this->assertMatchesRegularExpression('#<p[^>]*>Dicas y sus productos</p>\s*<h2[^>]*>Un poco de todo, hecho por mí.</h2>\s*<p[^>]*>Cada material abre una posibilidad.</p>#', $html);
-        $this->assertSame(2, substr_count($html, '<article'));
-        $this->assertMatchesRegularExpression('#<img src="/uploads/landing/ban-flor.webp" alt="Flores" width="632" height="250" loading="lazy"[^>]*>\s*<h3[^>]*>Flores</h3>\s*<p[^>]*>De tela y de papel.</p>#', $html);
-        $this->assertMatchesRegularExpression('#<p[^>]*>…y hay mucho más</p>\s*<p[^>]*>Esto es solo una muestra.</p>#', $html);
-        $this->assertMatchesRegularExpression('#<a href="https://www.instagram.com/dicas.uy/"[^>]*>\s*<svg.*?</svg>Ver catálogo completo<svg.*?</svg></a>\s*<p[^>]*>en @dicas.uy</p>#s', $html);
+        $this->assertMatchesRegularExpression('#<p[^>]*>Dicas y sus productos</p>\s*<h2[^>]*>Un poco de todo, hecho por mí.</h2>\s*<p[^>]*>Cada material abre una posibilidad.</p>#', $seccion);
+        $this->assertSame(3, substr_count($seccion, '<article'));
+        $this->assertMatchesRegularExpression('#<a href="/catalogo/accesorios"[^>]*>\s*<img src="/uploads/categorias/acc52.webp" alt="" width="1600" height="640" loading="lazy"[^>]*>\s*<h3[^>]*>Accesorios</h3>\s*<p[^>]*>Collares y bolsos.</p>\s*<span[^>]*text-acento[^>]*>Ver en el Catálogo · 38 piezas<svg.*?</svg></span>\s*</a>#s', $seccion);
+        // Sin imagen, el placeholder de arpillera con el nombre, como en /catalogo; con 0 piezas, sin la cantidad
+        $this->assertMatchesRegularExpression('#<a href="/catalogo/flores"[^>]*>\s*<span class="fondo-placeholder[^"]*">\s*<span data-placeholder[^>]*>Flores</span>\s*</span>\s*<h3[^>]*>Flores</h3>.*?>Ver en el Catálogo<svg.*?</svg></span>\s*</a>#s', $seccion);
+        $this->assertStringContainsString('>Ver en el Catálogo · 1 pieza<svg', $seccion);
+    }
+
+    public function testElCierreDeCreacionesLlevaAlCatalogoYNoAInstagram(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'sin feria']);
+        $seccion = $this->seccionCreaciones($html);
+
+        $this->assertMatchesRegularExpression('#<p[^>]*>…y hay mucho más</p>\s*<p[^>]*>Esto es solo una muestra.</p>#', $seccion);
+        $this->assertMatchesRegularExpression('#<a href="/catalogo"[^>]*>\s*<svg.*?</svg>Ver catálogo completo<svg.*?</svg></a>#s', $seccion);
+        $this->assertStringNotContainsString('instagram', $seccion);
+        $this->assertStringNotContainsString('@dicas.uy', $seccion);
+    }
+
+    public function testElMenuEsCatalogoFeriaYContacto(): void
+    {
+        [, $conFeria] = $this->get('/', ['modo' => 'feria']);
+        [, $sinFeria] = $this->get('/', ['modo' => 'sin feria']);
+
+        // Computadora y celular
+        $this->assertSame([...$this->links(['/catalogo' => 'Catálogo', '/#feria' => 'Feria 2026', '/#contacto' => 'Contacto'])], $this->menu($conFeria));
+        $this->assertSame([...$this->links(['/catalogo' => 'Catálogo', '/#contacto' => 'Contacto'])], $this->menu($sinFeria));
+        $this->assertStringNotContainsString('/#creaciones', $conFeria);
     }
 
     public function testLaSeccionFeriaMuestraHorariosDondeYExtras(): void
@@ -280,6 +305,42 @@ final class LandingTest extends TestCase
         'sameAs' => ['https://www.instagram.com/dicas.uy/'],
     ];
 
+    /** Una tarjeta de Creaciones tal como queda en el snapshot (ver Contenido) */
+    private static function tarjeta(string $slug, string $nombre, string $texto, ?string $imagen, int $cantidad): array
+    {
+        return ['categoria' => $slug, 'texto' => $texto, 'nombre' => $nombre, 'slug' => $slug, 'imagen' => $imagen, 'cantidad' => $cantidad];
+    }
+
+    private function seccionCreaciones(string $html): string
+    {
+        $this->assertSame(1, preg_match('#<section id="creaciones".*?</section>#s', $html, $m));
+
+        return $m[0];
+    }
+
+    /** @return list<string> "href texto" de los links de las dos barras del menú (computadora y celular) */
+    private function menu(string $html): array
+    {
+        preg_match_all('#<nav[^>]*aria-label="Secciones"[^>]*>(.*?)</nav>#s', $html, $navs);
+        $links = [];
+        foreach ($navs[1] as $nav) {
+            preg_match_all('#<a href="([^"]*)"[^>]*>([^<]*)</a>#', $nav, $m, PREG_SET_ORDER);
+            foreach ($m as [, $href, $texto]) {
+                $links[] = "{$href} {$texto}";
+            }
+        }
+
+        return $links;
+    }
+
+    /** @return list<string> los links esperados, una vez por barra */
+    private function links(array $links): array
+    {
+        $una = array_map(fn ($href, $texto) => "{$href} {$texto}", array_keys($links), $links);
+
+        return [...$una, ...$una];
+    }
+
     private function jsonLd(string $html): array
     {
         $this->assertSame(1, preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $html, $m));
@@ -291,6 +352,7 @@ final class LandingTest extends TestCase
     private function get(string $path, array $cambios = [], bool $admin = false): array
     {
         $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = [self::tarjeta('accesorios', 'Accesorios', 'Collares y bolsos.', null, 0)];
         foreach ($cambios as $clave => $valor) {
             $documento[$clave] = is_array($valor) ? [...$documento[$clave], ...$valor] : $valor;
         }

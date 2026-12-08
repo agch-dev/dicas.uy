@@ -1,6 +1,6 @@
-{# Menú como el de dicas.uy: los links van a las secciones de la landing.
-   La landing con Feria pasa menu_feria ("Feria 2026") y se suma el link a la Feria. #}
-{% set links = [{ texto: 'Creaciones', href: base ~ '/#creaciones' }] %}
+{# Menú compartido por la landing y el Catálogo: Catálogo · Feria 2026 · Contacto. Feria y Contacto van a sus secciones
+   de la landing desde cualquier página. Con Feria, la página pasa menu_feria ("Feria 2026") y se suma ese link. #}
+{% set links = [{ texto: 'Catálogo', href: base ~ '/catalogo' }] %}
 {% if menu_feria ?? false %}
   {% set links = links|merge([{ texto: menu_feria, href: base ~ '/#feria' }]) %}
 {% endif %}
