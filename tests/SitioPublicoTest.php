@@ -38,6 +38,7 @@ final class SitioPublicoTest extends TestCase
         $this->assertStringContainsString('<html lang="es-UY">', $html);
         $this->assertStringContainsString('<meta name="theme-color" content="#D6B36F">', $html);
         $this->assertStringContainsString('<link rel="icon" href="/favicon.ico">', $html);
+        $this->assertStringContainsString('<body class="sitio ', $html);
         $this->assertStringContainsString('<h1 class="mb-6 text-4xl">Catálogo</h1>', $html);
         $this->assertStringContainsString('El Catálogo todavía no está listo.', $html);
     }
@@ -53,6 +54,17 @@ final class SitioPublicoTest extends TestCase
         $this->assertStringContainsString('Malvín, Montevideo', $html);
         $this->assertStringContainsString('© ' . date('Y') . ' DICAS · Creaciones artesanales con identidad propia', $html);
         $this->assertSame(2, substr_count($html, 'class="tira-arpillera"'));
+    }
+
+    public function testElNombreDelMenuYDelPieSaleDeLaConfiguracion(): void
+    {
+        $twig = Vistas::crear(SitioTest::sitio(nombre: 'OTRA MARCA'), base: '', cache: false)->getEnvironment();
+
+        $html = $twig->render('sitio/menu.twig') . $twig->render('sitio/pie.twig');
+
+        $this->assertSame(3, substr_count($html, 'alt="OTRA MARCA"'));
+        $this->assertStringContainsString('© ' . date('Y') . ' OTRA MARCA · ', $html);
+        $this->assertStringNotContainsString('DICAS', $html);
     }
 
     public function testLosIconosVanInline(): void

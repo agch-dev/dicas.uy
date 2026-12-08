@@ -12,7 +12,7 @@
       {% endfor %}
     </nav>
     <a href="{{ base }}/" class="rounded-full">
-      <img src="{{ base }}/LogoDicas_blanco.png" alt="DICAS" width="148" height="148" class="block rounded-full shadow-[0_10px_28px_rgb(42_33_25/.2)]">
+      <img src="{{ base }}/LogoDicas_blanco.png" alt="{{ sitio.nombre }}" width="148" height="148" class="block rounded-full shadow-[0_10px_28px_color-mix(in_srgb,var(--color-espresso)_20%,transparent)]">
     </a>
     <div class="flex flex-1 items-center justify-end gap-[clamp(20px,2vw,28px)] font-medium whitespace-nowrap">
       <a href="{{ sitio.instagramUrl }}" target="_blank" rel="noopener" class="flex items-center gap-2 underline-offset-4 hover:underline">{{ icono('brand-instagram') }}@{{ sitio.instagram }}</a>
@@ -25,7 +25,7 @@
     <div class="mb-3.5 flex items-center justify-between">
       <a href="{{ sitio.instagramUrl }}" target="_blank" rel="noopener" aria-label="Instagram @{{ sitio.instagram }}" class="boton-redondo">{{ icono('brand-instagram') }}</a>
       <a href="{{ base }}/" class="rounded-full">
-        <img src="{{ base }}/LogoDicas_blanco.png" alt="DICAS" width="88" height="88" class="block rounded-full shadow-[0_6px_16px_rgb(42_33_25/.2)]">
+        <img src="{{ base }}/LogoDicas_blanco.png" alt="{{ sitio.nombre }}" width="88" height="88" class="block rounded-full shadow-[0_6px_16px_color-mix(in_srgb,var(--color-espresso)_20%,transparent)]">
       </a>
       <a href="{{ sitio.whatsappUrl }}" target="_blank" rel="noopener" aria-label="WhatsApp {{ sitio.telefonoVisible }}" class="boton-redondo">{{ icono('brand-whatsapp') }}</a>
     </div>

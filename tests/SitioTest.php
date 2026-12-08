@@ -32,11 +32,11 @@ final class SitioTest extends TestCase
         $this->assertSame('Malvín, Montevideo', $sitio->zona);
     }
 
-    public static function sitio(): Sitio
+    public static function sitio(string $nombre = 'DICAS'): Sitio
     {
         return new Sitio(
             url: 'https://dicas.uy',
-            nombre: 'DICAS',
+            nombre: $nombre,
             titulo: 'DICAS · Creaciones artesanales hechas a mano en Montevideo',
             instagram: 'dicas.uy',
             whatsappNumero: '59898796918',
