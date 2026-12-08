@@ -1,0 +1,58 @@
+{% extends 'layouts/sitio.twig' %}
+
+{% set actual = subcategoria ?? categoria %}
+{% set enCategoria = base ~ '/catalogo/' ~ categoria.slug %}
+
+{% block title %}{{ actual.nombre }} · Catálogo · {{ sitio.nombre }}{% endblock %}
+
+{% block content %}
+  {% set migas = [{ texto: 'Inicio', href: base ~ '/' }, { texto: 'Catálogo', href: base ~ '/catalogo' }] %}
+  {% set migas = subcategoria
+    ? migas|merge([{ texto: categoria.nombre, href: enCategoria }, { texto: subcategoria.nombre }])
+    : migas|merge([{ texto: categoria.nombre }]) %}
+  {% set cantidad = creaciones|length %}
+
+  <div class="mx-auto box-content flex max-w-sitio flex-col gap-4 px-4 pt-5 pb-10 lg:gap-0 lg:px-(--margen) lg:pt-0 lg:pb-24">
+    <header class="flex flex-col gap-4 lg:gap-8 lg:pt-18 lg:pb-10">
+      {% include 'catalogo/encabezado.twig' with { migas: migas, titulo: actual.nombre, intro: actual.intro } only %}
+
+      <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:border-t lg:border-linea lg:pt-5">
+        <nav aria-label="Categorías" class="deslizable flex gap-2">
+          {% for otra in categorias %}
+            {% set activa = otra.slug == categoria.slug %}
+            <a href="{{ base }}/catalogo/{{ otra.slug }}" data-chip {{ activa ? 'aria-current="page"' }}
+               class="shrink-0 rounded-full px-4 py-[9px] text-sm font-medium whitespace-nowrap lg:px-[18px] lg:py-2.5 {{ activa ? 'bg-tinta text-crema' : 'bg-tinta/5 hover:bg-tinta/10' }}">{{ otra.nombre }}</a>
+          {% endfor %}
+        </nav>
+
+        <p data-cantidad class="order-last text-[13px] text-tinta-suave lg:order-none lg:col-start-2 lg:row-start-1 lg:text-sm">{{ cantidad }} {{ cantidad == 1 ? 'pieza' : 'piezas' }}</p>
+
+        {% if categoria.subcategorias %}
+          {% set todas = (categorias|filter(c => c.slug == categoria.slug)|first).cantidad %}
+          <nav aria-label="Subcategorías de {{ categoria.nombre }}" class="flex items-center gap-5 shadow-[inset_0_-1px_0_var(--color-linea)] lg:col-span-2 lg:rounded-lg lg:bg-papel lg:pr-2 lg:pl-5 lg:shadow-[inset_0_0_0_1px_var(--color-linea)]">
+            <p class="hidden shrink-0 items-center gap-1.5 text-sm font-semibold text-acento lg:flex [&_.icono]:size-4">{{ icono('corner-down-right') }}En {{ categoria.nombre }}</p>
+            <span class="hidden h-5 w-px shrink-0 bg-tinta/15 lg:block" aria-hidden="true"></span>
+            <ul class="deslizable flex gap-5 lg:gap-7">
+              {% for sub in [{ nombre: 'Todas', slug: null, cantidad: todas }]|merge(categoria.subcategorias) %}
+                {% set activa = sub.slug == (subcategoria.slug ?? null) %}
+                <li class="shrink-0">
+                  <a href="{{ enCategoria }}{{ sub.slug ? '/' ~ sub.slug }}" data-subcategoria {{ activa ? 'aria-current="page"' }}
+                     class="flex items-center gap-[5px] pt-2.5 pb-3 whitespace-nowrap lg:gap-1.5 lg:pt-3 lg:pb-3.5 {{ activa ? 'shadow-[inset_0_-2px_0_var(--color-acento)]' }}">
+                    <span class="text-sm lg:text-[15px] {{ activa ? 'font-semibold' : 'font-medium text-tinta-suave hover:text-tinta' }}">{{ sub.nombre }}</span>
+                    <span class="text-[11px] text-tinta-suave lg:text-xs">{{ sub.cantidad }}</span>
+                  </a>
+                </li>
+              {% endfor %}
+            </ul>
+          </nav>
+        {% endif %}
+      </div>
+    </header>
+
+    <ul class="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-x-8 lg:gap-y-14 lg:pt-6">
+      {% for creacion in creaciones %}
+        <li>{% include 'catalogo/tarjeta.twig' with { creacion: creacion, categoria: categoria.slug } only %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endblock %}

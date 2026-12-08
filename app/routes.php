@@ -15,6 +15,8 @@ use Slim\Routing\RouteCollectorProxy;
 return function (App $app): void {
     // Sitio público
     $app->get('/catalogo', [CatalogoController::class, 'index']);
+    // `producto` queda reservado para el detalle (/catalogo/producto/{slug}): no es una Categoría
+    $app->get('/catalogo/{categoria:(?!producto(?:/|$))[a-z0-9-]+}[/{subcategoria:[a-z0-9-]+}]', [CatalogoController::class, 'categoria']);
 
     // Admin (los middleware corren de abajo hacia arriba: sesión → CSRF → login)
     $app->group('/admin', function (RouteCollectorProxy $admin) {

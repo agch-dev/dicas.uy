@@ -4,18 +4,40 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Catalogo;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use Slim\Exception\HttpNotFoundException;
 use Slim\Views\Twig;
 
 final class CatalogoController
 {
-    public function __construct(private Twig $view)
+    public function __construct(private Twig $view, private Catalogo $catalogo)
     {
     }
 
     public function index(Request $request, Response $response): Response
     {
-        return $this->view->render($response, 'catalogo/index.twig');
+        return $this->view->render($response, 'catalogo/index.twig', [
+            'categorias' => $this->catalogo->categorias(),
+        ]);
+    }
+
+    /** La lista de una Categoría o, con `subcategoria`, de una de sus Subcategorías (solo las que se ven en los chips). */
+    public function categoria(Request $request, Response $response, array $args): Response
+    {
+        $categoria = $this->catalogo->categoria($args['categoria']) ?? throw new HttpNotFoundException($request);
+        $subcategoria = null;
+        if (isset($args['subcategoria'])) {
+            $subcategorias = array_column($categoria['subcategorias'], null, 'slug');
+            $subcategoria = $subcategorias[$args['subcategoria']] ?? throw new HttpNotFoundException($request);
+        }
+
+        return $this->view->render($response, 'catalogo/categoria.twig', [
+            'categorias' => $this->catalogo->categorias(),
+            'categoria' => $categoria,
+            'subcategoria' => $subcategoria,
+            'creaciones' => $this->catalogo->creaciones($categoria['slug'], $subcategoria['slug'] ?? null),
+        ]);
     }
 }
