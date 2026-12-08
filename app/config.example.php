@@ -16,4 +16,6 @@ return [
     // docker compose exec php php -r 'echo password_hash("tu-clave", PASSWORD_DEFAULT), "\n";'
     'adminPasswordHash' => '$2y$10$3St4rHoNPDbNzxjfZwQt5.gY4SG/JGD/166uQbBGVsbZvikE/T5zu',
     'migrateToken' => 'dev-token',
+    // Lo manda el script del Takeout como `Authorization: Bearer`. Vacío, la API del Takeout queda cerrada.
+    'takeoutToken' => 'dev-takeout',
 ];

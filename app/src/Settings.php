@@ -13,6 +13,8 @@ final class Settings
         public readonly array $db,
         public readonly string $adminPasswordHash,
         public readonly string $migrateToken,
+        /** El token de la API del Takeout; vacío la deja cerrada. */
+        public readonly string $takeoutToken,
     ) {
     }
 
