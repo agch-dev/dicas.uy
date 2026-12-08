@@ -11,6 +11,7 @@ use App\Http\Controllers\FeriaController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MigrateController;
 use App\Http\Controllers\TakeoutController;
+use App\Http\Controllers\TextosWebController;
 use App\Http\Middleware\CsrfMiddleware;
 use App\Http\Middleware\MarcoAdmin;
 use App\Http\Middleware\RequireAdmin;
@@ -61,4 +62,6 @@ return function (App $app): void {
 
     // Lo llama el workflow de deploy después de subir los archivos
     $app->post('/_migrate', [MigrateController::class, 'run']);
+    // Se llama a mano, una vez, para la carga inicial de los textos web (ver README)
+    $app->post('/_textos-web', [TextosWebController::class, 'cargar']);
 };

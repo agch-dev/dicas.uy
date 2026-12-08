@@ -49,7 +49,13 @@ El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y
 docker compose exec php php app/bin/cargar-textos-web.php
 ```
 
-Si todavía no hay contenido de la landing, carga las intros y avisa que falta correrlo otra vez después de `cargar-contenido-landing.php`. Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
+Si todavía no hay contenido de la landing, carga las intros y avisa que falta correrlo otra vez después de `cargar-contenido-landing.php`.
+
+El hosting no tiene consola: ahí se corre una vez, después del deploy, con el token de las migraciones. Devuelve el mismo informe en JSON:
+
+```sh
+curl -X POST -H "X-Migrate-Token: $MIGRATE_TOKEN" "$SITE_URL/_textos-web"
+``` Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
 
 ### Categorías
 

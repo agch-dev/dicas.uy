@@ -7,6 +7,7 @@
 //
 // Uso local:
 //   docker compose exec php php app/bin/cargar-textos-web.php
+// En el hosting (no hay consola), lo mismo por HTTP: POST /_textos-web con X-Migrate-Token (TextosWebController).
 
 declare(strict_types=1);
 
