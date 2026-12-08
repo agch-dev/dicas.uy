@@ -166,7 +166,7 @@ final class ContenidoController
         return $vistaPrevia;
     }
 
-    /** Lo que se arma solo a partir de los días y el modo, o null si los días tienen errores */
+    /** Lo que se arma solo a partir de los días y el modo, o null si los días tienen errores; sin días, fechas y menu son null */
     private function derivado(array $documento): ?array
     {
         foreach (array_keys(Validacion::errores($documento)) as $ruta) {
@@ -176,10 +176,12 @@ final class ContenidoController
         }
 
         $feria = new Feria($documento['feria'], $this->sitio);
+        // Sin Feria puede no haber días: no hay fechas ni menú que mostrar
+        $hayDias = $documento['feria']['dias'] !== [];
 
         return [
-            'fechas' => $feria->fechasEnTexto(),
-            'menu' => $feria->menu(),
+            'fechas' => $hayDias ? $feria->fechasEnTexto() : null,
+            'menu' => $hayDias ? $feria->menu() : null,
             'hoy' => Formulario::hoySeVe($documento, $this->sitio, new \DateTimeImmutable()),
         ];
     }

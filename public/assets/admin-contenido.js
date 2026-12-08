@@ -112,6 +112,18 @@
     }
   });
 
+  // Un día de la Feria: un campo de fecha u hora vacío se atenúa (Safari muestra hoy aunque esté vacío)
+  ['input', 'change'].forEach((tipo) => form.addEventListener(tipo, (e) => {
+    const dato = e.target.closest('.chip-dia input');
+    if (dato) dato.classList.toggle('vacio', dato.value === '');
+  }));
+
+  // Modo: sin Feria, la tarjeta Feria avisa que no hace falta completarla
+  form.addEventListener('change', (e) => {
+    if (e.target.name !== 'modo') return;
+    document.querySelector('[data-solo-sin-feria]').hidden = e.target.value !== 'sin feria';
+  });
+
   // Plantillas de WhatsApp: la vista previa con la Creación de ejemplo, de una pasada como TextosDelCatalogo::mensaje
   form.addEventListener('input', (e) => {
     const plantilla = e.target.closest('[data-plantilla] textarea');

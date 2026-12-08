@@ -15,7 +15,9 @@ final class Formulario
 {
     public static function documento(array $post): array
     {
-        return self::campos(Validacion::ESQUEMA, $post);
+        $documento = self::campos(Validacion::ESQUEMA, $post);
+
+        return $documento['modo'] === 'sin feria' ? self::sinFilasEnBlanco($documento) : $documento;
     }
 
     /**
@@ -60,6 +62,26 @@ final class Formulario
         return $documento['modo'] === 'auto'
             ? $texto . ' (auto: la Feria ' . ($hay ? 'termina' : 'terminó') . " el {$feria->ultimoDiaCorto()})"
             : $texto;
+    }
+
+    /**
+     * Sin Feria, la Feria puede quedar vacía (ver Validacion::SOLO_CON_FERIA), pero el formulario manda sus filas en
+     * blanco: un día sin nada y un extra con solo el ícono, que el select siempre trae. No se guardan.
+     */
+    private static function sinFilasEnBlanco(array $documento): array
+    {
+        foreach (Validacion::SOLO_CON_FERIA as $seccion) {
+            foreach (Validacion::ESQUEMA[$seccion] as $nombre => $regla) {
+                if (is_array($regla) && isset($regla['lista'])) {
+                    $documento[$seccion][$nombre] = array_values(array_filter(
+                        $documento[$seccion][$nombre],
+                        fn (array $fila) => array_filter(array_diff_key($fila, ['icono' => true]), fn (string $valor) => trim($valor) !== '') !== [],
+                    ));
+                }
+            }
+        }
+
+        return $documento;
     }
 
     private static function imagenesDe(array $campos, array $valores, string $prefijo): array

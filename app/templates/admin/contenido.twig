@@ -2,7 +2,7 @@
   «Contenido del sitio»: el formulario del documento de contenido de la landing (ContenidoController).
   Frame «Admin – Contenido de la landing» de dicas.pen. Recibe documento, errores (Validacion::errores, por ruta
   "feria.extras.0.titulo"), avisos (Validacion::avisos, igual que errores pero no impiden guardar), iconos, derivado
-  (fechas, menu y hoy; null si los días tienen errores), categorias (las Categorías del Catálogo por slug, con su imagen;
+  (fechas, menu y hoy; null si los días tienen errores, y fechas y menu null si no hay días), categorias (las Categorías del Catálogo por slug, con su imagen;
   cada tarjeta de Creaciones elige una), ejemplo (la Creación de la vista previa de las plantillas,
   con su link), marcadores (TextosDelCatalogo::MARCADORES) y vista_previa (cada plantilla completada con esa Creación).
   Los campos se llaman como su ruta en el documento ("feria[extras][0][titulo]"); las imágenes nuevas llegan en
@@ -153,6 +153,8 @@
       {{ f.tarjeta_cierra() }}
 
       {{ f.tarjeta_abre('feria', 'Feria', 'Se sobrescribe cada año. No guarda historial.', true) }}
+        {# admin-contenido.js la muestra u oculta al cambiar el modo #}
+        <p class="campo-ayuda" data-solo-sin-feria{% if d.modo != 'sin feria' %} hidden{% endif %}>Con el modo Sin Feria no hace falta completar la Feria.</p>
         <div class="fila-campos">
           {{ f.texto('feria.titulo', 'Título (sin año)', d.feria.titulo, errores) }}
           {{ f.texto('feria.antetitulo', 'Antetítulo', d.feria.antetitulo, errores) }}
@@ -169,7 +171,7 @@
           </div>
           {{ f.error_de_lista('feria.dias', errores) }}
           {% for i, dia in d.feria.dias %}{{ f.errores_de_fila('feria.dias.' ~ i, ['fecha', 'abre', 'cierra'], errores) }}{% endfor %}
-          {% if derivado %}
+          {% if derivado.fechas ?? false %}
             <p class="derivado">{{ icono('sparkles') }}Se va a leer: «{{ derivado.fechas }}» · menú: «{{ derivado.menu }}»</p>
           {% endif %}
         </fieldset>
@@ -294,15 +296,22 @@
   <script src="{{ base }}/assets/admin-contenido.js" defer></script>
 {% endblock %}
 
-{# Un día de la Feria como chip: fecha y horario #}
+{#
+  Un día de la Feria como chip: fecha y horario. Safari muestra la fecha y la hora de hoy en un campo vacío: la clase
+  vacio lo atenúa para que no parezca completo (admin-contenido.js la actualiza mientras se escribe)
+#}
 {% macro dia(ruta, dia, errores) %}
   <div class="chip-dia" data-fila>
-    <input type="date" name="{{ _self.nombre(ruta ~ '.fecha')|trim }}" value="{{ dia.fecha }}" aria-label="Fecha"{% if errores[ruta ~ '.fecha'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.fecha')|replace({'.': '-'}) }}-error"{% endif %}>
-    <input type="time" name="{{ _self.nombre(ruta ~ '.abre')|trim }}" value="{{ dia.abre }}" aria-label="Abre"{% if errores[ruta ~ '.abre'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.abre')|replace({'.': '-'}) }}-error"{% endif %}>
+    {{ _self.dato_de_dia(ruta ~ '.fecha', 'date', 'Fecha', dia.fecha, errores) }}
+    {{ _self.dato_de_dia(ruta ~ '.abre', 'time', 'Abre', dia.abre, errores) }}
     <span aria-hidden="true">a</span>
-    <input type="time" name="{{ _self.nombre(ruta ~ '.cierra')|trim }}" value="{{ dia.cierra }}" aria-label="Cierra"{% if errores[ruta ~ '.cierra'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.cierra')|replace({'.': '-'}) }}-error"{% endif %}>
+    {{ _self.dato_de_dia(ruta ~ '.cierra', 'time', 'Cierra', dia.cierra, errores) }}
     <button type="button" data-quitar aria-label="Quitar día">{{ icono('x') }}</button>
   </div>
+{% endmacro %}
+
+{% macro dato_de_dia(ruta, tipo, etiqueta, valor, errores) %}
+  <input type="{{ tipo }}" name="{{ _self.nombre(ruta)|trim }}" value="{{ valor }}" aria-label="{{ etiqueta }}"{% if valor == '' %} class="vacio"{% endif %}{% if errores[ruta] ?? false %} aria-invalid="true" aria-describedby="{{ ruta|replace({'.': '-'}) }}-error"{% endif %}>
 {% endmacro %}
 
 {# Un extra de la Feria: se arrastra, elige su ícono y tiene título y texto #}

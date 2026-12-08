@@ -22,6 +22,12 @@ final class Validacion
     public const MODOS = ['auto', 'feria', 'sin feria'];
 
     /**
+     * Las secciones que la landing muestra solo con Feria. Con el modo `sin feria` pueden quedar vacías:
+     * lo que se completa se valida igual, y una fila de una lista que está se completa entera.
+     */
+    public const SOLO_CON_FERIA = ['feria', 'portada_feria'];
+
+    /**
      * Cada campo es un tipo ('texto', 'opcional', 'imagen', 'icono', 'fecha', 'hora', 'modo', 'plantilla', 'categoria') o una lista:
      * ['lista' => [mínimo, máximo o null], 'de' => campos de cada elemento].
      * Una imagen es el nombre base que devuelve ImageStore::storeLarge. Una plantilla es un texto obligatorio con los
@@ -89,7 +95,12 @@ final class Validacion
      */
     public static function errores(array $documento, array $opcionales = [], ?array $categorias = null): array
     {
-        $errores = self::validarCampos(self::ESQUEMA, $documento, '', $opcionales);
+        $sinFeria = ($documento['modo'] ?? null) === 'sin feria';
+        $errores = [];
+        foreach (self::ESQUEMA as $seccion => $regla) {
+            $vacia = $sinFeria && in_array($seccion, self::SOLO_CON_FERIA, true);
+            $errores += self::validar($regla, $documento[$seccion] ?? null, $seccion, $opcionales, $vacia);
+        }
 
         // Cada Categoría va en una sola tarjeta, y tiene que existir en el Catálogo
         $usadas = [];
@@ -119,6 +130,23 @@ final class Validacion
         }
 
         return $errores;
+    }
+
+    /**
+     * Si la Feria y la Portada con Feria están completas para mostrarse. Con los modos `auto` y `feria` siempre lo
+     * están (no se guardan de otra forma); con `sin feria` pueden no estarlo, y lo miran la vista previa con Feria y
+     * el .ics.
+     */
+    public static function feriaCompleta(array $documento): bool
+    {
+        $errores = self::errores(['modo' => 'feria'] + $documento);
+        foreach (array_keys($errores) as $ruta) {
+            if (in_array(explode('.', $ruta)[0], self::SOLO_CON_FERIA, true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -154,35 +182,38 @@ final class Validacion
             . implode(', ', array_slice($existen, 0, -1)) . ' y ' . end($existen) . '.';
     }
 
-    private static function validarCampos(array $campos, array $valores, string $prefijo, array $opcionales): array
+    private static function validarCampos(array $campos, array $valores, string $prefijo, array $opcionales, bool $vacia = false): array
     {
         $errores = [];
         foreach ($campos as $nombre => $regla) {
-            $errores += self::validar($regla, $valores[$nombre] ?? null, $prefijo . $nombre, $opcionales);
+            $errores += self::validar($regla, $valores[$nombre] ?? null, $prefijo . $nombre, $opcionales, $vacia);
         }
 
         return $errores;
     }
 
-    private static function validar(string|array $regla, mixed $valor, string $ruta, array $opcionales): array
+    /** @param bool $vacia si puede quedar vacío: un texto en blanco y una lista sin filas no son error (ver SOLO_CON_FERIA) */
+    private static function validar(string|array $regla, mixed $valor, string $ruta, array $opcionales, bool $vacia = false): array
     {
         if (is_string($regla)) {
-            $error = self::errorDeValor(in_array($ruta, $opcionales, true) ? 'opcional' : $regla, $valor);
+            $enBlanco = $vacia && ($valor === null || (is_string($valor) && trim($valor) === ''));
+            $error = $enBlanco ? null : self::errorDeValor(in_array($ruta, $opcionales, true) ? 'opcional' : $regla, $valor);
 
             return $error === null ? [] : [$ruta => $error];
         }
 
         if (!isset($regla['lista'])) {
-            return self::validarCampos($regla, is_array($valor) ? $valor : [], "{$ruta}.", $opcionales);
+            return self::validarCampos($regla, is_array($valor) ? $valor : [], "{$ruta}.", $opcionales, $vacia);
         }
 
-        return self::validarLista($regla['lista'], $regla['de'], $valor, $ruta, $opcionales);
+        return self::validarLista($regla['lista'], $regla['de'], $valor, $ruta, $opcionales, $vacia);
     }
 
-    private static function validarLista(array $cantidad, array $campos, mixed $valor, string $ruta, array $opcionales): array
+    private static function validarLista(array $cantidad, array $campos, mixed $valor, string $ruta, array $opcionales, bool $vacia): array
     {
         $elementos = is_array($valor) && array_is_list($valor) ? $valor : [];
         [$minimo, $maximo] = $cantidad;
+        $minimo = $vacia ? 0 : $minimo;
 
         if (count($elementos) < $minimo || ($maximo !== null && count($elementos) > $maximo)) {
             return [$ruta => match (true) {
@@ -211,7 +242,13 @@ final class Validacion
             return null;
         }
         if ($texto === '') {
-            return $tipo === 'categoria' ? 'Elegí una Categoría.' : 'Obligatorio.';
+            return match ($tipo) {
+                'categoria' => 'Elegí una Categoría.',
+                // Safari muestra la fecha de hoy en un campo de fecha vacío: «Obligatorio.» no alcanza
+                'fecha' => 'Falta la fecha.',
+                'hora' => 'Falta la hora.',
+                default => 'Obligatorio.',
+            };
         }
 
         return match ($tipo) {

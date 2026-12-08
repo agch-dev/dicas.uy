@@ -509,6 +509,72 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('Todavía no hay contenido cargado: completalo y guardá para publicar la landing.', $html);
     }
 
+    public function testSinFeriaSeGuardaConLaFeriaSinCompletar(): void
+    {
+        $this->sinContenido();
+        // Como llega del formulario vacío: un día en blanco y un extra que solo tiene el ícono del select
+        $post = DocumentoDePrueba::conFeriaVacia();
+        $post['feria']['dias'] = [['fecha' => '', 'abre' => '', 'cierra' => '']];
+        $post['feria']['extras'] = [['icono' => 'calendar', 'titulo' => '', 'texto' => '']];
+
+        [$status] = $this->post($post);
+        [$status2, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(302, $status);
+        $this->assertSame(DocumentoDePrueba::conFeriaVacia()['feria'], (require $this->snapshot)['feria']);
+        $this->assertSame(200, $status2);
+        $this->assertStringContainsString('Hoy se ve: Sin Feria', $html);
+        $this->assertStringNotContainsString('Se va a leer:', $html);
+    }
+
+    public function testConAutoOFeriaLaFeriaVaciaNoSeGuarda(): void
+    {
+        $antes = file_get_contents($this->snapshot);
+
+        foreach (['auto', 'feria'] as $modo) {
+            $post = DocumentoDePrueba::conFeriaVacia($modo);
+            $post['feria']['dias'] = [['fecha' => '', 'abre' => '', 'cierra' => '']];
+            $post['feria']['extras'] = [['icono' => 'calendar', 'titulo' => '', 'texto' => '']];
+
+            [$status, $html] = $this->post($post);
+
+            $this->assertSame(422, $status, $modo);
+            $this->assertSame($antes, file_get_contents($this->snapshot));
+            $this->assertStringContainsString('<p id="feria-titulo-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('<p id="feria-dias-0-fecha-error" class="campo-error">Falta la fecha.</p>', $html);
+            $this->assertStringContainsString('<p id="feria-extras-0-titulo-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('<p id="portada_feria-bajada-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('data-solo-sin-feria hidden>', $html);
+        }
+    }
+
+    public function testSinFeriaUnDiaAMedioCompletarSeMarca(): void
+    {
+        $post = DocumentoDePrueba::conFeriaVacia();
+        $post['feria']['dias'] = [['fecha' => '2026-11-20', 'abre' => '', 'cierra' => '']];
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('<p id="feria-dias-0-abre-error" class="campo-error">Falta la hora.</p>', $html);
+        $this->assertStringContainsString('<p id="feria-dias-0-cierra-error" class="campo-error">Falta la hora.</p>', $html);
+        // Safari muestra hoy en los vacíos: se atenúan para que no parezcan cargados
+        $this->assertMatchesRegularExpression('#<input type="date" name="feria\[dias\]\[0\]\[fecha\]" value="2026-11-20" aria-label="Fecha">#', $html);
+        $this->assertMatchesRegularExpression('#<input type="time" name="feria\[dias\]\[0\]\[abre\]" value="" aria-label="Abre" class="vacio" aria-invalid="true"#', $html);
+    }
+
+    public function testConElModoSinFeriaAvisaQueNoHaceFaltaCompletarLaFeria(): void
+    {
+        $nota = 'Con el modo Sin Feria no hace falta completar la Feria.';
+        [, $conAuto] = $this->get('/admin/contenido');
+        $this->post(DocumentoDePrueba::conFeriaVacia());
+        [, $sinFeria] = $this->get('/admin/contenido');
+
+        $this->assertStringContainsString($nota, $sinFeria);
+        // admin-contenido.js la muestra u oculta al cambiar el modo
+        $this->assertMatchesRegularExpression('#<p class="campo-ayuda" data-solo-sin-feria hidden>' . $nota . '</p>#', $conAuto);
+    }
+
     /** La base recién creada: ni fila en landing_contenido ni snapshot */
     private function sinContenido(): void
     {

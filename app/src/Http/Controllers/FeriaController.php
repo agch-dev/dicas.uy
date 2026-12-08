@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Landing\Calendario;
 use App\Landing\Contenido;
 use App\Landing\SinContenido;
+use App\Landing\Validacion;
 use App\Sitio;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -20,15 +21,19 @@ final class FeriaController
 
     /**
      * El .ics del botón «Agendar»: sale aunque la Feria ya haya pasado o la landing esté sin Feria.
-     * Sin contenido todavía no hay Feria: 404.
+     * Sin contenido todavía no hay Feria: 404. Tampoco si no está completa (con el modo `sin feria` puede no estarlo).
      */
     public function calendario(Request $request, Response $response): Response
     {
         try {
-            $feria = $this->contenido->documento()['feria'];
+            $documento = $this->contenido->documento();
         } catch (SinContenido) {
             throw new HttpNotFoundException($request);
         }
+        if (!Validacion::feriaCompleta($documento)) {
+            throw new HttpNotFoundException($request);
+        }
+        $feria = $documento['feria'];
         $calendario = new Calendario($feria, $this->sitio);
         $response->getBody()->write($calendario->ics(new \DateTimeImmutable()));
 
