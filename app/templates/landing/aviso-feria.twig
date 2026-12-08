@@ -1,0 +1,7 @@
+{# Franja «la Feria vuelve» (solo sin Feria) #}
+<p class="flex flex-col items-center gap-1.5 bg-dorado-suave px-6 py-5 text-center text-[14px] text-tinta-suave [&>.icono]:size-5 [&>.icono]:text-acento lg:flex-row lg:flex-wrap lg:justify-center lg:gap-4 lg:px-(--margen) lg:py-[22px] lg:text-[16px]">
+  {{ icono('calendar-heart') }}
+  <strong class="text-[15px] font-semibold text-tinta lg:text-[16px]">{{ portada.aviso_feria }}</strong>
+  <span>{{ portada.aviso_feria_bajada }}</span>
+  <a href="{{ sitio.instagramUrl }}" target="_blank" rel="noopener" class="text-[15px] font-bold text-acento hover:underline lg:text-[16px]">@{{ sitio.instagram }}</a>
+</p>

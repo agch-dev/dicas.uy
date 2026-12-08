@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\FeriaController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MigrateController;
 use App\Http\Middleware\CsrfMiddleware;
 use App\Http\Middleware\MarcoAdmin;
@@ -16,6 +17,7 @@ use Slim\Routing\RouteCollectorProxy;
 
 return function (App $app): void {
     // Sitio público
+    $app->get('/', [LandingController::class, 'index']);
     $app->get('/catalogo', [CatalogoController::class, 'index']);
     // `producto` queda reservado para el detalle (/catalogo/producto/{slug}): no es una Categoría
     $app->get('/catalogo/{categoria:(?!producto(?:/|$))[a-z0-9-]+}[/{subcategoria:[a-z0-9-]+}]', [CatalogoController::class, 'categoria']);

@@ -76,11 +76,6 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
         $this->assertStringNotContainsString('falta el ícono', $html);
     }
 
-    public function testLaRaizQuedaLibreParaLaLanding(): void
-    {
-        $this->assertSame(404, $this->get('/')[0]);
-    }
-
     public function testUnIconoQueNoExisteNoRompeLaPagina(): void
     {
         $twig = Vistas::crear(SitioTest::sitio(), base: '', cache: false)->getEnvironment();
@@ -89,6 +84,29 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
 
         $this->assertStringStartsWith('<p><svg class="icono"', $html);
         $this->assertStringEndsWith('<!-- falta el ícono "no-existe" en app/templates/iconos --></p>', $html);
+    }
+
+    public function testLasImagenesDeLaLandingSalenDeUploads(): void
+    {
+        $twig = Vistas::crear(SitioTest::sitio(), base: '/galeria', cache: false)->getEnvironment();
+
+        $html = $twig->createTemplate("{{ imagen_landing('ban-acc') }} {{ imagen_landing('folleto', 'jpg') }}")->render();
+
+        $this->assertSame('/galeria/uploads/landing/ban-acc.webp /galeria/uploads/landing/folleto.jpg', $html);
+    }
+
+    public function testElFiltroConInstagramConvierteLosUsuariosEnLinks(): void
+    {
+        $twig = Vistas::crear(SitioTest::sitio(), base: '', cache: false)->getEnvironment();
+
+        $html = $twig->createTemplate('{{ texto|con_instagram }}')->render([
+            'texto' => 'Artesana invitada: @decomar.uy. Escribile <b>ya</b> a hola@dicas.uy',
+        ]);
+
+        $this->assertSame(
+            'Artesana invitada: <a href="https://www.instagram.com/decomar.uy/" target="_blank" rel="noopener">@decomar.uy</a>. Escribile &lt;b&gt;ya&lt;/b&gt; a hola@dicas.uy',
+            $html,
+        );
     }
 
     /** @return array{int, string} */

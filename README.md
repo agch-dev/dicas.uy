@@ -11,7 +11,8 @@ docker compose exec php composer install
 docker compose exec php php app/bin/migrate.php
 ```
 
-- Catálogo: http://localhost:8080/catalogo (`/` queda libre para la landing)
+- Landing: http://localhost:8080/ (con sesión de admin, `/?modo=feria` y `/?modo=sin-feria` muestran cada versión)
+- Catálogo: http://localhost:8080/catalogo
 - Admin: http://localhost:8080/admin (clave `admin`)
 - MariaDB desde tu máquina: `localhost:3307`, usuario/clave `galeria`/`galeria`
 - El CSS se regenera solo al editar templates (contenedor `tailwind`).
@@ -51,7 +52,8 @@ app/               → todo lo del servidor; en el hosting se sube dentro de la 
                      y lector de la planilla), Admin/ (navegación y mensajes del admin), procesado de fotos
   templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
                      layouts/admin.twig + admin/marco/ = sidebar, barra y panel del admin;
-                     admin/componentes.twig = componentes del admin; iconos/ = SVG de Tabler para icono())
+                     admin/componentes.twig = componentes del admin; landing/ = una sección por parcial;
+                     components/ = piezas reutilizables; iconos/ = SVG de Tabler para icono())
   migrations/      → SQL versionado
   var/             → archivos que genera la app (snapshot de la landing; no van a git)
 resources/css/     → entrada de Tailwind (tokens de colores y tipografía en @theme)

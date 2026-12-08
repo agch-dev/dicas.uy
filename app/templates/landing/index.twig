@@ -1,0 +1,38 @@
+{% extends 'layouts/sitio.twig' %}
+
+{% block meta %}
+  <meta name="description" content="{{ contenido.sitio.descripcion }}">
+  <link rel="canonical" href="{{ sitio.url }}/">
+
+  {# Cómo se ve el link al compartirlo (WhatsApp, Instagram, Facebook...) #}
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_UY">
+  <meta property="og:site_name" content="{{ sitio.nombre }}">
+  <meta property="og:title" content="{{ sitio.titulo }}">
+  <meta property="og:description" content="{{ contenido.sitio.descripcion }}">
+  <meta property="og:url" content="{{ sitio.url }}/">
+  <meta property="og:image" content="{{ og_image }}">
+  <meta name="twitter:card" content="summary_large_image">
+
+  {# Datos para Google (schema.org) #}
+  <script type="application/ld+json">
+{{ json_ld|raw }}
+  </script>
+{% endblock %}
+
+{% block content %}
+  {% include 'landing/portada.twig' %}
+  {% if not con_feria %}
+    {% include 'landing/aviso-feria.twig' %}
+  {% endif %}
+
+  {# Las secciones de abajo van en paneles color crema sobre la arpillera #}
+  {% set panel = 'relative mx-auto max-w-sitio rounded-lg bg-crema shadow-panel' %}
+  <div class="fondo-arpillera px-3.5 pt-10 pb-14 lg:px-(--margen) lg:py-24">
+    {% include 'landing/creaciones.twig' %}
+    {% if con_feria %}
+      {% include 'landing/feria.twig' %}
+    {% endif %}
+    {% include 'landing/contacto.twig' %}
+  </div>
+{% endblock %}

@@ -1,0 +1,5 @@
+{# Extra de la Feria (Sorteo, Artesana invitada...). Los @usuario se vuelven links. Parámetro: extra {icono, titulo, texto} #}
+<li class="flex gap-3.5 text-[15px] leading-[22px] text-tinta-suave [&>.icono]:mt-px [&>.icono]:size-5 [&>.icono]:text-acento [&_a]:text-acento [&_a]:underline [&_a]:decoration-1 [&_a]:underline-offset-3 [&_a:hover]:decoration-2">
+  {{ icono(extra.icono) }}
+  <span><strong class="mb-1 block text-[16px] font-semibold text-tinta">{{ extra.titulo|con_instagram }}</strong>{{ extra.texto|con_instagram }}</span>
+</li>

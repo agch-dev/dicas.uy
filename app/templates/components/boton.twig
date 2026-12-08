@@ -1,0 +1,17 @@
+{#
+  Botón redondeado de la landing.
+  Parámetros: href, texto, variante ('principal' o 'secundario'), icono e icono_final (opcionales),
+  chico (los de «Dónde»), externo (abre en otra pestaña), descarga, clase (extra).
+#}
+{% set principal = variante == 'principal' %}
+{% set tamano = (chico ?? false)
+  ? 'gap-2 px-5 py-[13px] text-[15px] [&_.icono]:size-4' ~ (principal ? ' lg:px-[22px] lg:py-3.5' : '')
+  : 'gap-2.5 px-[26px] py-[17px] text-[16px]' ~ (principal ? ' lg:px-7 lg:py-[18px]' : '') %}
+{% set color = principal
+  ? 'bg-acento text-white hover:bg-acento-hover'
+  : 'shadow-[inset_0_0_0_1.5px_var(--color-tinta)] hover:bg-tinta hover:text-crema' %}
+<a href="{{ href }}" class="inline-flex items-center justify-center rounded-full leading-[1.4] font-semibold transition-colors duration-150 {{ tamano }} {{ color }} {{ clase ?? '' }}"
+  {%- if externo ?? false %} target="_blank" rel="noopener"{% endif %}
+  {%- if descarga ?? false %} download{% endif %}>
+  {%- if icono ?? false %}{{ icono(icono) }}{% endif %}{{ texto }}{% if icono_final ?? false %}{{ icono(icono_final) }}{% endif -%}
+</a>

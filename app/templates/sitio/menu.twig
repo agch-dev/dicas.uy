@@ -1,8 +1,10 @@
-{# Menú como el de dicas.uy: los links van a las secciones de la landing #}
-{% set links = [
-  { texto: 'Creaciones', href: base ~ '/#creaciones' },
-  { texto: 'Contacto', href: base ~ '/#contacto' },
-] %}
+{# Menú como el de dicas.uy: los links van a las secciones de la landing.
+   La landing con Feria pasa menu_feria ("Feria 2026") y se suma el link a la Feria. #}
+{% set links = [{ texto: 'Creaciones', href: base ~ '/#creaciones' }] %}
+{% if menu_feria ?? false %}
+  {% set links = links|merge([{ texto: menu_feria, href: base ~ '/#feria' }]) %}
+{% endif %}
+{% set links = links|merge([{ texto: 'Contacto', href: base ~ '/#contacto' }]) %}
 <header class="bg-dorado">
   {# Computadora #}
   <div class="hidden items-center gap-10 px-(--margen) py-6 lg:flex">

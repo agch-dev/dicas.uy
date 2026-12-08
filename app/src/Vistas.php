@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App;
 
+use App\Landing\Imagen;
 use App\Twig\Iconos;
+use App\Twig\Instagram;
 use Slim\Views\Twig;
 use Twig\Extension\CoreExtension;
+use Twig\TwigFilter;
 use Twig\TwigFunction;
 
-/** Twig con lo que comparten todas las páginas: `base`, `sitio` e `icono()`. Lo del admin lo agrega MarcoAdmin. */
+/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `icono()`, `imagen_landing()` y `con_instagram`. Lo del admin lo agrega MarcoAdmin. */
 final class Vistas
 {
     /** @param string $base URL donde vive el sitio: '' en la raíz del dominio, '/galeria' si está en una subcarpeta */
@@ -27,6 +30,8 @@ final class Vistas
 
         $iconos = new Iconos(__DIR__ . '/../templates/iconos');
         $env->addFunction(new TwigFunction('icono', $iconos->svg(...), ['is_safe' => ['html']]));
+        $env->addFunction(new TwigFunction('imagen_landing', fn (string $nombre, string $formato = 'webp') => $base . Imagen::ruta($nombre, $formato)));
+        $env->addFilter(new TwigFilter('con_instagram', Instagram::conLinks(...), ['is_safe' => ['html']]));
 
         return $twig;
     }
