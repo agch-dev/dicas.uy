@@ -54,7 +54,7 @@ final class AdminTest extends TestCase
         $this->assertStringNotContainsString('todavía no está listo', $html);
     }
 
-    public function testLaSidebarResaltaLaSeccionQueSeEstaViendo(): void
+    public function testLaSidebarResaltaLaPantallaQueSeEstaViendo(): void
     {
         $creaciones = $this->sidebar($this->get('/admin/creaciones')[1]);
         $categorias = $this->sidebar($this->get('/admin/categorias')[1]);
@@ -92,34 +92,65 @@ final class AdminTest extends TestCase
         [, $html] = $this->get('/admin/creaciones');
 
         $this->assertStringContainsString('Ver dicas.uy', $html);
-        $this->assertMatchesRegularExpression('#<form method="post" action="/admin/logout">\s*<input type="hidden" name="_csrf" value="[0-9a-f]{64}">\s*<button[^>]*>Salir</button>#', $html);
+        // No hay usuarios (una sola clave): el rótulo es fijo
+        $this->assertMatchesRegularExpression('#<span class="usuario-admin">Admin</span>\s*<form method="post" action="/admin/logout"[^>]*>\s*<input type="hidden" name="_csrf" value="[0-9a-f]{64}">\s*<button[^>]*>Salir</button>#', $html);
     }
 
     public function testLaBarraDelCelularLlevaElTituloDeLaPantallaYElMenu(): void
     {
         [, $html] = $this->get('/admin/categorias');
 
-        $this->assertStringContainsString('<p class="barra-titulo">Categorías</p>', $html);
         $this->assertStringContainsString('popovertarget="menu-admin"', $html);
         $this->assertStringContainsString('<nav id="menu-admin" popover', $html);
         $this->assertStringNotContainsString('<span class="punto-pendiente"></span>', $html);
     }
 
-    public function testLosComponentesEstanALaVistaParaLasPantallasNuevas(): void
+    public function testHayUnSoloH1PorAncho(): void
     {
-        [$status, $html] = $this->get('/admin/componentes');
+        [, $html] = $this->get('/admin/categorias');
+
+        // En el celular, el de la barra (que no se ve en computadora); en computadora, el del encabezado
+        $this->assertSame(2, substr_count($html, '<h1'));
+        $this->assertStringContainsString('<h1 class="barra-titulo">Categorías</h1>', $html);
+        $this->assertMatchesRegularExpression('#<header class="barra[^"]*lg:hidden[^"]*">.*<h1 class="barra-titulo">#s', $html);
+        $this->assertMatchesRegularExpression('#<h1 class="hidden lg:block [^"]*">Categorías</h1>#', $html);
+    }
+
+    public function testElMenuDelCelularSeDistingueDeLaSidebarYEnfocaElPrimerItem(): void
+    {
+        [, $html] = $this->get('/admin/categorias');
+
+        $this->assertStringContainsString('<nav aria-label="Navegación del admin">', $html);
+        $this->assertStringContainsString('<nav id="menu-admin" popover class="panel-nav" aria-label="Menú del admin">', $html);
+        // El popover enfoca el elemento con autofocus al abrirse; Escape lo cierra y devuelve el foco al botón
+        preg_match('#<nav id="menu-admin".*?</nav>#s', $html, $panel);
+        $this->assertSame(1, substr_count($panel[0], 'autofocus'));
+        $this->assertMatchesRegularExpression('#<a href="/admin/creaciones" class="item-nav" autofocus>#', $panel[0]);
+        $this->assertStringNotContainsString('autofocus', $this->sidebar($html));
+    }
+
+    public function testElSitioPublicoNoConoceLaNavegacionDelAdmin(): void
+    {
+        $globales = Vistas::crear(SitioTest::sitio(), base: '', cache: false)->getEnvironment()->getGlobals();
+
+        $this->assertArrayNotHasKey('navegacion', $globales);
+    }
+
+    public function testElMuestrarioTieneLosComponentesParaLasPantallasNuevas(): void
+    {
+        [$status, $html] = $this->get('/admin/muestrario');
 
         $this->assertSame(200, $status);
         $this->assertSame([], $this->activos($this->sidebar($html)));
-        foreach (['boton boton-primario', 'boton boton-secundario', 'class="chip"', 'class="pill verde"', 'class="segmentado"', 'class="campo con-error"', 'class="tarjeta"', 'class="tabla"', 'class="pestanas"', 'class="mensaje exito"', 'class="mensaje error"'] as $componente) {
+        foreach (['boton boton-primario', 'boton boton-secundario', 'class="chip"', 'class="pill verde"', 'class="segmentado"', 'class="campo con-error"', 'class="tarjeta"', 'class="tabla"', 'class="pestanas"', 'class="contadores"', 'class="mensaje exito"', 'class="mensaje error"'] as $componente) {
             $this->assertStringContainsString($componente, $html);
         }
         $this->assertStringContainsString('popovertarget="menu-admin"', $html);
     }
 
-    public function testLosComponentesTambienMuestranLaBarraDeEdicion(): void
+    public function testElMuestrarioTambienMuestraLaBarraDeEdicion(): void
     {
-        [, $html] = $this->get('/admin/componentes?edicion');
+        [, $html] = $this->get('/admin/muestrario?edicion');
 
         $this->assertStringContainsString('class="barra-accion">Guardar</button>', $html);
         $this->assertStringNotContainsString('popovertarget="menu-admin"', $html);
@@ -215,12 +246,8 @@ final class AdminTest extends TestCase
     {
         $container = new Container();
         $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: password_hash('admin', PASSWORD_DEFAULT), migrateToken: ''));
-        $container->set(Twig::class, Vistas::crear(
-            SitioTest::sitio(),
-            new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionPendiente),
-            base: '',
-            cache: false,
-        ));
+        $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
+        $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionPendiente));
 
         AppFactory::setContainer($container);
         $app = AppFactory::create();

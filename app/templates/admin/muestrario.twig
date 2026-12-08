@@ -2,13 +2,14 @@
 {% import 'admin/componentes.twig' as ui %}
 
 {#
-  Muestrario del marco: los componentes con datos de ejemplo, armados como en «Admin – Creaciones»
-  y «Admin – Creación (Datos)» de dicas.pen. No está en la navegación. Con ?edicion se ve como pantalla de edición.
+  Ayuda de desarrollo: los componentes de admin/componentes.twig con datos de ejemplo, armados como en
+  «Admin – Creaciones», «Admin – Creación (Datos)» y «Admin – Importación (vista previa)» de dicas.pen.
+  No está en la navegación. Con ?edicion se ve como pantalla de edición.
 #}
-{% set titulo = 'Componentes' %}
+{% set titulo = 'Muestrario' %}
 {% set bajada = '156 en total · 142 Publicadas · 14 Ocultas (datos de ejemplo)' %}
-{% set volver = edicion ? { href: base ~ '/admin/componentes', texto: 'Componentes' } : null %}
-{% set accion = edicion ? { texto: 'Guardar', form: 'ejemplo' } : null %}
+{% set volver = modo_edicion ? { href: base ~ '/admin/muestrario', texto: 'Muestrario' } : null %}
+{% set accion = modo_edicion ? { texto: 'Guardar', form: 'ejemplo' } : null %}
 
 {% set creaciones = [
   { codigo: 'ACC-001', nombre: 'Collar de flores en tela', destacada: true, clasificacion: 'Accesorios · Collares', estado: 'Publicada', disponibilidad: 'Disponible', precio: '$890', fotos: 5 },
@@ -44,6 +45,19 @@
     {{ ui.chip({ texto: 'Ocultas', cantidad: 14, href: '#' }) }}
     {{ ui.chip({ texto: 'Sin stock y Publicadas', cantidad: 6, href: '#' }) }}
     {{ ui.chip({ texto: 'Publicadas sin fotos', cantidad: 9, href: '#' }) }}
+  </div>
+
+  {# Contadores que son filtros (Importación) #}
+  <div class="deslizable">
+    {{ ui.contadores([
+      { texto: 'Todas', cantidad: 156, href: '#', activo: true },
+      { texto: 'Nuevas', cantidad: 3, href: '#', tono: 'verde' },
+      { texto: 'Con cambios', cantidad: 9, href: '#' },
+      { texto: 'En Discrepancia', cantidad: 2, href: '#', tono: 'rojo' },
+      { texto: 'Con errores', cantidad: 1, href: '#', tono: 'rojo' },
+      { texto: 'Sin cambios', cantidad: 141, href: '#', tono: 'suave' },
+      { texto: 'No está en la planilla', cantidad: 2, href: '#', tono: 'suave' },
+    ]) }}
   </div>
 
   {# Tabla #}

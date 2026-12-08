@@ -1,8 +1,11 @@
-{# Los ítems de la navegación: en la sidebar y en el panel del celular. Recibe `seccion`. #}
+{#
+  Los ítems de la navegación: en la sidebar y en el panel del celular.
+  Con `en_panel`, el primero lleva autofocus: el popover lo enfoca al abrirse.
+#}
 <ul class="flex flex-col gap-0.5">
-  {% for item in navegacion.items(seccion ?? '') %}
+  {% for item in navegacion.items %}
     <li>
-      <a href="{{ base }}{{ item.ruta }}" class="item-nav"{% if item.activo %} aria-current="page"{% endif %}>
+      <a href="{{ item.href }}" class="item-nav"{% if en_panel ?? false and loop.first %} autofocus{% endif %}{% if item.activo %} aria-current="page"{% endif %}>
         {{ icono(item.icono) }}
         <span class="texto-nav">{{ item.texto }}</span>
         {% if item.nota is not null %}<span class="nota-nav{{ item.aviso ? ' aviso' }}">{{ item.nota }}</span>{% endif %}

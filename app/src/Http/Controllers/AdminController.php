@@ -7,9 +7,9 @@ namespace App\Http\Controllers;
 use App\Http\Redirect;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use Slim\Routing\RouteContext;
 use Slim\Views\Twig;
 
-/** Las secciones del admin mientras llegan sus pantallas, cada una con su ticket. */
 final class AdminController
 {
     public function __construct(private Twig $view)
@@ -21,26 +21,19 @@ final class AdminController
         return Redirect::to($request, '/admin/creaciones');
     }
 
-    public function creaciones(Request $request, Response $response): Response
+    /** Una pantalla sin datos propios: la ruta 'admin.categorias' dibuja admin/categorias.twig. */
+    public function pantalla(Request $request, Response $response): Response
     {
-        return $this->view->render($response, 'admin/creaciones.twig');
+        $nombre = RouteContext::fromRequest($request)->getRoute()->getName();
+
+        return $this->view->render($response, str_replace('.', '/', $nombre) . '.twig');
     }
 
-    public function categorias(Request $request, Response $response): Response
-    {
-        return $this->view->render($response, 'admin/categorias.twig');
-    }
-
-    public function contenido(Request $request, Response $response): Response
-    {
-        return $this->view->render($response, 'admin/contenido.twig');
-    }
-
-    /** Muestrario de los componentes del marco, con datos de ejemplo. Con ?edicion, como pantalla de edición. */
-    public function componentes(Request $request, Response $response): Response
+    /** Ayuda de desarrollo: los componentes del marco con datos de ejemplo. Con ?edicion, como pantalla de edición. */
+    public function muestrario(Request $request, Response $response): Response
     {
         return $this->view->render($response, 'admin/muestrario.twig', [
-            'edicion' => array_key_exists('edicion', $request->getQueryParams()),
+            'modo_edicion' => array_key_exists('edicion', $request->getQueryParams()),
         ]);
     }
 }
