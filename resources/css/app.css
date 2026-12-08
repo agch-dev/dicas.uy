@@ -144,6 +144,99 @@
     background: var(--arpillera);
   }
 
+  /* Recuadro de arpillera de la Portada, con el folleto o las polaroids.
+     Todo adentro se ubica en % (y en cqw) para que escale con el recuadro. */
+  .portada-imagen {
+    --velo-dorado: color-mix(in srgb, var(--color-dorado) 20%, transparent);
+    position: relative;
+    overflow: hidden;
+    border-radius: 6px;
+    background:
+      linear-gradient(var(--velo-dorado), var(--velo-dorado)),
+      var(--arpillera);
+    container-type: inline-size;
+  }
+
+  .folleto {
+    position: absolute;
+    top: 9%;
+    left: 14%;
+    width: 74%;
+    border-radius: 2px;
+    box-shadow: 0 18px 40px color-mix(in srgb, var(--color-espresso) 33%, transparent);
+    transform: rotate(3deg);
+    transform-origin: top left;
+
+    @variant lg {
+      top: 10%;
+      left: 17%;
+      width: 66%;
+    }
+  }
+
+  /* Papelito escrito a mano arriba del folleto */
+  .nota-a-mano {
+    position: absolute;
+    top: 4%;
+    left: 4%;
+    padding: 6px 12px;
+    border-radius: 2px;
+    background: var(--color-crema);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--color-espresso) 20%, transparent);
+    color: var(--color-acento);
+    font-family: var(--font-mano);
+    font-size: clamp(22px, 6cqw, 34px);
+    font-weight: 600;
+    line-height: 1.2;
+    transform: rotate(-6deg);
+    transform-origin: top left;
+
+    @variant lg {
+      top: 6%;
+      padding: 10px 18px;
+    }
+  }
+
+  /* Las tres polaroids de la Portada sin Feria */
+  .polaroid {
+    position: absolute;
+    width: 66%;
+    padding: 2.4cqw 2.4cqw 1.6cqw;
+    background: var(--color-polaroid);
+    box-shadow: 0 14px 30px color-mix(in srgb, var(--color-espresso) 33%, transparent);
+    transform-origin: top left;
+
+    img {
+      width: 100%;
+      aspect-ratio: 34 / 15;
+      object-fit: cover;
+    }
+
+    figcaption {
+      margin-top: 4px;
+      font-family: var(--font-mano);
+      font-size: clamp(18px, 4.6cqw, 26px);
+      font-weight: 600;
+      line-height: 1.25;
+    }
+
+    &:nth-child(1) { top: 4%;  left: 6%;  rotate: -4deg; }
+    &:nth-child(2) { top: 31%; left: 28%; rotate: 3deg; }
+    &:nth-child(3) { top: 65%; left: 9%;  rotate: -2.5deg; }
+
+    @variant lg {
+      width: 65%;
+      padding: 12px 12px 10px;
+
+      figcaption {
+        margin-top: 8px;
+      }
+
+      &:nth-child(2) { top: 32%; left: 29%; }
+      &:nth-child(3) { top: 66%; left: 10%; }
+    }
+  }
+
   /* Fondo de arpillera con un velo dorado, detrás de los paneles */
   .fondo-arpillera {
     --velo-dorado: color-mix(in srgb, var(--color-dorado) 15%, transparent);

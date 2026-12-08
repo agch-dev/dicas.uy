@@ -13,6 +13,7 @@ final class Feria
 {
     // En minúscula: solo el primero de una frase lleva mayúscula ("Vie 20 a dom 22")
     private const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    private const DIAS_COMPLETOS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
     private const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
 
     /** @param array{titulo: string, dias: list<array{fecha: string, abre: string, cierra: string}>, calle: string, esquina?: string, barrio: string, mapa_url?: string} $feria */
@@ -75,12 +76,22 @@ final class Feria
         ];
     }
 
-    /** "Yacó 1478 esq. Almería, Malvín, Montevideo": para «Dónde», el .ics, el schema y la búsqueda de Maps */
+    /** "Yacó 1478 esq. Almería, Malvín, Montevideo": para el .ics, el schema y la búsqueda de Maps */
     public function direccionCompleta(): string
     {
-        $calle = $this->esquina() !== '' ? "{$this->feria['calle']} esq. {$this->esquina()}" : $this->feria['calle'];
+        return "{$this->calleConEsquina()}, {$this->barrioConCiudad()}";
+    }
 
-        return "{$calle}, {$this->feria['barrio']}, {$this->sitio->ciudad()}";
+    /** "Yacó 1478 esq. Almería": la dirección grande de «Dónde» y el lugar en el schema */
+    public function calleConEsquina(): string
+    {
+        return $this->esquina() !== '' ? "{$this->feria['calle']} esq. {$this->esquina()}" : $this->feria['calle'];
+    }
+
+    /** "Malvín, Montevideo": debajo de la dirección en «Dónde» */
+    public function barrioConCiudad(): string
+    {
+        return "{$this->feria['barrio']}, {$this->sitio->ciudad()}";
     }
 
     /** El link de Maps cargado o, si no hay, una búsqueda de la dirección completa */
@@ -89,6 +100,30 @@ final class Feria
         return ($this->feria['mapa_url'] ?? '') !== ''
             ? $this->feria['mapa_url']
             : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($this->direccionCompleta());
+    }
+
+    /**
+     * Cada día listo para mostrar en los horarios de la sección Feria: "20" / "Viernes" / "de noviembre" / "17 a 20 hs",
+     * con la apertura y el cierre en Montevideo (para el schema).
+     * @return list<array{numero: string, nombre: string, mes: string, horario: string, abre: \DateTimeImmutable, cierra: \DateTimeImmutable}>
+     */
+    public function dias(): array
+    {
+        $zona = new \DateTimeZone($this->sitio->zonaHoraria);
+
+        return array_map(function (array $dia) use ($zona): array {
+            $abre = new \DateTimeImmutable("{$dia['fecha']} {$dia['abre']}", $zona);
+            $cierra = new \DateTimeImmutable("{$dia['fecha']} {$dia['cierra']}", $zona);
+
+            return [
+                'numero' => $abre->format('j'),
+                'nombre' => self::DIAS_COMPLETOS[(int) $abre->format('w')],
+                'mes' => 'de ' . self::mes($abre),
+                'horario' => self::horaCorta($abre) . ' a ' . self::horaCorta($cierra) . ' hs',
+                'abre' => $abre,
+                'cierra' => $cierra,
+            ];
+        }, $this->feria['dias']);
     }
 
     /**
@@ -142,6 +177,12 @@ final class Feria
         $ultima = array_pop($partes);
 
         return $partes ? implode(', ', $partes) . " y {$ultima}" : $ultima;
+    }
+
+    /** 17:00 → "17", 17:30 → "17:30" */
+    private static function horaCorta(\DateTimeImmutable $hora): string
+    {
+        return $hora->format('i') === '00' ? $hora->format('G') : $hora->format('G:i');
     }
 
     private static function mes(\DateTimeImmutable $fecha): string

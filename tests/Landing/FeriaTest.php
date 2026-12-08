@@ -94,6 +94,21 @@ final class FeriaTest extends TestCase
         );
     }
 
+    public function testLosHorariosDeCadaDia(): void
+    {
+        $feria = $this->feria([], ['dias' => [
+            ['fecha' => '2026-11-20', 'abre' => '17:00', 'cierra' => '20:00'],
+            ['fecha' => '2026-12-01', 'abre' => '10:30', 'cierra' => '19:45'],
+        ]]);
+
+        $dias = $feria->dias();
+
+        $this->assertSame(['numero' => '20', 'nombre' => 'Viernes', 'mes' => 'de noviembre', 'horario' => '17 a 20 hs'], array_diff_key($dias[0], ['abre' => 0, 'cierra' => 0]));
+        $this->assertSame(['numero' => '1', 'nombre' => 'Martes', 'mes' => 'de diciembre', 'horario' => '10:30 a 19:45 hs'], array_diff_key($dias[1], ['abre' => 0, 'cierra' => 0]));
+        $this->assertSame('2026-11-20T17:00:00-03:00', $dias[0]['abre']->format('c'));
+        $this->assertSame('2026-12-01T19:45:00-03:00', $dias[1]['cierra']->format('c'));
+    }
+
     public function testEnModoAutoHayFeriaHastaElUltimoDiaInclusive(): void
     {
         $feria = $this->feria(['2026-11-20', '2026-11-21', '2026-11-22']);

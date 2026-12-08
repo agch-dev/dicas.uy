@@ -1,0 +1,37 @@
+{# Feria (solo con Feria): horarios de cada día, «Dónde» y extras #}
+<section id="feria" class="{{ panel }} mt-7 px-5 py-8 lg:mt-10 lg:p-14">
+  <p class="mb-2 font-mano text-[26px] leading-[1.2] text-acento lg:mb-3.5 lg:text-[32px]">{{ c.feria.antetitulo }}</p>
+  <h2 class="text-[34px] leading-[1.06] tracking-[-1px] lg:text-[clamp(40px,3.9vw,56px)]">{{ feria.tituloConAnio }}</h2>
+
+  <div class="mt-7 grid gap-5 lg:mt-12 lg:grid-cols-12 lg:gap-x-6">
+    <div class="lg:col-span-7">
+      <ul class="rounded-md bg-papel px-[18px] py-1 shadow-[inset_0_0_0_1px_var(--color-linea)] lg:px-8 lg:py-3">
+        {% for dia in feria.dias %}
+          <li class="flex items-center gap-3.5 border-linea py-[18px] not-first:border-t lg:gap-7 lg:py-6">
+            <span class="w-[50px] shrink-0 font-titulos text-[40px] leading-[1.1] text-acento lg:w-20 lg:text-[56px]">{{ dia.numero }}</span>
+            <span class="flex-1 text-[15px] leading-[1.3] text-tinta-suave"><strong class="block text-[18px] font-semibold text-tinta lg:text-[20px]">{{ dia.nombre }}</strong>{{ dia.mes }}</span>
+            <span class="flex items-center gap-1.5 text-[15px] font-medium whitespace-nowrap [&_.icono]:text-acento lg:gap-2 lg:text-[18px]">{{ icono('clock') }}{{ dia.horario }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="lg:col-span-5">
+      <div class="rounded-md bg-dorado p-6 lg:p-8">
+        <p class="flex items-center gap-3 text-[13px] font-bold tracking-[1.5px] uppercase [&_.icono]:size-[22px]">{{ icono('map-pin') }}Dónde</p>
+        <p class="mt-5 font-titulos text-[26px] leading-[30px] font-medium lg:text-[30px] lg:leading-[35px]">{{ feria.calleConEsquina }}</p>
+        <p class="mt-2 mb-5 text-tinta/80">{{ feria.barrioConCiudad }}</p>
+        <div class="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:gap-3">
+          {% include 'components/boton.twig' with { href: feria.mapaUrl, texto: 'Abrir en Google Maps', variante: 'principal', icono: 'navigation', chico: true, externo: true } only %}
+          {% include 'components/boton.twig' with { href: base ~ '/feria.ics', texto: 'Agendar', variante: 'secundario', icono: 'calendar-plus', chico: true, descarga: true } only %}
+        </div>
+      </div>
+
+      <ul class="flex flex-col gap-[18px] px-1 pt-7 pb-2 lg:pt-6">
+        {% for extra in c.feria.extras %}
+          {% include 'components/extra.twig' %}
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
