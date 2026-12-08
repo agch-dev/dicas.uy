@@ -84,16 +84,35 @@ final class Contenido
                 return require $this->snapshot;
             }
 
-            $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
-            if ($json === false) {
+            $documento = $this->deLaBase();
+            if ($documento === null) {
                 throw new SinContenido('No hay contenido de la landing en la base: correr app/bin/cargar-contenido-landing.php');
             }
-
-            $documento = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
             $this->publicar($documento);
 
             return $documento;
         });
+    }
+
+    /**
+     * Vuelve a publicar el snapshot con lo que está en la base, para cuando cambia algo del Catálogo
+     * que la landing muestra (por ejemplo, al guardar una Categoría). Sin contenido en la base, no hace nada.
+     */
+    public function regenerar(): void
+    {
+        $this->conLock(function (): void {
+            $documento = $this->deLaBase();
+            if ($documento !== null) {
+                $this->publicar($documento);
+            }
+        });
+    }
+
+    private function deLaBase(): ?array
+    {
+        $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
+
+        return $json === false ? null : json_decode($json, true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**

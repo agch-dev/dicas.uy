@@ -16,7 +16,10 @@ final class Catalogo
         'estado', 'disponibilidad', 'destacada',
     ];
 
-    /** Lo que necesita la tarjeta de cada Creación en una lista: sus datos, su Portada y su Clasificación principal. */
+    /**
+     * Lo que necesita la tarjeta de cada Creación en una lista: sus datos, su Portada y su Clasificación principal.
+     * Una Subcategoría oculta no sale en el Catálogo: la tarjeta muestra su Categoría.
+     */
     private const LISTADO = "
         SELECT c.*,
             (SELECT m.archivo FROM medios m
@@ -27,7 +30,7 @@ final class Catalogo
         FROM creaciones c
         JOIN clasificaciones principal ON principal.creacion_id = c.id AND principal.posicion = 0
         JOIN categorias cp ON cp.id = principal.categoria_id
-        LEFT JOIN subcategorias sp ON sp.id = principal.subcategoria_id";
+        LEFT JOIN subcategorias sp ON sp.id = principal.subcategoria_id AND sp.visible";
 
     /**
      * Se suma a LISTADO para quedarse con las Creaciones que aparecen en una Categoría (y Subcategoría, si no es null).
@@ -53,7 +56,7 @@ final class Catalogo
         return (int) $this->db->query('SELECT COUNT(*) FROM creaciones')->fetchColumn();
     }
 
-    /** Las Categorías en orden, con `cantidad` = Creaciones Publicadas e `imagen` (null = placeholder). */
+    /** Las Categorías en orden (Oportunidades siempre última), con `cantidad` = Creaciones Publicadas e `imagen` (null = placeholder). */
     public function categorias(): array
     {
         return $this->db->query(
@@ -62,7 +65,7 @@ final class Catalogo
                  FROM clasificaciones cl JOIN creaciones c ON c.id = cl.creacion_id
                  WHERE cl.categoria_id = cat.id AND c.estado = 'publicada') AS cantidad
              FROM categorias cat
-             ORDER BY cat.orden, cat.id"
+             ORDER BY cat.slug = 'oportunidades', cat.orden, cat.id"
         )->fetchAll();
     }
 

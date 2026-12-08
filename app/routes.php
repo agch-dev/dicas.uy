@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
+use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
 use App\Http\Controllers\FeriaController;
 use App\Http\Controllers\LandingController;
@@ -38,7 +39,12 @@ return function (App $app): void {
         $admin->group('', function (RouteCollectorProxy $private) {
             $private->get('', [AdminController::class, 'index']);
             $private->get('/creaciones', [AdminController::class, 'pantalla'])->setName('admin.creaciones');
-            $private->get('/categorias', [AdminController::class, 'pantalla'])->setName('admin.categorias');
+            $private->get('/categorias', [CategoriasController::class, 'listado'])->setName('admin.categorias');
+            $private->post('/categorias/orden', [CategoriasController::class, 'ordenar'])->setName('admin.categorias.orden');
+            $private->get('/categorias/nueva', [CategoriasController::class, 'nueva'])->setName('admin.categorias.nueva');
+            $private->post('/categorias/nueva', [CategoriasController::class, 'guardar'])->setName('admin.categorias.crear');
+            $private->get('/categorias/{id:[0-9]+}', [CategoriasController::class, 'editar'])->setName('admin.categorias.editar');
+            $private->post('/categorias/{id:[0-9]+}', [CategoriasController::class, 'guardar'])->setName('admin.categorias.guardar');
             $private->get('/contenido', [ContenidoController::class, 'editar'])->setName('admin.contenido');
             $private->post('/contenido', [ContenidoController::class, 'guardar'])->setName('admin.contenido.guardar');
             $private->get('/muestrario', [AdminController::class, 'muestrario'])->setName('admin.muestrario');

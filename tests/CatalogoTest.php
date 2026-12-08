@@ -95,6 +95,27 @@ final class CatalogoTest extends BaseDeDatosTestCase
         $this->assertSame([], $this->catalogo->categoria('accesorios')['subcategorias']);
     }
 
+    public function testUnaCreacionDeUnaSubcategoriaOcultaSigueEnLaCategoriaConLaCategoriaComoClasificacion(): void
+    {
+        $this->crear('ACC-040', 'Cuello bordado', [['accesorios', 'cuellos-y-punos']]);
+
+        $lista = $this->catalogo->creaciones('accesorios');
+
+        $this->assertSame(['ACC-040'], array_column($lista, 'codigo'));
+        $this->assertSame(['Accesorios', null], [$lista[0]['categoria_principal'], $lista[0]['subcategoria_principal']]);
+    }
+
+    public function testOportunidadesVaSiempreUltimaAunqueSeReordene(): void
+    {
+        $this->db->exec("UPDATE categorias SET orden = 0 WHERE slug = 'oportunidades'");
+        $this->db->exec("UPDATE categorias SET orden = 9 WHERE slug = 'accesorios'");
+
+        $this->assertSame(
+            ['decoracion', 'flores', 'infantiles', 'mesa', 'objetos-utiles', 'tematicos', 'accesorios', 'oportunidades'],
+            array_column($this->catalogo->categorias(), 'slug'),
+        );
+    }
+
     public function testUnaCategoriaQueNoExisteEsNull(): void
     {
         $this->assertNull($this->catalogo->categoria('zapatos'));

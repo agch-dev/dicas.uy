@@ -1,7 +1,76 @@
+{#
+  Categorías: el listado en el orden del admin (CategoriasController::listado). Frames «Admin – Categorías» y
+  «Admin Mobile – Categorías» de dicas.pen. Recibe `categorias` (Categorias::todas).
+  Se reordena arrastrando la manija (en el celular, después de tocar «Ordenar»): al soltar, admin-categorias.js
+  manda el orden nuevo (orden[] con todos los ids). En el Catálogo, Oportunidades va siempre última.
+#}
 {% extends 'layouts/admin.twig' %}
-{% set titulo = 'Categorías' %}
 
-{# Provisoria: la reemplazan las pantallas de Categorías y Subcategorías (#42) #}
+{% set titulo = 'Categorías' %}
+{% set subcategorias = categorias|reduce((total, c) => total + c.subcategorias|length, 0) %}
+{% set sin_imagen = categorias|filter(c => not c.imagen)|length %}
+
+{% block encabezado_extra %}
+  <p class="hidden text-sm text-tinta-suave lg:block">{{ categorias|length }} Categorías · {{ subcategorias }} Subcategorías{{ sin_imagen ? ' · ' ~ sin_imagen ~ ' sin imagen' }} · Arrastrá para cambiar el orden en el Catálogo</p>
+  <p class="text-xs text-tinta-suave lg:hidden">{{ categorias|length }} Categorías · tocá «Ordenar» para cambiar el orden en el Catálogo</p>
+{% endblock %}
+
+{% block acciones %}
+  <a href="{{ base }}/admin/categorias/nueva" class="boton boton-secundario hidden lg:inline-flex">{{ icono('plus') }}Nueva Categoría</a>
+{% endblock %}
+
+{% block acciones_barra %}
+  <button type="button" class="barra-accion" data-ordenar="lista-categorias" aria-pressed="false" hidden>Ordenar</button>
+{% endblock %}
+
 {% block content %}
-  <p class="tarjeta text-tinta-suave">Acá van a estar las Categorías y sus Subcategorías.</p>
+  <form id="orden" method="post" action="{{ base }}/admin/categorias/orden" class="-mx-4 flex flex-col gap-3 lg:mx-0">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="lista-categorias">
+      <div class="lista-categorias-cabecera" aria-hidden="true">
+        <span></span><span></span><span>Categoría</span><span>Subcategorías</span><span>Creaciones</span><span>Imagen</span><span></span>
+      </div>
+      <ol id="lista-categorias" data-ordenable data-guardar>
+        {% for categoria in categorias %}
+          {% set nombres = categoria.subcategorias|map(s => s.nombre) %}
+          {% set cuantas = categoria.subcategorias|length %}
+          <li class="fila-categoria" data-fila>
+            <input type="hidden" name="orden[]" value="{{ categoria.id }}">
+            <button type="button" class="agarre" data-mover aria-label="Mover {{ categoria.nombre }} (flechas arriba y abajo)">{{ icono('grip-vertical') }}</button>
+            {% if categoria.imagen %}
+              <img src="{{ imagen_categoria(categoria.imagen, 'chica') }}" alt="" class="miniatura-5-2">
+            {% else %}
+              <span class="miniatura-5-2 fondo-placeholder opacity-60"></span>
+            {% endif %}
+            <span class="flex min-w-0 flex-col gap-0.5">
+              <a href="{{ base }}/admin/categorias/{{ categoria.id }}" data-nombre class="fila-categoria-link">{{ categoria.nombre }}</a>
+              <span class="hidden font-mono text-xs text-tinta-suave lg:block">/catalogo/{{ categoria.slug }}</span>
+              <span class="text-xs text-tinta-suave lg:hidden">
+                {{- categoria.cantidad }} {{ categoria.cantidad == 1 ? 'Creación' : 'Creaciones' -}}
+                {{- cuantas ? ' · ' ~ cuantas ~ (cuantas == 1 ? ' Subcategoría' : ' Subcategorías') -}}
+                {%- if not categoria.imagen %} · <span class="font-semibold text-acento">Sin imagen</span>{% endif -%}
+              </span>
+            </span>
+            <span class="hidden truncate text-[13px] text-tinta-suave lg:block">
+              {{- nombres ? (nombres|slice(0, 4)|join(' · ') ~ (cuantas > 4 ? ' · +' ~ (cuantas - 4))) : '—' -}}
+            </span>
+            <span class="hidden text-[13px] lg:block">{{ categoria.cantidad }}</span>
+            {% if categoria.imagen %}
+              <span class="hidden text-[13px] text-tinta-suave lg:block">Subida</span>
+            {% else %}
+              <span data-sin-imagen class="hidden items-center gap-1 text-[13px] font-semibold text-acento lg:flex [&_.icono]:size-[13px]">{{ icono('alert-circle') }}Sin imagen</span>
+            {% endif %}
+            <span class="fila-categoria-flecha">{{ icono('chevron-right') }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+    <p class="hidden text-xs text-tinta-suave lg:block">Oportunidades va siempre última en el Catálogo. Las Categorías no se borran.</p>
+    <p class="sr-only" role="status" data-estado-orden></p>
+    <a href="{{ base }}/admin/categorias/nueva" class="px-4 py-3.5 text-sm font-semibold text-acento lg:hidden">+ Nueva Categoría</a>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ base }}/assets/admin-categorias.js" defer></script>
 {% endblock %}

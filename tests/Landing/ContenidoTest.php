@@ -58,6 +58,24 @@ final class ContenidoTest extends BaseDeDatosTestCase
         $this->assertSame($documento, require $this->snapshot);
     }
 
+    public function testRegenerarVuelveAPublicarElSnapshotDesdeLaBase(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $this->contenido()->guardar($documento);
+        file_put_contents($this->snapshot, "<?php\n\nreturn ['viejo' => true];\n");
+
+        $this->contenido()->regenerar();
+
+        $this->assertSame($documento, require $this->snapshot);
+    }
+
+    public function testRegenerarSinContenidoEnLaBaseNoHaceNada(): void
+    {
+        $this->contenido()->regenerar();
+
+        $this->assertFileDoesNotExist($this->snapshot);
+    }
+
     public function testGuardarDeNuevoReemplazaElDocumento(): void
     {
         $documento = DocumentoDePrueba::valido();

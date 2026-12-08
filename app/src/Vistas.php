@@ -42,8 +42,9 @@ final class Vistas
 
         $iconos = new Iconos(__DIR__ . '/../templates/iconos');
         $env->addFunction(new TwigFunction('icono', $iconos->svg(...), ['is_safe' => ['html']]));
-        // La imagen 5:2 de una Categoría (`imagen` de Catalogo::categorias), subida a mano en el admin
-        $env->addFunction(new TwigFunction('imagen_categoria', fn (string $nombre) => "{$base}/uploads/categorias/{$nombre}.webp"));
+        // La imagen 5:2 de una Categoría (`imagen` de Catalogo::categorias), subida a mano en el admin:
+        // la grande (1600 de ancho) o, con 'chica', la de 800 para el celular (ver ImageStore::storeRecorte)
+        $env->addFunction(new TwigFunction('imagen_categoria', fn (string $nombre, string $version = 'grande') => "{$base}/uploads/categorias/{$nombre}" . ($version === 'chica' ? '-thumb' : '') . '.webp'));
         $env->addFunction(new TwigFunction('imagen_landing', fn (string $nombre, string $formato = 'webp') => $base . Imagen::ruta($nombre, $formato)));
         $env->addFilter(new TwigFilter('con_instagram', Instagram::conLinks(...), ['is_safe' => ['html']]));
         // Texto plano en párrafos (los separa una línea en blanco); cada uno se escapa al mostrarlo
