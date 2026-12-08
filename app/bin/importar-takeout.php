@@ -8,7 +8,7 @@
 //   TAKEOUT_URL=https://dicas.uy TAKEOUT_TOKEN=… php app/bin/importar-takeout.php ruta/al/Takeout
 //   php app/bin/importar-takeout.php --simular ruta/al/Takeout   (lee, valida e informa; no sube nada)
 //
-// Necesita PHP 8.4 con gd (con WebP), exif y curl, ffmpeg y ffprobe, y `composer install` hecho (ver README).
+// Necesita PHP 8.4 con gd (con WebP), exif, curl e intl, ffmpeg y ffprobe, y `composer install` hecho (ver README).
 
 declare(strict_types=1);
 
@@ -33,7 +33,7 @@ if (count($carpetas) !== 1 || !is_dir($carpetas[0])) {
 }
 
 $faltan = [];
-foreach (['gd', 'exif', 'curl'] as $extension) {
+foreach (['gd', 'exif', 'curl', 'intl'] as $extension) {
     if (!extension_loaded($extension)) {
         $faltan[] = "la extensión {$extension} de PHP";
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\TakeoutLocal;
 
+use App\Importacion\Takeout;
 use App\Importacion\TakeoutLocal\Lector;
 use App\Importacion\TakeoutLocal\Medio;
 use PHPUnit\Framework\TestCase;
@@ -152,7 +153,77 @@ final class LectorTest extends TestCase
     {
         $this->archivo('CAT_ACC-001', 'PXL_1.jpg', 'r1');
 
-        $this->assertSame(['ACC-001' => ['PXL_1.jpg tiene r1, pero no es un video.']], (new Lector())->leer($this->dir)->errores);
+        $this->assertSame(['ACC-001' => ['PXL_1.jpg tiene r1, pero no sirve para un Reel.']], (new Lector())->leer($this->dir)->errores);
+    }
+
+    public function testEmparejaUnNombreConTildeAunqueElArchivoYElJsonLaEscribanDistinto(): void
+    {
+        if (!class_exists(\Normalizer::class)) {
+            $this->markTestSkipped('Sin la extensión intl no se normalizan los nombres.');
+        }
+        $nfd = \Normalizer::normalize('Mañana en el taller.jpg', \Normalizer::FORM_D);
+        $nfc = \Normalizer::normalize('Mañana en el taller.jpg', \Normalizer::FORM_C);
+        $this->assertNotSame($nfd, $nfc);
+        $carpeta = dirname($this->archivo('CAT_ACC-001', $nfd, 'f1', json: "{$nfc}.supplemental-metadata.json"));
+        // El JSON trae el nombre en NFC y el archivo quedó en NFD: no hay ninguno que empiece igual byte a byte
+        file_put_contents("{$carpeta}/{$nfc}.supplemental-metadata.json", json_encode(['title' => $nfc, 'description' => 'f1']));
+
+        $lectura = (new Lector())->leer($this->dir);
+
+        $this->assertSame([], $lectura->errores);
+        $this->assertSame([['foto', 1, $nfd]], self::resumen($lectura->albumes['ACC-001']));
+    }
+
+    public function testEnUnaLivePhotoUsaLaFotoParaUnaFYElVideoParaUnaR(): void
+    {
+        // La foto y el video de una Live Photo se llaman igual; un JSON sin extensión no dice de cuál es
+        $this->archivo('CAT_ACC-001', 'IMG_1.HEIC', 'f1', json: 'IMG_1.json');
+        file_put_contents("{$this->dir}/Google\u{00A0}Fotos/CAT_ACC-001/IMG_1.MP4", 'el video de la Live Photo');
+        $this->archivo('CAT_ACC-002', 'IMG_2.MOV', 'r1', json: 'IMG_2.json');
+        file_put_contents("{$this->dir}/Google\u{00A0}Fotos/CAT_ACC-002/IMG_2.HEIC", 'la foto de la Live Photo');
+        foreach (['CAT_ACC-001/IMG_1.json' => 'IMG_1', 'CAT_ACC-002/IMG_2.json' => 'IMG_2'] as $json => $titulo) {
+            $ruta = "{$this->dir}/Google\u{00A0}Fotos/{$json}";
+            file_put_contents($ruta, json_encode(['title' => $titulo] + json_decode(file_get_contents($ruta), true)));
+        }
+
+        $lectura = (new Lector())->leer($this->dir);
+
+        $this->assertSame([], $lectura->errores);
+        $this->assertSame([['foto', 1, 'IMG_1.HEIC']], self::resumen($lectura->albumes['ACC-001']));
+        $this->assertSame([['reel', 1, 'IMG_2.MOV']], self::resumen($lectura->albumes['ACC-002']));
+    }
+
+    public function testLaVersionEditadaPuedeTenerOtraExtension(): void
+    {
+        $carpeta = dirname($this->archivo('CAT_ACC-001', 'IMG_1.HEIC', 'f1'));
+        file_put_contents("{$carpeta}/IMG_1-editado.jpg", 'la editada, en JPG');
+
+        $this->assertSame([['foto', 1, 'IMG_1-editado.jpg']], self::resumen((new Lector())->leer($this->dir)->albumes['ACC-001']));
+    }
+
+    public function testSiHayVariasVersionesEditadasSeUsaLaOriginalConUnAviso(): void
+    {
+        $carpeta = dirname($this->archivo('CAT_ACC-001', 'IMG_1.jpg', 'f1'));
+        file_put_contents("{$carpeta}/IMG_1-editado.jpg", 'una editada');
+        file_put_contents("{$carpeta}/IMG_1-editado.png", 'otra editada');
+
+        $lectura = (new Lector())->leer($this->dir);
+
+        $this->assertSame([['foto', 1, 'IMG_1.jpg']], self::resumen($lectura->albumes['ACC-001']));
+        $this->assertSame(
+            ['ACC-001' => ['IMG_1.jpg tiene varias versiones editadas (IMG_1-editado.jpg, IMG_1-editado.png): se usa la original.']],
+            $lectura->avisos,
+        );
+    }
+
+    public function testUnCodigoConCaracteresQueLaApiNoAceptaEsUnErrorDelAlbum(): void
+    {
+        $this->archivo('CAT_ACCÉ-001', 'PXL_1.jpg', 'f1');
+
+        $lectura = (new Lector())->leer($this->dir);
+
+        $this->assertSame([], $lectura->albumes);
+        $this->assertSame(['ACCÉ-001' => ['El Código «ACCÉ-001» tiene caracteres que no se aceptan. ' . Takeout::CODIGO_INVALIDO]], $lectura->errores);
     }
 
     /**
@@ -178,6 +249,6 @@ final class LectorTest extends TestCase
     /** @param list<Medio> $medios */
     private static function resumen(array $medios): array
     {
-        return array_map(fn (Medio $medio) => [$medio->tipo, $medio->numero, basename($medio->ruta)], $medios);
+        return array_map(fn (Medio $medio) => [$medio->tipo->value, $medio->numero, basename($medio->ruta)], $medios);
     }
 }

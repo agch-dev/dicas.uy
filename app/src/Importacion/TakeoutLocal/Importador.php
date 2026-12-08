@@ -21,8 +21,6 @@ final class Importador
     public const MAX_BYTES_POR_PEDIDO = 48 * 1024 * 1024;
     /** El servidor recibe 100 archivos por pedido (max_file_uploads) y avisa si llegan todos. */
     public const MAX_ARCHIVOS_POR_PEDIDO = 98;
-    /** Los Códigos que acepta la API. */
-    private const CODIGO = '/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/';
 
     /** @var \Closure(string): void */
     private \Closure $progreso;
@@ -38,7 +36,10 @@ final class Importador
         $this->progreso = \Closure::fromCallable($progreso ?? fn (string $linea) => null);
     }
 
-    /** @throws ErrorDeApi si no se puede abrir, pedir los hashes o cerrar la Importación */
+    /**
+     * @throws ErrorDeApi si la API falla, salvo cuando rechaza el conjunto de una Creación (422): eso queda como
+     *         error de ese álbum y sigue con los demás
+     */
     public function importar(Lectura $lectura): Informe
     {
         $errores = $lectura->errores;
@@ -54,11 +55,8 @@ final class Importador
         }
 
         foreach ($lectura->albumes as $codigo => $medios) {
+            // El Lector ya dejó afuera los Códigos que la API no acepta
             $codigo = (string) $codigo;
-            if (!preg_match(self::CODIGO, $codigo)) {
-                $errores[$codigo][] = 'El Código tiene que tener hasta 32 letras, números, puntos, guiones o guiones bajos.';
-                continue;
-            }
             $creacion = $delServidor[mb_strtoupper($codigo)] ?? null;
             $procesados = [];
             try {
@@ -68,6 +66,17 @@ final class Importador
                     continue;
                 }
                 $this->subir($importacion, $creacion['codigo'] ?? $codigo, $conjunto);
+            } catch (ErrorDeApi $e) {
+                if (!$e->esDelConjunto()) {
+                    // Un token inválido, una Importación cerrada o la red caída no son de este álbum: no sigue
+                    throw new ErrorDeApi(
+                        "Se cortó en {$codigo}: {$e->getMessage()} La Importación {$importacion} quedó sin cerrar; "
+                        . 'al volver a correr el script se abre otra y se descarta esa.',
+                        $e->estado,
+                    );
+                }
+                $errores[$codigo][] = $e->getMessage();
+                continue;
             } catch (RuntimeException $e) {
                 $errores[$codigo][] = $e->getMessage();
                 continue;
@@ -80,8 +89,8 @@ final class Importador
                 continue;
             }
             $subidos[$creacion['codigo']] = [
-                'fotos' => count(array_filter($conjunto, fn (array $medio) => $medio['tipo'] === 'foto')),
-                'reels' => count(array_filter($conjunto, fn (array $medio) => $medio['tipo'] === 'reel')),
+                'fotos' => count(array_filter($conjunto, fn (array $medio) => $medio['tipo'] === TipoDeMedio::Foto->value)),
+                'reels' => count(array_filter($conjunto, fn (array $medio) => $medio['tipo'] === TipoDeMedio::Reel->value)),
                 'nuevos' => count(array_filter($conjunto, fn (array $medio) => $medio['archivos'] !== [])),
             ];
         }
@@ -111,7 +120,7 @@ final class Importador
         $vistos = [];
         foreach ($medios as $i => $medio) {
             $nombre = basename($medio->ruta);
-            $indice = ($medio->tipo === 'foto' ? 'f' : 'r') . $medio->numero;
+            $indice = $medio->indice();
             $hash = hash_file('sha256', $medio->ruta);
             if (isset($vistos[$hash])) {
                 throw new RuntimeException("{$nombre} ({$indice}) es el mismo archivo que {$vistos[$hash]}.");
@@ -121,7 +130,7 @@ final class Importador
             $archivos = [];
             if ($enElServidor !== null && !isset($enElServidor[$hash])) {
                 ($this->progreso)("{$codigo}: procesando {$indice} ({$nombre}), " . ($i + 1) . ' de ' . count($medios) . '…');
-                if ($medio->tipo === 'foto') {
+                if ($medio->tipo === TipoDeMedio::Foto) {
                     try {
                         $archivos = $this->procesador->foto($medio->ruta);
                     } catch (ErrorDeImagen $e) {
@@ -136,7 +145,7 @@ final class Importador
                 }
                 array_push($procesados, ...array_values($archivos));
             }
-            $conjunto[] = ['tipo' => $medio->tipo, 'hash' => $hash, 'archivos' => $archivos];
+            $conjunto[] = ['tipo' => $medio->tipo->value, 'hash' => $hash, 'archivos' => $archivos];
         }
 
         return $conjunto;

@@ -21,6 +21,9 @@ final class ApiEnProceso implements Api
     /** @var list<array{codigo: string, medios: int, archivos: int}> */
     public array $subidas = [];
 
+    /** @var array<string, ErrorDeApi> lo que tira la subida de cada Código, para simular una respuesta del servidor */
+    public array $fallas = [];
+
     public function __construct(private App $app, private string $token)
     {
     }
@@ -48,6 +51,10 @@ final class ApiEnProceso implements Api
                 $archivos['medios'][$i][$campo] = new UploadedFile($copia, basename($ruta), null, filesize($copia));
             }
         }
+        if (isset($this->fallas[$codigo])) {
+            $this->subidas[] = ['codigo' => $codigo, 'medios' => count($medios), 'archivos' => 0];
+            throw $this->fallas[$codigo];
+        }
         $this->subidas[] = ['codigo' => $codigo, 'medios' => count($medios), 'archivos' => array_sum(array_map(fn ($medio) => count($medio['archivos']), $medios))];
 
         return $this->pedir('POST', self::API . "/{$importacion}/creaciones/" . rawurlencode($codigo), $campos, $archivos);
@@ -68,7 +75,7 @@ final class ApiEnProceso implements Api
         );
         $datos = json_decode((string) $respuesta->getBody(), true, flags: JSON_THROW_ON_ERROR);
         if ($respuesta->getStatusCode() >= 400) {
-            throw new ErrorDeApi("{$respuesta->getStatusCode()}: {$datos['error']}");
+            throw new ErrorDeApi("{$respuesta->getStatusCode()}: {$datos['error']}", $respuesta->getStatusCode());
         }
 
         return $datos;

@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Importacion\TakeoutLocal;
 
 use App\Images\ImageStore;
+use App\Importacion\Takeout;
 use Intervention\Image\ImageManager;
 use RuntimeException;
 
 /**
  * Procesa los originales del Takeout como los espera la API: cada foto en un WebP grande y una miniatura 3:4, con
- * la misma calidad que ImageStore y girada según su EXIF; cada Reel con ffmpeg a 720p, por debajo de unos 15 MB,
+ * la misma calidad que ImageStore y girada según su EXIF; cada Reel con ffmpeg a 720p, por debajo de Takeout::MAX_BYTES_REEL,
  * con un póster WebP de su primer cuadro.
  */
 final class Procesador
@@ -19,7 +20,6 @@ final class Procesador
     public const MINIATURA_ALTO = 800;
     /** El lado menor de un Reel. */
     public const REEL_LADO = 720;
-    public const MAX_BYTES_REEL = 15 * 1024 * 1024;
     private const AUDIO_KBPS = 96;
     /** Por debajo de esto el Reel se ve mal: se saltea sin intentarlo. */
     private const MIN_VIDEO_KBPS = 250;
@@ -27,7 +27,7 @@ final class Procesador
     private ImageManager $imagenes;
 
     /** @param string $temporal donde quedan los MP4 comprimidos y los intermedios */
-    public function __construct(private string $temporal, private int $maxBytesReel = self::MAX_BYTES_REEL)
+    public function __construct(private string $temporal, private int $maxBytesReel = Takeout::MAX_BYTES_REEL)
     {
         $this->imagenes = ImageManager::gd();
         if (!is_dir($temporal)) {
@@ -53,7 +53,7 @@ final class Procesador
             unlink($original);
         }
 
-        return ['grande' => "{$base}.webp", 'miniatura' => "{$base}-thumb.webp"];
+        return array_combine(TipoDeMedio::Foto->campos(), ["{$base}.webp", "{$base}-thumb.webp"]);
     }
 
     /**
@@ -91,7 +91,7 @@ final class Procesador
         $this->imagenes->read("{$base}-poster.png")->toWebp(quality: ImageStore::LARGE_QUALITY)->save("{$base}-poster.webp");
         unlink("{$base}-poster.png");
 
-        return ['mp4' => "{$base}.mp4", 'poster' => "{$base}-poster.webp"];
+        return array_combine(TipoDeMedio::Reel->campos(), ["{$base}.mp4", "{$base}-poster.webp"]);
     }
 
     /** La ruta de una versión que GD puede leer: las HEIC (iPhone) se pasan antes a JPG con sips (macOS) o ffmpeg. */

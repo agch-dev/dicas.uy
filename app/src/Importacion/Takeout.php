@@ -30,8 +30,15 @@ final class Takeout implements Gancho
     /** El autor de los Cambios que registra la Importación de fotos. */
     public const AUTOR = 'Script del Takeout';
 
-    /** El tamaño máximo de cada archivo procesado: los Reels llegan comprimidos por debajo de unos 15 MB. */
+    /** El tamaño máximo de cada archivo procesado: los Reels llegan comprimidos por debajo de MAX_BYTES_REEL. */
     public const MAX_BYTES = 20 * 1024 * 1024;
+
+    /** Hasta cuánto comprime el script cada Reel; el que no entra se saltea. */
+    public const MAX_BYTES_REEL = 15 * 1024 * 1024;
+
+    /** Los Códigos que acepta la API, y qué decir cuando uno no sirve. */
+    public const CODIGO = '/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/';
+    public const CODIGO_INVALIDO = 'El Código tiene que tener hasta 32 letras, números, puntos, guiones o guiones bajos.';
 
     /** Los archivos de cada tipo de medio: el campo con que llegan y el sufijo con que se guardan. */
     public const ARCHIVOS = [
@@ -91,8 +98,8 @@ final class Takeout implements Gancho
      */
     public function subir(int $importacion, string $codigo, mixed $medios, array $archivos): ?string
     {
-        if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/', $codigo)) {
-            throw new DomainException('El Código tiene que tener hasta 32 letras, números, puntos, guiones o guiones bajos.');
+        if (!preg_match(self::CODIGO, $codigo)) {
+            throw new DomainException(self::CODIGO_INVALIDO);
         }
         $medios = self::validarConjunto($medios);
         $creacion = $this->catalogo->porCodigo($codigo);

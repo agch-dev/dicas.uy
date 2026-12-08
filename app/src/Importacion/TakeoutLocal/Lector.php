@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Importacion\TakeoutLocal;
 
+use App\Importacion\Takeout;
 use InvalidArgumentException;
+use Normalizer;
 
 /**
  * Lee la carpeta descomprimida del Takeout: los álbumes `CAT_<Código>` de `Google Fotos` y, en cada uno, los archivos
@@ -15,8 +17,8 @@ use InvalidArgumentException;
  * Los nombres de los JSON son inestables (`foto.jpg.json`, `foto.jpg.supplemental-metadata.json`, recortados, con
  * el `(1)` cambiado de lugar), así que cada JSON se empareja con su archivo probando, en orden: el nombre que sale
  * del JSON, el `title` que trae adentro y, si el nombre está recortado, el único archivo que empieza igual. Si el
- * álbum trae además la versión editada en Google Photos (`foto-editado.jpg`, sin JSON), se usa esa: cuenta como una
- * foto nueva.
+ * álbum trae además la versión editada en Google Photos (`foto-editado.jpg`, sin JSON, que puede tener otra
+ * extensión), se usa esa: cuenta como una foto nueva. Los nombres se comparan en NFC, por las tildes.
  */
 final class Lector
 {
@@ -52,13 +54,17 @@ final class Lector
                     $ignorados[] = basename($album);
                     continue;
                 }
-                $codigo = mb_strtoupper($nombre[1]);
+                $codigo = mb_strtoupper(self::nfc($nombre[1]));
                 if (isset($vistos[$codigo])) {
                     $errores[$codigo][] = "Hay dos álbumes con este Código: «{$vistos[$codigo]}» y «" . basename($album) . '».';
                     unset($albumes[$codigo]);
                     continue;
                 }
                 $vistos[$codigo] = basename($album);
+                if (!preg_match(Takeout::CODIGO, $codigo)) {
+                    $errores[$codigo][] = "El Código «{$codigo}» tiene caracteres que no se aceptan. " . Takeout::CODIGO_INVALIDO;
+                    continue;
+                }
 
                 [$medios, $erroresDelAlbum, $avisosDelAlbum] = self::leerAlbum($album);
                 if ($avisosDelAlbum !== []) {
@@ -81,16 +87,17 @@ final class Lector
     /** @return array{0: list<Medio>, 1: list<string>, 2: list<string>} los medios en orden, los errores y los avisos */
     private static function leerAlbum(string $album): array
     {
+        // Los archivos que no son JSON, por su nombre en NFC: así se comparan con lo que dicen los JSON
         $archivos = [];
         $jsons = [];
         foreach (scandir($album) ?: [] as $nombre) {
             if (!is_file("{$album}/{$nombre}")) {
                 continue;
             }
-            if (strtolower(pathinfo($nombre, PATHINFO_EXTENSION)) === 'json') {
+            if (mb_strtolower(pathinfo($nombre, PATHINFO_EXTENSION)) === 'json') {
                 $jsons[] = $nombre;
             } else {
-                $archivos[] = $nombre;
+                $archivos[self::nfc($nombre)] = $nombre;
             }
         }
 
@@ -104,82 +111,98 @@ final class Lector
             if ($descripcion === '') {
                 continue;
             }
-            $archivo = self::emparejar($json, is_string($datos['title'] ?? null) ? $datos['title'] : null, $archivos, $emparejados);
+            $titulo = is_string($datos['title'] ?? null) ? $datos['title'] : null;
             if (!preg_match('/^([fr])\s*(\d+)$/i', $descripcion, $indice)) {
-                $avisos[] = "Se ignora " . ($archivo ?? $json) . ": su descripción («{$descripcion}») no es f<n> ni r<n>.";
+                $archivo = self::emparejar($json, $titulo, $archivos, $emparejados, null);
+                $avisos[] = 'Se ignora ' . ($archivo ?? $json) . ": su descripción («{$descripcion}») no es f<n> ni r<n>.";
                 continue;
             }
-            $clave = strtolower($indice[1]) . (int) $indice[2];
+            $tipo = TipoDeMedio::deLetra($indice[1]);
+            $clave = $tipo->letra() . (int) $indice[2];
+            $archivo = self::emparejar($json, $titulo, $archivos, $emparejados, $tipo);
             if ($archivo === null) {
                 $errores[] = "No encontré el archivo de {$json} ({$clave}).";
                 continue;
             }
             $emparejados[$archivo] = true;
-            $porIndice[$clave][] = $archivo;
+            $porIndice[$clave][] = [$tipo, (int) $indice[2], $archivo];
         }
 
         $medios = [];
-        foreach ($porIndice as $clave => $nombres) {
-            if (count($nombres) > 1) {
+        foreach ($porIndice as $clave => $deEseIndice) {
+            if (count($deEseIndice) > 1) {
+                $nombres = array_map(fn (array $medio) => $archivos[$medio[2]], $deEseIndice);
                 sort($nombres);
                 $errores[] = "Hay dos archivos con {$clave}: " . implode(' y ', $nombres) . '.';
                 continue;
             }
-            $tipo = $clave[0] === 'f' ? 'foto' : 'reel';
-            $archivo = self::editada($nombres[0], $archivos) ?? $nombres[0];
-            $extension = strtolower(pathinfo($archivo, PATHINFO_EXTENSION));
-            if (!in_array($extension, $tipo === 'foto' ? self::FOTOS : self::REELS, true)) {
-                $errores[] = "{$archivo} tiene {$clave}, pero no es " . ($tipo === 'foto' ? 'una foto' : 'un video') . '.';
+            [$tipo, $numero, $archivo] = $deEseIndice[0];
+            if (!self::sirvePara($archivo, $tipo)) {
+                $errores[] = "{$archivos[$archivo]} tiene {$clave}, pero no sirve para " . ($tipo === TipoDeMedio::Foto ? 'una foto' : 'un Reel') . '.';
                 continue;
             }
-            $medios[] = new Medio($tipo, (int) substr($clave, 1), "{$album}/{$archivo}");
+            $editadas = self::editadas($archivo, $tipo, $archivos);
+            if (count($editadas) > 1) {
+                $avisos[] = "{$archivos[$archivo]} tiene varias versiones editadas (" . implode(', ', array_map(fn ($editada) => $archivos[$editada], $editadas)) . '): se usa la original.';
+            } elseif ($editadas !== []) {
+                $archivo = $editadas[0];
+            }
+            $medios[] = new Medio($tipo, $numero, "{$album}/{$archivos[$archivo]}");
         }
         if ($porIndice === [] && $errores === []) {
             $errores[] = 'No tiene archivos con f<n> o r<n> en la descripción.';
         }
-        usort($medios, fn (Medio $a, Medio $b) => [$a->tipo === 'reel', $a->numero] <=> [$b->tipo === 'reel', $b->numero]);
+        usort($medios, fn (Medio $a, Medio $b) => [$a->tipo === TipoDeMedio::Reel, $a->numero] <=> [$b->tipo === TipoDeMedio::Reel, $b->numero]);
         sort($errores);
 
         return [$medios, $errores, $avisos];
     }
 
     /**
-     * El archivo de un JSON, o null si no aparece.
+     * El archivo de un JSON (su nombre en NFC), o null si no aparece. Si hay dos que podrían ser, como la foto y el
+     * video de una Live Photo, se queda con el que sirve para el tipo que dice la descripción.
      *
-     * @param list<string> $archivos los archivos del álbum que no son JSON
+     * @param array<string, string> $archivos los archivos del álbum que no son JSON: su nombre en el disco, por su nombre en NFC
      * @param array<string, true> $emparejados los que ya tienen su JSON
      */
-    private static function emparejar(string $json, ?string $titulo, array $archivos, array $emparejados): ?string
+    private static function emparejar(string $json, ?string $titulo, array $archivos, array $emparejados, ?TipoDeMedio $tipo): ?string
     {
-        $base = substr($json, 0, -strlen('.json'));
+        $base = mb_substr(self::nfc($json), 0, -mb_strlen('.json'));
         // `IMG.jpg(1).json` o `IMG.jpg.supplemental-metadata(1).json` son de `IMG(1).jpg`
         $copia = '';
-        if (preg_match('/^(.*)(\(\d+\))$/', $base, $partes)) {
+        if (preg_match('/^(.*)(\(\d+\))$/u', $base, $partes)) {
             [, $base, $copia] = $partes;
         }
         // `.supplemental-metadata`, o lo que quedó de eso si el nombre se recortó
-        $sufijo = strrchr($base, '.');
-        if ($sufijo !== false && $sufijo !== '.' && str_starts_with('.supplemental-metadata', strtolower($sufijo)) && str_contains(substr($base, 0, -strlen($sufijo)), '.')) {
-            $base = substr($base, 0, -strlen($sufijo));
+        $punto = mb_strrpos($base, '.');
+        if ($punto !== false && $punto > 0) {
+            $sufijo = mb_substr($base, $punto);
+            $resto = mb_substr($base, 0, $punto);
+            if ($sufijo !== '.' && str_starts_with('.supplemental-metadata', mb_strtolower($sufijo)) && str_contains($resto, '.')) {
+                $base = $resto;
+            }
         }
 
         $candidatos = [self::conCopia($base, $copia)];
         if ($titulo !== null) {
-            $candidatos[] = self::conCopia(basename($titulo), $copia);
+            $candidatos[] = self::conCopia(self::nfc(basename($titulo)), $copia);
         }
         foreach ($candidatos as $candidato) {
-            if (in_array($candidato, $archivos, true)) {
+            if (isset($archivos[$candidato])) {
                 return $candidato;
             }
         }
 
         // Nombre recortado: el único archivo libre que empieza como el JSON
-        $libres = array_filter(
-            $archivos,
+        $libres = array_values(array_filter(
+            array_keys($archivos),
             fn (string $archivo) => !isset($emparejados[$archivo]) && !self::esEditada($archivo) && str_starts_with($archivo, $base),
-        );
+        ));
+        if (count($libres) > 1 && $tipo !== null) {
+            $libres = array_values(array_filter($libres, fn (string $archivo) => self::sirvePara($archivo, $tipo)));
+        }
 
-        return count($libres) === 1 ? reset($libres) : null;
+        return count($libres) === 1 ? $libres[0] : null;
     }
 
     private static function conCopia(string $nombre, string $copia): string
@@ -189,27 +212,31 @@ final class Lector
         }
         $extension = pathinfo($nombre, PATHINFO_EXTENSION);
 
-        return $extension === '' ? "{$nombre}{$copia}" : substr($nombre, 0, -strlen($extension) - 1) . "{$copia}.{$extension}";
+        return $extension === '' ? "{$nombre}{$copia}" : mb_substr($nombre, 0, -mb_strlen($extension) - 1) . "{$copia}.{$extension}";
     }
 
     /**
-     * La versión editada de un archivo, si el álbum la trae.
+     * Las versiones editadas de un archivo que trae el álbum (sin JSON), con cualquier extensión que sirva para su
+     * tipo: una HEIC puede tener su editada en JPG.
      *
-     * @param list<string> $archivos
+     * @param array<string, string> $archivos
+     * @return list<string> sus nombres en NFC
      */
-    private static function editada(string $archivo, array $archivos): ?string
+    private static function editadas(string $archivo, TipoDeMedio $tipo, array $archivos): array
     {
-        $extension = pathinfo($archivo, PATHINFO_EXTENSION);
-        $nombre = pathinfo($archivo, PATHINFO_FILENAME);
-        foreach ($archivos as $otro) {
+        $nombre = mb_strtolower(pathinfo($archivo, PATHINFO_FILENAME));
+        $editadas = [];
+        foreach (array_keys($archivos) as $otro) {
+            $suNombre = mb_strtolower(pathinfo($otro, PATHINFO_FILENAME));
             foreach (self::EDITADAS as $sufijo) {
-                if (mb_strtolower($otro) === mb_strtolower("{$nombre}{$sufijo}.{$extension}")) {
-                    return $otro;
+                if ($suNombre === "{$nombre}{$sufijo}" && self::sirvePara($otro, $tipo)) {
+                    $editadas[] = $otro;
                 }
             }
         }
+        sort($editadas);
 
-        return null;
+        return $editadas;
     }
 
     private static function esEditada(string $archivo): bool
@@ -222,5 +249,16 @@ final class Lector
         }
 
         return false;
+    }
+
+    private static function sirvePara(string $archivo, TipoDeMedio $tipo): bool
+    {
+        return in_array(mb_strtolower(pathinfo($archivo, PATHINFO_EXTENSION)), $tipo === TipoDeMedio::Foto ? self::FOTOS : self::REELS, true);
+    }
+
+    /** El nombre en NFC: macOS y los zip pueden escribir las tildes descompuestas (NFD), y el JSON no. */
+    private static function nfc(string $nombre): string
+    {
+        return class_exists(Normalizer::class) ? (Normalizer::normalize($nombre, Normalizer::FORM_C) ?: $nombre) : $nombre;
     }
 }

@@ -31,8 +31,8 @@ final readonly class Informe
     public static function simulacion(Lectura $lectura): self
     {
         $subidos = array_map(fn (array $medios) => [
-            'fotos' => count(array_filter($medios, fn (Medio $medio) => $medio->tipo === 'foto')),
-            'reels' => count(array_filter($medios, fn (Medio $medio) => $medio->tipo === 'reel')),
+            'fotos' => count(array_filter($medios, fn (Medio $medio) => $medio->tipo === TipoDeMedio::Foto)),
+            'reels' => count(array_filter($medios, fn (Medio $medio) => $medio->tipo === TipoDeMedio::Reel)),
             'nuevos' => null,
         ], $lectura->albumes);
 

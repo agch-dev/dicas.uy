@@ -6,25 +6,39 @@ namespace App\Importacion\TakeoutLocal;
 
 use CURLFile;
 
-/** La API de la Importación de fotos por HTTP, con curl y `Authorization: Bearer <token>`. */
+/**
+ * La API de la Importación de fotos por HTTP, con curl y `Authorization: Bearer <token>`. Abrir, pedir los hashes y
+ * cerrar se vuelven a intentar si no hubo respuesta o fue un 5xx; subir no, porque manda archivos grandes y el script
+ * corta ahí.
+ */
 final class ApiHttp implements Api
 {
     private const RUTA = '/admin/api/importaciones/takeout';
+    private const INTENTOS = 3;
+    /** La primera espera antes de volver a intentar; después se duplica. */
+    private const ESPERA = 1.0;
 
-    /** @param string $url la del sitio, sin `/` final (p. ej. https://dicas.uy o http://localhost:8080) */
-    public function __construct(private string $url, private string $token)
+    /** @var \Closure(float): void */
+    private \Closure $esperar;
+
+    /**
+     * @param string $url la del sitio, sin `/` final (p. ej. https://dicas.uy o http://localhost:8080)
+     * @param ?callable(float): void $esperar cómo esperar esos segundos entre intentos (los tests no esperan)
+     */
+    public function __construct(private string $url, private string $token, ?callable $esperar = null)
     {
         $this->url = rtrim($url, '/');
+        $this->esperar = \Closure::fromCallable($esperar ?? fn (float $segundos) => usleep((int) ($segundos * 1_000_000)));
     }
 
     public function abrir(): int
     {
-        return $this->pedir('POST', self::RUTA)['id'];
+        return $this->conReintentos(fn () => $this->pedir('POST', self::RUTA))['id'];
     }
 
     public function hashes(): array
     {
-        return $this->pedir('GET', self::RUTA . '/hashes');
+        return $this->conReintentos(fn () => $this->pedir('GET', self::RUTA . '/hashes'));
     }
 
     public function subir(int $importacion, string $codigo, array $medios): array
@@ -44,7 +58,24 @@ final class ApiHttp implements Api
 
     public function cerrar(int $importacion): array
     {
-        return $this->pedir('POST', self::RUTA . "/{$importacion}/cerrar");
+        return $this->conReintentos(fn () => $this->pedir('POST', self::RUTA . "/{$importacion}/cerrar"));
+    }
+
+    /** @throws ErrorDeApi el último error, si ningún intento salió bien o el error no es pasajero */
+    private function conReintentos(callable $pedido): array
+    {
+        $espera = self::ESPERA;
+        for ($intento = 1; ; $intento++) {
+            try {
+                return $pedido();
+            } catch (ErrorDeApi $e) {
+                if (!$e->esPasajero() || $intento === self::INTENTOS) {
+                    throw $e;
+                }
+            }
+            ($this->esperar)($espera);
+            $espera *= 2;
+        }
     }
 
     /** @throws ErrorDeApi */
@@ -72,7 +103,7 @@ final class ApiHttp implements Api
         $datos = json_decode((string) $cuerpo, true);
         if ($estado >= 400 || !is_array($datos)) {
             $mensaje = is_array($datos) && is_string($datos['error'] ?? null) ? $datos['error'] : mb_substr(trim(strip_tags((string) $cuerpo)), 0, 200);
-            throw new ErrorDeApi("{$metodo} {$ruta} respondió {$estado}: {$mensaje}");
+            throw new ErrorDeApi("{$metodo} {$ruta} respondió {$estado}: {$mensaje}", $estado ?: null);
         }
 
         return $datos;

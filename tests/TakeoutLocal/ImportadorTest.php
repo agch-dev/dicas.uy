@@ -7,6 +7,7 @@ namespace Tests\TakeoutLocal;
 use App\Catalogo;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
+use App\Importacion\TakeoutLocal\ErrorDeApi;
 use App\Importacion\TakeoutLocal\Importador;
 use App\Importacion\TakeoutLocal\Informe;
 use App\Importacion\TakeoutLocal\Lector;
@@ -131,6 +132,38 @@ final class ImportadorTest extends BaseDeDatosTestCase
         $this->assertSame(['Acc-001' => 'actualiza'], $informe->plan['creaciones']);
     }
 
+    public function testUnErrorDeLaApiQueNoEsDelAlbumCortaLaImportacionEnElPrimero(): void
+    {
+        foreach (['ACC-001', 'ACC-002', 'ACC-003'] as $codigo) {
+            $this->foto("CAT_{$codigo}", 'PXL_1.jpg', 'f1');
+        }
+        foreach ([401, 409, null] as $estado) {
+            $this->api->subidas = [];
+            $this->api->fallas = ['ACC-001' => new ErrorDeApi('Falta el token o no es válido.', $estado)];
+
+            try {
+                $this->importar();
+                $this->fail('Tenía que cortarse con ' . var_export($estado, true));
+            } catch (ErrorDeApi $e) {
+                $this->assertSame($estado, $e->estado);
+                $this->assertStringStartsWith('Se cortó en ACC-001: Falta el token o no es válido. La Importación', $e->getMessage());
+            }
+            $this->assertSame(['ACC-001'], array_column($this->api->subidas, 'codigo'), 'No intenta los otros álbumes.');
+        }
+    }
+
+    public function testSiElServidorRechazaElConjuntoDeUnaCreacionQuedaComoErrorDeEseAlbumYSigue(): void
+    {
+        $this->foto('CAT_ACC-001', 'PXL_1.jpg', 'f1');
+        $this->foto('CAT_ACC-002', 'PXL_2.jpg', 'f1');
+        $this->api->fallas = ['ACC-001' => new ErrorDeApi('422: El archivo «grande» del medio 1 no es un WebP.', 422)];
+
+        $informe = $this->importar();
+
+        $this->assertSame(['ACC-001' => ['422: El archivo «grande» del medio 1 no es un WebP.']], $informe->errores);
+        $this->assertSame(['ACC-002' => 'actualiza'], $informe->plan['creaciones']);
+    }
+
     public function testUnReelQueNoEntraSeAvisaYSeSalteaYElRestoSeSube(): void
     {
         if (trim((string) shell_exec('command -v ffmpeg')) === '') {
@@ -164,7 +197,7 @@ final class ImportadorTest extends BaseDeDatosTestCase
         $this->assertFileExists("{$this->dir}/uploads/{$medios[1]['archivo']}-poster.webp");
     }
 
-    private function importar(int $maxArchivosPorPedido = 98, int $maxBytesReel = Procesador::MAX_BYTES_REEL): Informe
+    private function importar(int $maxArchivosPorPedido = 98, int $maxBytesReel = Takeout::MAX_BYTES_REEL): Informe
     {
         $importador = new Importador($this->api, new Procesador("{$this->dir}/procesados", $maxBytesReel), maxArchivosPorPedido: $maxArchivosPorPedido);
 
