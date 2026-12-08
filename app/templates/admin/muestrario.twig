@@ -1,0 +1,111 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+
+{#
+  Muestrario del marco: los componentes con datos de ejemplo, armados como en «Admin – Creaciones»
+  y «Admin – Creación (Datos)» de dicas.pen. No está en la navegación. Con ?edicion se ve como pantalla de edición.
+#}
+{% set titulo = 'Componentes' %}
+{% set bajada = '156 en total · 142 Publicadas · 14 Ocultas (datos de ejemplo)' %}
+{% set volver = edicion ? { href: base ~ '/admin/componentes', texto: 'Componentes' } : null %}
+{% set accion = edicion ? { texto: 'Guardar', form: 'ejemplo' } : null %}
+
+{% set creaciones = [
+  { codigo: 'ACC-001', nombre: 'Collar de flores en tela', destacada: true, clasificacion: 'Accesorios · Collares', estado: 'Publicada', disponibilidad: 'Disponible', precio: '$890', fotos: 5 },
+  { codigo: 'ACC-014', nombre: 'Vincha de lino bordada', clasificacion: 'Accesorios · Vinchas', estado: 'Publicada', disponibilidad: 'Por encargo', precio: '$650', fotos: 3 },
+  { codigo: 'OBJ-007', nombre: 'Portavelas de cemento', clasificacion: 'Objetos útiles', estado: 'Publicada', disponibilidad: 'Sin stock', precio: '$420', fotos: 4 },
+  { codigo: 'TEM-003', nombre: 'Corona navideña de arpillera', clasificacion: 'Temáticos', estado: 'Oculta', disponibilidad: 'Disponible', precio: 'Desde $1.200', fotos: 0 },
+  { codigo: 'FLO-022', nombre: 'Flor de tela grande', destacada: true, clasificacion: 'Flores', estado: 'Publicada', disponibilidad: 'Disponible', precio: '$300 c/u', fotos: 2 },
+  { codigo: 'INF-005', nombre: 'Muñeco de apego', clasificacion: 'Infantiles', estado: 'Publicada', disponibilidad: 'Por encargo', precio: 'A convenir', fotos: 1 },
+] %}
+
+{% block acciones %}
+  <a href="#" class="boton boton-secundario">{{ icono('file-upload') }}Importar…</a>
+  <a href="#" class="boton boton-primario">{{ icono('plus') }}Nueva Creación</a>
+{% endblock %}
+
+{% block acciones_barra %}
+  <button class="cursor-pointer" aria-label="Más acciones">{{ icono('dots') }}</button>
+{% endblock %}
+
+{% block content %}
+  <div class="mensajes">
+    <div class="mensaje exito" role="status">{{ icono('circle-check') }}<p>Se guardó «Collar de flores en tela».</p></div>
+    <div class="mensaje error" role="alert">{{ icono('alert-circle') }}<p>No se pudo guardar: revisá los campos marcados.</p></div>
+  </div>
+
+  {# Filtros: chips con contador #}
+  <div class="flex flex-wrap items-center gap-3 max-lg:gap-1.5">
+    <label class="campo w-full lg:w-[340px]">
+      <span class="sr-only">Buscar</span>
+      <input type="search" placeholder="Buscar por nombre o Código">
+    </label>
+    {{ ui.chip({ texto: 'Todas', cantidad: 156, href: '#', activo: true }) }}
+    {{ ui.chip({ texto: 'Ocultas', cantidad: 14, href: '#' }) }}
+    {{ ui.chip({ texto: 'Sin stock y Publicadas', cantidad: 6, href: '#' }) }}
+    {{ ui.chip({ texto: 'Publicadas sin fotos', cantidad: 9, href: '#' }) }}
+  </div>
+
+  {# Tabla #}
+  <div class="tabla-contenedor">
+    <table class="tabla">
+      <thead>
+        <tr><th>Código</th><th>Nombre</th><th>Clasificación</th><th>Estado</th><th>Disponibilidad</th><th>Precio</th><th>Fotos</th></tr>
+      </thead>
+      <tbody>
+        {% for c in creaciones %}
+          <tr>
+            <td class="font-mono text-tinta-suave">{{ c.codigo }}</td>
+            <td class="text-sm font-semibold">
+              <span class="flex items-center gap-1.5">{{ c.nombre }}{% if c.destacada ?? false %}<span class="text-dorado [&_.icono]:size-3.5" title="Destacada">{{ icono('star-filled') }}</span>{% endif %}</span>
+            </td>
+            <td class="text-tinta-suave">{{ c.clasificacion }}</td>
+            <td>{{ ui.pill(c.estado) }}</td>
+            <td>{% if c.disponibilidad == 'Disponible' %}{{ c.disponibilidad }}{% else %}{{ ui.pill(c.disponibilidad) }}{% endif %}</td>
+            <td>{{ c.precio }}</td>
+            <td class="text-tinta-suave"><span class="flex items-center gap-1 [&_.icono]:size-3.5">{{ icono('photo') }}{{ c.fotos }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# Pestañas, tarjetas, campos y controles segmentados, como en una pantalla de edición #}
+  {{ ui.pestanas([{ texto: 'Datos', href: '#' }, { texto: 'Historial · 4 Cambios', href: '#' }], 'Datos') }}
+
+  <form id="ejemplo" class="flex flex-col gap-4 lg:flex-row lg:gap-6" onsubmit="return false">
+    <div class="flex flex-1 flex-col gap-4">
+      <section class="tarjeta">
+        <h2 class="tarjeta-titulo">Textos</h2>
+        {{ ui.campo({ nombre: 'nombre', etiqueta: 'Nombre', valor: 'Collar de flores en tela' }) }}
+        {{ ui.campo({ nombre: 'descripcion_corta', etiqueta: 'Descripción corta', valor: '', error: 'Falta la descripción corta.' }) }}
+        <div class="flex flex-col gap-4 lg:flex-row">
+          <div class="flex-1">{{ ui.campo({ nombre: 'precio', etiqueta: 'Precio', valor: '$890' }) }}</div>
+          <div class="flex-1">{{ ui.campo({ nombre: 'medidas', etiqueta: 'Medidas', valor: '45 cm de largo' }) }}</div>
+        </div>
+        {{ ui.campo({ nombre: 'descripcion_larga', etiqueta: 'Descripción larga', tipo: 'textarea', valor: 'Flores de tela cosidas a mano sobre un cordón de algodón.' }) }}
+      </section>
+    </div>
+
+    <div class="flex flex-col gap-4 lg:w-[340px]">
+      <section class="tarjeta">
+        <h2 class="tarjeta-titulo">Publicación</h2>
+        {{ ui.segmentado({ nombre: 'estado', etiqueta: 'Estado', opciones: { publicada: 'Publicada', oculta: 'Oculta' }, valor: 'publicada' }) }}
+        {{ ui.segmentado({ nombre: 'disponibilidad', etiqueta: 'Disponibilidad', opciones: { disponible: 'Disponible', por_encargo: 'Por encargo', sin_stock: 'Sin stock' }, valor: 'disponible' }) }}
+      </section>
+
+      <section class="tarjeta">
+        <h2 class="tarjeta-titulo">Pills de estado</h2>
+        <div class="flex flex-wrap gap-2">
+          {% for estado in ['Publicada', 'Oculta', 'Por encargo', 'Sin stock', 'Nueva', 'Discrepancia', 'Error'] %}
+            {{ ui.pill(estado) }}
+          {% endfor %}
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="boton boton-secundario">Cancelar</button>
+          <button class="boton boton-primario">Guardar</button>
+        </div>
+      </section>
+    </div>
+  </form>
+{% endblock %}

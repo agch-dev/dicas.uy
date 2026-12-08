@@ -47,14 +47,46 @@ public/            → raíz web: index.php, .htaccess, logo, favicon, assets/ (
 app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
   routes.php       → todas las URLs de la app
   sitio.php        → identidad y contacto de DICAS (menú y pie del sitio público)
-  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), Importacion (motor de la Importación y lector de la planilla), procesado de fotos
+  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), Importacion (motor de la Importación
+                     y lector de la planilla), Admin/ (navegación y mensajes del admin), procesado de fotos
   templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
-                     components/ = piezas reutilizables; iconos/ = SVG de Tabler para icono())
+                     layouts/admin.twig + admin/marco/ = sidebar, barra y panel del admin;
+                     admin/componentes.twig = componentes del admin; iconos/ = SVG de Tabler para icono())
   migrations/      → SQL versionado
   var/             → archivos que genera la app (snapshot de la landing; no van a git)
 resources/css/     → entrada de Tailwind (tokens de colores y tipografía en @theme)
 tests/             → PHPUnit, contra MariaDB
 ```
+
+## Admin: cómo se arma una pantalla
+
+Toda pantalla del admin extiende `layouts/admin.twig`, que pone la sidebar (computadora, `lg` = 992 px o más), la barra superior con el menú (celular), el encabezado y los mensajes. La pantalla solo define variables y bloques:
+
+```twig
+{% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+
+{% set seccion = 'creaciones' %}            {# ítem resaltado: creaciones, categorias o contenido #}
+{% set titulo = 'Creaciones' %}             {# <title>, encabezado y barra del celular #}
+{% set bajada = '156 en total' %}           {# opcional #}
+
+{% block acciones %}                        {# botones a la derecha del título (computadora) #}
+  <a href="…" class="boton boton-secundario">{{ icono('file-upload') }}Importar…</a>
+  <a href="…" class="boton boton-primario">{{ icono('plus') }}Nueva Creación</a>
+{% endblock %}
+
+{% block content %}
+  {{ ui.chip({ texto: 'Ocultas', cantidad: 14, href: '?filtro=ocultas' }) }}
+  <div class="tabla-contenedor"><table class="tabla">…</table></div>
+{% endblock %}
+```
+
+- **Pantallas de edición:** `{% set volver = { href: base ~ '/admin/creaciones', texto: 'Creaciones' } %}` y `{% set accion = { texto: 'Guardar', form: 'creacion' } %}` (o `{ texto: 'Listo', href: … }`). En el celular la barra pasa a «‹ Volver» + la acción; en computadora aparece «← Creaciones» arriba del título.
+- **Íconos extra en la barra del celular** (el «⋯» de Creaciones): bloque `acciones_barra`.
+- **Componentes** (`admin/componentes.twig`): `ui.campo()` (label y error), `ui.segmentado()`, `ui.pill()` (el tono sale del estado), `ui.chip()` (filtro con contador) y `ui.pestanas()`. Los que son solo estilo van como clases: `.boton` + `.boton-primario`/`.boton-secundario`, `.tarjeta` + `.tarjeta-titulo`, `.tabla` dentro de `.tabla-contenedor`. Todos están a la vista en `/admin/componentes` (y como pantalla de edición en `/admin/componentes?edicion`).
+- **Mensajes:** después de guardar, `Mensajes::exito('Se guardó «…».')` o `Mensajes::error('…')` y redirigir; el marco los muestra una vez, arriba del contenido. Si la pantalla se vuelve a mostrar sin redirigir, pasarle `error` a la vista.
+- **Navegación:** los ítems y el aviso de Importación pendiente salen de `App\Admin\Navegacion` (se arma en `bootstrap.php`). Mientras no exista la Importación (#33), nunca hay una pendiente.
+- **Ruta:** dentro del grupo privado de `routes.php` (pide login y CSRF).
 
 ## Deploy
 

@@ -1,0 +1,12 @@
+{# Celular y tablet: panel de navegación que abre el menú de la barra (un popover: abre y cierra sin JS, con Esc o tocando afuera) #}
+{% if not (volver ?? false) %}
+  <nav id="menu-admin" popover class="panel-nav" aria-label="Admin">
+    <div class="flex items-center gap-2.5">
+      {% include 'admin/marco/marca.twig' with { tamano: 28, nombre: false } %}
+      <span class="flex-1"></span>
+      <button popovertarget="menu-admin" popovertargetaction="hide" class="cursor-pointer text-crema" aria-label="Cerrar el menú">{{ icono('x') }}</button>
+    </div>
+    {% include 'admin/marco/navegacion.twig' %}
+    <div class="mt-auto">{% include 'admin/marco/pie.twig' %}</div>
+  </nav>
+{% endif %}

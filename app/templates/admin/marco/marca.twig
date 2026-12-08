@@ -1,0 +1,12 @@
+{# Logo y etiqueta «ADMIN». Recibe `tamano` (lado del logo en px) y `nombre` (si muestra el nombre del sitio). #}
+<a href="{{ base }}/admin" class="flex items-center gap-2.5 rounded-full">
+  <img src="{{ base }}/LogoDicas_blanco.png" alt="{{ sitio.nombre }}" width="{{ tamano }}" height="{{ tamano }}" class="block rounded-full">
+  {% if nombre %}
+    <span class="flex flex-col gap-0.5">
+      <span class="font-titulos text-xl leading-none text-crema">{{ sitio.nombre }}</span>
+      <span class="etiqueta-admin">ADMIN</span>
+    </span>
+  {% else %}
+    <span class="etiqueta-admin">ADMIN</span>
+  {% endif %}
+</a>

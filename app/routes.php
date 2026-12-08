@@ -28,6 +28,10 @@ return function (App $app): void {
 
         $admin->group('', function (RouteCollectorProxy $private) {
             $private->get('', [AdminController::class, 'index']);
+            $private->get('/creaciones', [AdminController::class, 'creaciones']);
+            $private->get('/categorias', [AdminController::class, 'categorias']);
+            $private->get('/contenido', [AdminController::class, 'contenido']);
+            $private->get('/componentes', [AdminController::class, 'componentes']);
         })->add(RequireAdmin::class);
     })->add(CsrfMiddleware::class)->add(SessionMiddleware::class);
 

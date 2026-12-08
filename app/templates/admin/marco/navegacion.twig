@@ -1,0 +1,12 @@
+{# Los ítems de la navegación: en la sidebar y en el panel del celular. Recibe `seccion`. #}
+<ul class="flex flex-col gap-0.5">
+  {% for item in navegacion.items(seccion ?? '') %}
+    <li>
+      <a href="{{ base }}{{ item.ruta }}" class="item-nav"{% if item.activo %} aria-current="page"{% endif %}>
+        {{ icono(item.icono) }}
+        <span class="texto-nav">{{ item.texto }}</span>
+        {% if item.nota is not null %}<span class="nota-nav{{ item.aviso ? ' aviso' }}">{{ item.nota }}</span>{% endif %}
+      </a>
+    </li>
+  {% endfor %}
+</ul>

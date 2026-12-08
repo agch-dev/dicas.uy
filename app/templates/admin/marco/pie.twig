@@ -1,0 +1,10 @@
+{# «Ver dicas.uy» y «Salir», al pie de la sidebar y del panel del celular #}
+<div class="flex flex-col gap-3 px-3">
+  <a href="{{ base }}/" target="_blank" rel="noopener" class="flex w-fit items-center gap-2 text-[13px] text-crema/70 hover:text-crema">
+    {{ icono('external-link') }}Ver {{ sitio.url|replace({'https://': ''}) }}
+  </a>
+  <form method="post" action="{{ base }}/admin/logout">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <button class="cursor-pointer text-xs text-crema/50 hover:text-crema">Salir</button>
+  </form>
+</div>
