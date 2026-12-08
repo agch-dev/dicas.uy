@@ -41,7 +41,7 @@ gh api 'repos/agch-dev/dicas-landing/contents/contenido.php' --jq .content | bas
 docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
 ```
 
-Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante. Las imágenes que se suben ahí también van a `public/uploads/landing/`, y las reemplazadas se borran.
+Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante. Las imágenes que se suben ahí también van a `public/uploads/landing/` (hasta 40 megapíxeles), y las reemplazadas se borran. Si la publicación falla, se borran las recién subidas; si el formulario vuelve con errores, se conservan para no tener que elegirlas de nuevo, así que una subida que nunca se llega a guardar queda en la carpeta sin que nada la use.
 
 ### API del Takeout
 

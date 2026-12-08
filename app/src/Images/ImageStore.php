@@ -19,6 +19,9 @@ final class ImageStore
     private const LARGE_SIZE = 1600;
     private const THUMB_SIZE = 600;
 
+    /** Más que esto no se decodifica: una imagen chica en bytes puede pedirle a GD gigas de memoria */
+    public const MAX_PIXELS = 40_000_000;
+
     private ImageManager $manager;
 
     public function __construct(private string $dir)
@@ -39,28 +42,46 @@ final class ImageStore
         $original = (string) $file->getStream();
         $name = $this->storeLarge($original);
 
-        $this->manager->read($original)
-            ->cover(self::THUMB_SIZE, self::THUMB_SIZE)
-            ->toWebp(quality: 75)
-            ->save("{$this->dir}/{$name}-thumb.webp");
+        try {
+            $this->manager->read($original)
+                ->cover(self::THUMB_SIZE, self::THUMB_SIZE)
+                ->toWebp(quality: 75)
+                ->save("{$this->dir}/{$name}-thumb.webp");
+        } catch (\Throwable $e) {
+            $this->delete($name);
+            throw $e;
+        }
 
         return $name;
     }
 
     /**
      * Solo la versión grande: {nombre}.webp y, con $withJpg, {nombre}.jpg.
+     * Si algo falla a mitad de camino, no deja archivos.
      * @param string $original los bytes de la imagen
+     * @throws ImagenDemasiadoGrande si tiene más de MAX_PIXELS (se mira la cabecera, sin decodificarla)
      * @throws \Intervention\Image\Exceptions\DecoderException si no es una imagen
+     * @throws \Intervention\Image\Exceptions\RuntimeException si no se puede procesar o guardar
      */
     public function storeLarge(string $original, bool $withJpg = false): string
     {
+        $tamano = @getimagesizefromstring($original);
+        if ($tamano !== false && $tamano[0] * $tamano[1] > self::MAX_PIXELS) {
+            throw new ImagenDemasiadoGrande("La imagen tiene {$tamano[0]} × {$tamano[1]} píxeles");
+        }
+
         $name = bin2hex(random_bytes(8));
 
-        // Intervention gira la foto según su EXIF, así las del celular no quedan acostadas
-        $image = $this->manager->read($original)->scaleDown(self::LARGE_SIZE, self::LARGE_SIZE);
-        $image->toWebp(quality: 80)->save("{$this->dir}/{$name}.webp");
-        if ($withJpg) {
-            $image->toJpeg(quality: 82)->save("{$this->dir}/{$name}.jpg");
+        try {
+            // Intervention gira la foto según su EXIF, así las del celular no quedan acostadas
+            $image = $this->manager->read($original)->scaleDown(self::LARGE_SIZE, self::LARGE_SIZE);
+            $image->toWebp(quality: 80)->save("{$this->dir}/{$name}.webp");
+            if ($withJpg) {
+                $image->toJpeg(quality: 82)->save("{$this->dir}/{$name}.jpg");
+            }
+        } catch (\Throwable $e) {
+            $this->delete($name);
+            throw $e;
         }
 
         return $name;

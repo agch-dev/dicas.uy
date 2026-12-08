@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Images;
 
 use App\Images\ImageStore;
+use App\Images\ImagenDemasiadoGrande;
 use PHPUnit\Framework\TestCase;
 
 final class ImageStoreTest extends TestCase
@@ -41,6 +42,18 @@ final class ImageStoreTest extends TestCase
     private function archivos(): array
     {
         return array_values(array_diff(scandir($this->dir), ['.', '..']));
+    }
+
+    public function testUnaImagenDeMasDe40MegapixelesNoSeDecodifica(): void
+    {
+        $this->expectException(ImagenDemasiadoGrande::class);
+
+        try {
+            // Solo la cabecera: si GD la decodificara, fallaría por otro lado
+            (new ImageStore($this->dir))->storeLarge(CabeceraPng::de(8000, 6000));
+        } finally {
+            $this->assertSame([], array_values(array_diff(scandir($this->dir), ['.', '..'])));
+        }
     }
 
     private function png(int $ancho, int $alto): string

@@ -1,7 +1,8 @@
 {#
   «Contenido del sitio»: el formulario del documento de contenido de la landing (ContenidoController).
   Frame «Admin – Contenido de la landing» de dicas.pen. Recibe documento, errores (Validacion::errores, por ruta
-  "feria.extras.0.titulo"), iconos, derivado (fechas, menu y hoy; null si los días tienen errores) e imagenes_de_categorias.
+  "feria.extras.0.titulo"), iconos, derivado (fechas, menu y hoy; null si los días tienen errores) e imagenes_de_tarjetas
+  (la imagen de la Categoría del Catálogo de cada tarjeta de Creaciones, por posición; null = sin imagen).
   Los campos se llaman como su ruta en el documento ("feria[extras][0][titulo]"); las imágenes nuevas llegan en
   archivo[<ruta>]. En las listas, las filas nuevas usan una clave inventada: el servidor respeta el orden, no la clave.
 #}
@@ -44,12 +45,11 @@
 
 {# Selector de ícono de la lista cerrada: se ve el ícono elegido; el select (transparente, encima) da el teclado y el lector #}
 {% macro icono_selector(ruta, valor, iconos) %}
-  {% set nombres = { 'calendar': 'Calendario', 'credit-card': 'Tarjeta', 'gift': 'Regalo', 'map-pin': 'Ubicación', 'palette': 'Paleta', 'sparkles': 'Destellos' } %}
   <span class="selector-icono">
-    {% for icono in iconos %}<span data-icono="{{ icono }}"{% if icono != valor %} hidden{% endif %}>{{ icono(icono) }}</span>{% endfor %}
+    {% for icono in iconos|keys %}<span data-icono="{{ icono }}"{% if icono != valor %} hidden{% endif %}>{{ icono(icono) }}</span>{% endfor %}
     {{ icono('chevron-down') }}
     <select name="{{ _self.nombre(ruta)|trim }}" aria-label="Ícono">
-      {% for icono in iconos %}<option value="{{ icono }}"{% if icono == valor %} selected{% endif %}>{{ nombres[icono] ?? icono }}</option>{% endfor %}
+      {% for icono, nombre in iconos %}<option value="{{ icono }}"{% if icono == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
     </select>
   </span>
 {% endmacro %}
@@ -101,6 +101,8 @@
 ] %}
 {# Las tarjetas con errores se abren y se marcan en el índice #}
 {% set con_errores = secciones|reduce((acc, s) => acc|merge({ (s.id): errores|keys|filter(r => r == s.clave or r starts with s.clave ~ '.')|length > 0 }), {}) %}
+{# El índice marca la primera sección con errores o, si no hay, la primera; después sigue a la tarjeta que se abre #}
+{% set actual = (con_errores|filter(v => v)|keys|first) ?: 'modo' %}
 
 {% block acciones %}
   <span class="self-center text-[13px] text-tinta-suave">Vista previa:</span>
@@ -113,17 +115,18 @@
   <div class="flex gap-8">
     <nav class="indice" aria-label="Secciones">
       {% for s in secciones %}
-        <a href="#{{ s.id }}" class="indice-item{{ con_errores[s.id] ? ' con-error' }}"{% if s.id == 'feria' %} aria-current="true"{% endif %}>{{ s.texto }}</a>
+        <a href="#{{ s.id }}" class="indice-item{{ con_errores[s.id] ? ' con-error' }}"{% if s.id == actual %} aria-current="true"{% endif %}>{{ s.texto }}</a>
       {% endfor %}
     </nav>
 
     <form id="contenido" method="post" action="{{ base }}/admin/contenido" enctype="multipart/form-data" class="flex w-full max-w-190 min-w-0 flex-col gap-3.5">
       <input type="hidden" name="_csrf" value="{{ csrf }}">
 
-      {{ f.tarjeta_abre('modo', 'Modo', derivado.hoy ?? null, true) }}
+      {{ f.tarjeta_abre('modo', 'Modo', null, true) }}
         <div class="sin-leyenda w-fit max-w-full">
           {{ ui.segmentado({ nombre: 'modo', etiqueta: 'Qué muestra la landing', opciones: { 'auto': 'Automático', 'feria': 'Siempre con Feria', 'sin feria': 'Sin Feria' }, valor: d.modo }) }}
         </div>
+        {% if derivado %}<p class="hoy-se-ve">{{ derivado.hoy }}</p>{% endif %}
         {% if errores.modo ?? false %}<p class="campo-error" role="alert">{{ errores.modo }}</p>{% endif %}
       {{ f.tarjeta_cierra() }}
 
@@ -227,11 +230,11 @@
           <div class="flex flex-col gap-1.5" data-lista>
             {% for i, categoria in c.categorias %}
               {% set ruta = 'creaciones.categorias.' ~ i %}
-              {% set imagen = imagenes_de_categorias[categoria.nombre|lower] ?? null %}
+              {% set imagen = imagenes_de_tarjetas[i] ?? null %}
               <div class="fila-lista" data-fila>
                 {{ f.agarre() }}
                 {% if imagen %}
-                  <img src="{{ base }}/uploads/categorias/{{ imagen }}.webp" alt="" class="miniatura-categoria">
+                  <img src="{{ imagen_categoria(imagen) }}" alt="" class="miniatura-categoria">
                 {% else %}
                   <span class="miniatura-categoria sin-imagen">Sin imagen <a href="{{ base }}/admin/categorias">Categorías</a></span>
                 {% endif %}
@@ -272,9 +275,9 @@
 {% macro dia(ruta, dia, errores) %}
   <div class="chip-dia" data-fila>
     <input type="date" name="{{ _self.nombre(ruta ~ '.fecha')|trim }}" value="{{ dia.fecha }}" aria-label="Fecha"{% if errores[ruta ~ '.fecha'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.fecha')|replace({'.': '-'}) }}-error"{% endif %}>
-    <input type="time" name="{{ _self.nombre(ruta ~ '.abre')|trim }}" value="{{ dia.abre }}" aria-label="Abre"{% if errores[ruta ~ '.abre'] ?? false %} aria-invalid="true"{% endif %}>
+    <input type="time" name="{{ _self.nombre(ruta ~ '.abre')|trim }}" value="{{ dia.abre }}" aria-label="Abre"{% if errores[ruta ~ '.abre'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.abre')|replace({'.': '-'}) }}-error"{% endif %}>
     <span aria-hidden="true">a</span>
-    <input type="time" name="{{ _self.nombre(ruta ~ '.cierra')|trim }}" value="{{ dia.cierra }}" aria-label="Cierra"{% if errores[ruta ~ '.cierra'] ?? false %} aria-invalid="true"{% endif %}>
+    <input type="time" name="{{ _self.nombre(ruta ~ '.cierra')|trim }}" value="{{ dia.cierra }}" aria-label="Cierra"{% if errores[ruta ~ '.cierra'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.cierra')|replace({'.': '-'}) }}-error"{% endif %}>
     <button type="button" data-quitar aria-label="Quitar día">{{ icono('x') }}</button>
   </div>
 {% endmacro %}

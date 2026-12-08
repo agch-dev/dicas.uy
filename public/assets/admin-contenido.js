@@ -100,11 +100,18 @@
     }
   });
 
-  // Índice: abre la tarjeta y marca la sección
+  // Índice: un click abre la tarjeta. La sección marcada es la última tarjeta que se abrió (no se usa el evento
+  // toggle porque también llega al cargar, por las que ya vienen abiertas, y pisaría la marca del servidor)
   const items = document.querySelectorAll('.indice-item');
+  const marcar = (id) => items.forEach((item) => {
+    if (item.hash === `#${id}`) item.setAttribute('aria-current', 'true');
+    else item.removeAttribute('aria-current');
+  });
   items.forEach((item) => item.addEventListener('click', () => {
     document.querySelector(item.hash).open = true;
-    items.forEach((otro) => otro.removeAttribute('aria-current'));
-    item.setAttribute('aria-current', 'true');
+    marcar(item.hash.slice(1));
+  }));
+  document.querySelectorAll('.tarjeta-plegable > summary').forEach((resumen) => resumen.addEventListener('click', () => {
+    if (!resumen.parentElement.open) marcar(resumen.parentElement.id);
   }));
 })();

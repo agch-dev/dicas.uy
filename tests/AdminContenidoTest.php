@@ -9,6 +9,7 @@ use App\Http\Controllers\ContenidoController;
 use App\Images\ImageStore;
 use App\Landing\Contenido;
 use App\Settings;
+use App\Sitio;
 use App\Vistas;
 use DI\Container;
 use Psr\Http\Message\ServerRequestInterface;
@@ -16,6 +17,7 @@ use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\UploadedFile;
 use Slim\Views\Twig;
+use Tests\Images\CabeceraPng;
 use Tests\Landing\DocumentoDePrueba;
 
 /** El formulario de contenido de la landing (Contenido del sitio) de punta a punta: mostrar, guardar e imágenes. */
@@ -26,6 +28,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
     private string $dir;
     private string $snapshot;
     private string $uploads;
+    private ImageStore $imagenes;
 
     /** @var list<array{nombre: string, slug: string, imagen: ?string}> las Categorías del Catálogo */
     private array $categorias = [];
@@ -45,6 +48,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->snapshot = "{$this->dir}/var/landing.php";
         $this->uploads = "{$this->dir}/uploads/landing";
         mkdir($this->uploads, 0755, true);
+        $this->imagenes = new ImageStore($this->uploads);
         // Las imágenes del documento de prueba
         foreach (['ban-flor', 'ban-acc', 'ban-cem2', 'folleto'] as $nombre) {
             touch("{$this->uploads}/{$nombre}.webp");
@@ -254,7 +258,102 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         preg_match('#<select[^>]*name="feria\[extras\]\[0\]\[icono\]"[^>]*>(.*?)</select>#s', $html, $m);
         preg_match_all('#<option value="([a-z-]+)"#', $m[1], $opciones);
         $this->assertSame(['calendar', 'credit-card', 'gift', 'map-pin', 'palette', 'sparkles'], $opciones[1]);
-        $this->assertStringContainsString('<option value="gift" selected>', $m[1]);
+        $this->assertStringContainsString('<option value="gift" selected>Regalo</option>', $m[1]);
+    }
+
+    public function testSiFallaLaPublicacionNoQuedanLasImagenesSubidas(): void
+    {
+        // El lock de var/ es un directorio: Contenido::guardar no puede tomarlo y tira RuntimeException
+        $lock = dirname($this->snapshot) . '/landing.lock';
+        unlink($lock);
+        mkdir($lock);
+        $antes = $this->archivosSubidos();
+
+        [$status] = $this->post(DocumentoDePrueba::valido(), ['feria.folleto' => $this->imagen(), 'sitio.foto_compartir' => $this->imagen()]);
+
+        $this->assertSame(500, $status);
+        $this->assertSame($antes, $this->archivosSubidos());
+    }
+
+    public function testUnaImagenDeDemasiadosPixelesSeRechazaSinDecodificarla(): void
+    {
+        $antes = $this->archivosSubidos();
+
+        // Solo la cabecera de un PNG de 8000 × 6000 (48 megapíxeles): GD no llega a leerlo
+        [$status, $html] = $this->post(DocumentoDePrueba::valido(), ['feria.folleto' => $this->archivo(CabeceraPng::de(8000, 6000))]);
+
+        $this->assertSame(422, $status);
+        $this->assertMatchesRegularExpression('#id="feria-folleto-error" class="campo-error">La imagen es demasiado grande \(más de 40 megapíxeles\)\.#', $html);
+        $this->assertSame($antes, $this->archivosSubidos());
+    }
+
+    public function testUnErrorAlGuardarLaImagenSeMarcaEnSuCampo(): void
+    {
+        // La carpeta de las imágenes pasa a ser un archivo: Intervention no puede guardar el WebP
+        exec('rm -rf ' . escapeshellarg($this->uploads));
+        touch($this->uploads);
+
+        [$status, $html] = $this->post(DocumentoDePrueba::valido(), ['feria.folleto' => $this->imagen()]);
+
+        $this->assertSame(422, $status);
+        $this->assertMatchesRegularExpression('#id="feria-folleto-error" class="campo-error">No se pudo procesar la imagen\.#', $html);
+    }
+
+    public function testCambiarLasFechasCambiaElCalendarioDeLaFeria(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['feria']['dias'] = [['fecha' => '2026-12-12', 'abre' => '11:00', 'cierra' => '20:00']];
+
+        $this->post($post);
+        [$status, $ics] = $this->get('/feria.ics');
+
+        $this->assertSame(200, $status);
+        // 11:00 en Montevideo = 14:00 UTC
+        $this->assertStringContainsString('DTSTART:20261212T140000Z', $ics);
+        $this->assertStringNotContainsString('DTSTART:20261120', $ics);
+    }
+
+    public function testHoySeVeVaDebajoDelControlDeModo(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertMatchesRegularExpression('#<div class="segmentado">.*?</fieldset>\s*</div>\s*<p class="hoy-se-ve">Hoy se ve: #s', $html);
+        preg_match('#<details id="modo".*?</summary>#s', $html, $resumen);
+        $this->assertStringNotContainsString('Hoy se ve', $resumen[0]);
+    }
+
+    public function testElHorarioDeUnDiaApuntaASuError(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['feria']['dias'][0]['abre'] = '25:00';
+
+        [, $html] = $this->post($post);
+
+        $this->assertMatchesRegularExpression('#<input type="time" name="feria\[dias\]\[0\]\[abre\]"[^>]*aria-invalid="true" aria-describedby="feria-dias-0-abre-error"#', $html);
+        $this->assertStringContainsString('<p id="feria-dias-0-abre-error" class="campo-error">Hora inválida (HH:MM).</p>', $html);
+    }
+
+    public function testElIndiceMarcaLaPrimeraSeccionConErrores(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['cuadro_contacto']['antetitulo_feria'] = '';
+
+        [, $html] = $this->post($post);
+
+        preg_match_all('#<a href="\#([a-z-]+)" class="indice-item[^"]*" aria-current="true"#', $html, $m);
+        $this->assertSame(['contacto'], $m[1]);
+    }
+
+    public function testLaTarjetaSeEmparejaConSuCategoriaPorSlug(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'][0]['nombre'] = 'Objetos utiles';
+        $this->contenido()->guardar($documento);
+        $this->categorias = [['nombre' => 'Objetos útiles', 'slug' => 'objetos-utiles', 'imagen' => 'obj52']];
+
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertStringContainsString('<img src="/uploads/categorias/obj52.webp"', $html);
     }
 
     private function contenido(): Contenido
@@ -269,6 +368,15 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         imagepng($gd);
 
         return $this->archivo(ob_get_clean());
+    }
+
+    /** Los archivos de public/uploads/landing */
+    private function archivosSubidos(): array
+    {
+        $archivos = scandir($this->uploads);
+        sort($archivos);
+
+        return $archivos;
     }
 
     private function archivo(string $bytes): UploadedFile
@@ -303,13 +411,15 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
     {
         $twig = Vistas::crear(SitioTest::sitio(), base: '', cache: false);
         $container = new Container();
-        $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: '', migrateToken: ''));
+        $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: '', migrateToken: '', takeoutToken: ''));
         $container->set(Twig::class, $twig);
         $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => false));
+        $container->set(Contenido::class, $this->contenido());
+        $container->set(Sitio::class, SitioTest::sitio());
         $container->set(ContenidoController::class, new ContenidoController(
             $twig,
             $this->contenido(),
-            new ImageStore($this->uploads),
+            $this->imagenes,
             SitioTest::sitio(),
             fn () => $this->categorias,
         ));

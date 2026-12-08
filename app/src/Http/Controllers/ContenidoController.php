@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Admin\Mensajes;
+use App\Catalogo;
 use App\Http\Redirect;
 use App\Images\ImageStore;
+use App\Images\ImagenDemasiadoGrande;
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
 use App\Landing\Feria;
@@ -55,27 +57,36 @@ final class ContenidoController
 
         // Cada imagen es la que se sube ahora o la que ya estaba guardada; un nombre que no existe no se acepta
         $erroresDeSubida = [];
-        foreach (Formulario::imagenes($documento) as $ruta => $nombre) {
-            $subida = $subidas[$ruta] ?? null;
-            if ($subida instanceof UploadedFileInterface && $subida->getError() !== UPLOAD_ERR_NO_FILE) {
-                $nuevo = $this->subir($subida, in_array($ruta, self::CON_JPG, true));
-                if ($nuevo === null) {
-                    $erroresDeSubida[$ruta] = $subida->getError() === UPLOAD_ERR_OK ? 'No es una imagen.' : 'No se pudo subir la imagen. Probá con una más liviana.';
-                    continue;
-                }
-                $documento = Formulario::conValor($documento, $ruta, $nuevo);
-            } elseif (!$this->imagenes->exists($nombre)) {
-                $documento = Formulario::conValor($documento, $ruta, '');
-            }
-        }
-
+        $nuevas = [];
         try {
+            foreach (Formulario::imagenes($documento) as $ruta => $nombre) {
+                $subida = $subidas[$ruta] ?? null;
+                if ($subida instanceof UploadedFileInterface && $subida->getError() !== UPLOAD_ERR_NO_FILE) {
+                    try {
+                        $nuevas[] = $nuevo = $this->subir($subida, in_array($ruta, self::CON_JPG, true));
+                        $documento = Formulario::conValor($documento, $ruta, $nuevo);
+                    } catch (SubidaFallida $e) {
+                        $erroresDeSubida[$ruta] = $e->getMessage();
+                    }
+                } elseif (!$this->imagenes->exists($nombre)) {
+                    $documento = Formulario::conValor($documento, $ruta, '');
+                }
+            }
+
             if ($erroresDeSubida) {
                 throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento));
             }
             $this->contenido->guardar($documento);
         } catch (DocumentoInvalido $e) {
+            // Las imágenes recién subidas vuelven en el formulario para no tener que elegirlas de nuevo.
+            // Si no se vuelve a guardar, quedan en uploads/landing sin que nada las use (ver README).
             return $this->formulario($response->withStatus(422), $documento, $e->errores, 'No se publicó: revisá los campos marcados.');
+        } catch (\Throwable $e) {
+            // No se publicó y no hay formulario que las muestre: no tienen que quedar
+            foreach ($nuevas as $nueva) {
+                $this->imagenes->delete($nueva);
+            }
+            throw $e;
         }
 
         // Las imágenes reemplazadas ya no las usa nadie (una misma imagen puede estar en más de un lugar)
@@ -91,17 +102,23 @@ final class ContenidoController
     /** @param array<string, string> $errores los de Validacion::errores */
     private function formulario(Response $response, array $documento, array $errores = [], ?string $error = null): Response
     {
-        $imagenesDeCategorias = [];
+        // Hasta #40 la tarjeta solo tiene el nombre: se busca su Categoría por slug y, si no, por nombre
+        $categorias = [];
         foreach (($this->categorias)() as $categoria) {
-            $imagenesDeCategorias[mb_strtolower($categoria['nombre'])] = $categoria['imagen'];
+            $categorias[$categoria['slug']] = $categoria;
+            $categorias[mb_strtolower($categoria['nombre'])] ??= $categoria;
         }
+        $imagenesDeTarjetas = array_map(
+            fn (array $tarjeta) => ($categorias[Catalogo::slug($tarjeta['nombre'])] ?? $categorias[mb_strtolower($tarjeta['nombre'])] ?? null)['imagen'] ?? null,
+            $documento['creaciones']['categorias'],
+        );
 
         return $this->view->render($response, 'admin/contenido.twig', [
             'documento' => $documento,
             'errores' => $errores,
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
-            'imagenes_de_categorias' => $imagenesDeCategorias,
+            'imagenes_de_tarjetas' => $imagenesDeTarjetas,
         ] + ($error !== null ? ['error' => $error] : []));
     }
 
@@ -123,16 +140,21 @@ final class ContenidoController
         ];
     }
 
-    private function subir(UploadedFileInterface $subida, bool $conJpg): ?string
+    /** @throws SubidaFallida con el mensaje para mostrar junto al campo */
+    private function subir(UploadedFileInterface $subida, bool $conJpg): string
     {
         if ($subida->getError() !== UPLOAD_ERR_OK) {
-            return null;
+            throw new SubidaFallida('No se pudo subir la imagen. Probá con una más liviana.');
         }
 
         try {
             return $this->imagenes->storeLarge((string) $subida->getStream(), withJpg: $conJpg);
+        } catch (ImagenDemasiadoGrande) {
+            throw new SubidaFallida('La imagen es demasiado grande (más de ' . ImageStore::MAX_PIXELS / 1_000_000 . ' megapíxeles).');
         } catch (DecoderException) {
-            return null;
+            throw new SubidaFallida('No es una imagen.');
+        } catch (\Exception) {
+            throw new SubidaFallida('No se pudo procesar la imagen.');
         }
     }
 }

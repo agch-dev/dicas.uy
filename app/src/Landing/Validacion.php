@@ -10,7 +10,15 @@ namespace App\Landing;
  */
 final class Validacion
 {
-    public const ICONOS = ['calendar', 'credit-card', 'gift', 'map-pin', 'palette', 'sparkles'];
+    /** Los íconos editables (los SVG de app/templates/iconos), con su nombre para el admin */
+    public const ICONOS = [
+        'calendar' => 'Calendario',
+        'credit-card' => 'Tarjeta',
+        'gift' => 'Regalo',
+        'map-pin' => 'Ubicación',
+        'palette' => 'Paleta',
+        'sparkles' => 'Destellos',
+    ];
     public const MODOS = ['auto', 'feria', 'sin feria'];
 
     /**
@@ -143,7 +151,7 @@ final class Validacion
         }
 
         return match ($tipo) {
-            'icono' => in_array($texto, self::ICONOS, true) ? null : 'Ícono desconocido.',
+            'icono' => isset(self::ICONOS[$texto]) ? null : 'Ícono desconocido.',
             'modo' => in_array($texto, self::MODOS, true) ? null : 'Modo desconocido.',
             'fecha' => self::esFormato('Y-m-d', $texto) ? null : 'Fecha inválida (AAAA-MM-DD).',
             'hora' => self::esFormato('H:i', $texto) ? null : 'Hora inválida (HH:MM).',

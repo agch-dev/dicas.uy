@@ -346,11 +346,18 @@ final class Catalogo
         return [$ids[0], $ids[1]];
     }
 
+    /** "Objetos útiles" → "objetos-utiles": la forma de los slugs de Creaciones y Categorías */
+    public static function slug(string $nombre): string
+    {
+        $texto = strtr(mb_strtolower($nombre), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+
+        return trim(preg_replace('/[^a-z0-9]+/', '-', $texto), '-');
+    }
+
     /** "Collar Ñandú" → "collar-nandu" (o "collar-nandu-2" si ya existe) */
     private function slugLibre(string $nombre): string
     {
-        $texto = strtr(mb_strtolower($nombre), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
-        $base = trim(preg_replace('/[^a-z0-9]+/', '-', $texto), '-') ?: 'creacion';
+        $base = self::slug($nombre) ?: 'creacion';
 
         $existe = $this->db->prepare('SELECT 1 FROM creaciones WHERE slug = ?');
         $slug = $base;

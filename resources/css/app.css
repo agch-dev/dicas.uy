@@ -838,6 +838,12 @@
     clip-path: inset(50%);
   }
 
+  /* Lo que muestra la landing hoy, debajo del Modo */
+  .hoy-se-ve {
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+  }
+
   /* Un día de la Feria: fecha y horario en un chip */
   .chip-dia {
     display: flex;
