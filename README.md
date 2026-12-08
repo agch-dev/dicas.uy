@@ -41,6 +41,8 @@ gh api 'repos/agch-dev/dicas-landing/contents/contenido.php' --jq .content | bas
 docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
 ```
 
+Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante. Las imágenes que se suben ahí también van a `public/uploads/landing/`, y las reemplazadas se borran.
+
 ### API del Takeout
 
 El script local de la Importación de fotos llama a `/admin/api/importaciones/takeout` con `Authorization: Bearer <takeoutToken>` (de `config.php`; en local, `dev-takeout`). Sin sesión ni CSRF. Responde JSON y los errores van en `error`.
@@ -83,7 +85,7 @@ Una pantalla nueva son dos cosas: **la ruta con nombre** y **la plantilla**.
 
    ```php
    // Sin datos propios: AdminController::pantalla dibuja admin/<algo>.twig (los puntos del nombre son carpetas)
-   $private->get('/contenido', [AdminController::class, 'pantalla'])->setName('admin.contenido');
+   $private->get('/categorias', [AdminController::class, 'pantalla'])->setName('admin.categorias');
    // Con datos: su propio controller
    $private->get('/creaciones/{id:[0-9]+}', [CreacionesController::class, 'editar'])->setName('admin.creaciones.editar');
    ```
