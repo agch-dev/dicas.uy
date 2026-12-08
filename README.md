@@ -46,7 +46,7 @@ public/            → raíz web: index.php, .htaccess, logo, favicon, assets/ (
 app/               → todo lo del servidor; en el hosting se sube dentro de la carpeta pública
   routes.php       → todas las URLs de la app
   sitio.php        → identidad y contacto de DICAS (menú y pie del sitio público)
-  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), procesado de fotos
+  src/             → controllers, middleware, Catalogo (Creaciones y Categorías), Cambios (historial), procesado de fotos
   templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
                      components/ = piezas reutilizables; iconos/ = SVG de Tabler para icono())
   migrations/      → SQL versionado
