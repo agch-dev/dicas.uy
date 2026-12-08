@@ -10,6 +10,7 @@ use App\Catalogo;
 use App\Creaciones;
 use App\Http\Controllers\CreacionesController;
 use App\Http\Controllers\ImportacionController;
+use App\Images\ImageStore;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
 use App\Importacion\VistaPrevia;
@@ -436,6 +437,7 @@ final class AdminImportacionTest extends BaseDeDatosTestCase
             new Contenido(fn () => $this->db, sys_get_temp_dir() . '/no-existe.php'),
             fn () => $this->motor->anteriores(),
             sys_get_temp_dir() . '/no-existe',
+            new ImageStore(sys_get_temp_dir() . '/uploads-de-prueba'),
         ));
 
         AppFactory::setContainer($container);
