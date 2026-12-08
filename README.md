@@ -59,6 +59,14 @@ El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y
 
 Se editan en el admin, en **Categorías** (`/admin/categorias`): nombre, intro, orden, Subcategorías e imagen. El slug se genera al crear y no cambia al renombrar. La imagen se sube con su recorte 5:2 y se guarda en `public/uploads/categorias/` como `{nombre}.webp` (hasta 1600 px de ancho) y `{nombre}-chica.webp` (800 px, para el celular), que en las vistas se piden con `imagen_categoria(nombre)` e `imagen_categoria(nombre, 'chica')`. Al guardar se regenera el snapshot de la landing. En el Catálogo, Oportunidades va siempre última y las Subcategorías ocultas no aparecen.
 
+### Importación
+
+Se entra desde Creaciones («Importar…»; en el celular, el «⋯»): `/admin/creaciones/importacion`. Hay una Importación pendiente por fuente (Planilla o Fotos (Takeout)), que vence a las 24 horas. La planilla se sube ahí mismo (`.ods`); la del Takeout la sube el script (ver abajo) y se puede aplicar recién cuando el script la cierra.
+
+En la vista previa empiezan elegidas todas las Creaciones que al aplicar hacen algo (nuevas, con cambios y en Discrepancia), y en cada Discrepancia se mantiene lo actual. Cada casilla y cada elección se guarda en el momento (`public/assets/admin-importacion.js`), así que se puede salir y seguir después: arriba de Creaciones queda el aviso de la pendiente, con «Continuar». «Aplicar» usa lo guardado y después muestra el resumen con las Creaciones salteadas y por qué. «Anteriores» lista las aplicadas, descartadas y vencidas.
+
+Las miniaturas de lo que subió el Takeout, que espera fuera de `public/`, las sirve el admin en `/admin/creaciones/importacion/{id}/medios/{codigo}/{posicion}`: solo lo anotado en `takeout_subidas` para esa Importación.
+
 ### API del Takeout
 
 El script local de la Importación de fotos llama a `/admin/api/importaciones/takeout` con `Authorization: Bearer <takeoutToken>` (de `config.php`; en local, `dev-takeout`). Sin sesión ni CSRF. Responde JSON y los errores van en `error`.
