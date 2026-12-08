@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Landing;
+
+/**
+ * Valida el documento de contenido de la landing antes de guardarlo.
+ * Para sumar una sección o un campo alcanza con agregarlo a ESQUEMA.
+ */
+final class Validacion
+{
+    public const ICONOS = ['calendar', 'credit-card', 'gift', 'map-pin', 'palette', 'sparkles'];
+    public const MODOS = ['auto', 'feria', 'sin feria'];
+
+    /**
+     * Cada campo es un tipo ('texto', 'opcional', 'imagen', 'icono', 'fecha', 'hora', 'modo') o una lista:
+     * ['lista' => [mínimo, máximo o null], 'de' => campos de cada elemento].
+     * Una imagen es el nombre base que devuelve Imagenes::guardar.
+     */
+    private const ESQUEMA = [
+        'modo' => 'modo',
+        'sitio' => [
+            'descripcion' => 'texto',
+            'foto_compartir' => 'imagen',
+        ],
+        'feria' => [
+            'titulo' => 'texto',
+            'dias' => ['lista' => [1, null], 'de' => ['fecha' => 'fecha', 'abre' => 'hora', 'cierra' => 'hora']],
+            'calle' => 'texto',
+            'esquina' => 'opcional',
+            'barrio' => 'texto',
+            'mapa_url' => 'opcional',
+            'folleto' => 'imagen',
+            'folleto_texto' => 'texto',
+            'nota_a_mano' => 'opcional',
+            'antetitulo' => 'texto',
+            'extras' => ['lista' => [1, 4], 'de' => ['icono' => 'icono', 'titulo' => 'texto', 'texto' => 'texto']],
+        ],
+        'portada_feria' => [
+            'titulo' => 'texto',
+            'bajada' => 'texto',
+        ],
+        'portada_sin_feria' => [
+            'etiqueta' => 'opcional',
+            'titulo' => 'texto',
+            'bajada' => 'texto',
+            'datos' => ['lista' => [2, 2], 'de' => ['icono' => 'icono', 'principal' => 'texto', 'secundario' => 'texto']],
+            'polaroids' => ['lista' => [3, 3], 'de' => ['foto' => 'imagen', 'texto' => 'texto']],
+            'aviso_feria' => 'texto',
+            'aviso_feria_bajada' => 'texto',
+        ],
+        'creaciones' => [
+            'intro' => 'texto',
+            'categorias' => ['lista' => [1, null], 'de' => ['nombre' => 'texto', 'texto' => 'texto', 'foto' => 'imagen']],
+            'mas_antetitulo' => 'texto',
+            'mas_texto' => 'texto',
+            'mas_boton' => 'texto',
+        ],
+        'cuadro_contacto' => [
+            'antetitulo_feria' => 'texto',
+            'antetitulo_sin_feria' => 'texto',
+        ],
+    ];
+
+    /** @return array<string, string> mensaje por campo con error ("feria.extras.0.titulo" => "Obligatorio."); vacío si es válido */
+    public static function errores(array $documento): array
+    {
+        $errores = self::validarCampos(self::ESQUEMA, $documento, '');
+
+        // Las derivaciones de la Feria cuentan con días ordenados y horarios coherentes
+        $dias = $documento['feria']['dias'] ?? [];
+        foreach (is_array($dias) ? $dias : [] as $i => $dia) {
+            $ruta = "feria.dias.{$i}";
+            if (isset($errores["{$ruta}.fecha"]) || isset($errores['feria.dias'])) {
+                continue;
+            }
+            if ($i > 0 && !isset($errores['feria.dias.' . ($i - 1) . '.fecha']) && $dia['fecha'] <= $dias[$i - 1]['fecha']) {
+                $errores["{$ruta}.fecha"] = 'Tiene que ser posterior al día anterior.';
+            }
+            if (!isset($errores["{$ruta}.abre"]) && !isset($errores["{$ruta}.cierra"]) && $dia['cierra'] <= $dia['abre']) {
+                $errores["{$ruta}.cierra"] = 'Tiene que ser posterior a la apertura.';
+            }
+        }
+
+        return $errores;
+    }
+
+    private static function validarCampos(array $campos, array $valores, string $prefijo): array
+    {
+        $errores = [];
+        foreach ($campos as $nombre => $regla) {
+            $errores += self::validar($regla, $valores[$nombre] ?? null, $prefijo . $nombre);
+        }
+
+        return $errores;
+    }
+
+    private static function validar(string|array $regla, mixed $valor, string $ruta): array
+    {
+        if (is_string($regla)) {
+            $error = self::errorDeValor($regla, $valor);
+
+            return $error === null ? [] : [$ruta => $error];
+        }
+
+        if (!isset($regla['lista'])) {
+            return self::validarCampos($regla, is_array($valor) ? $valor : [], "{$ruta}.");
+        }
+
+        return self::validarLista($regla['lista'], $regla['de'], $valor, $ruta);
+    }
+
+    private static function validarLista(array $cantidad, array $campos, mixed $valor, string $ruta): array
+    {
+        $elementos = is_array($valor) && array_is_list($valor) ? $valor : [];
+        [$minimo, $maximo] = $cantidad;
+
+        if (count($elementos) < $minimo || ($maximo !== null && count($elementos) > $maximo)) {
+            return [$ruta => match (true) {
+                $minimo === $maximo => "Tiene que haber exactamente {$minimo}.",
+                $maximo === null => "Tiene que haber al menos {$minimo}.",
+                default => "Tiene que haber entre {$minimo} y {$maximo}.",
+            }];
+        }
+
+        $errores = [];
+        foreach ($elementos as $i => $elemento) {
+            $errores += self::validarCampos($campos, is_array($elemento) ? $elemento : [], "{$ruta}.{$i}.");
+        }
+
+        return $errores;
+    }
+
+    private static function errorDeValor(string $tipo, mixed $valor): ?string
+    {
+        if ($valor !== null && !is_string($valor)) {
+            return 'Tiene que ser texto.';
+        }
+        $texto = trim($valor ?? '');
+
+        if ($tipo === 'opcional') {
+            return null;
+        }
+        if ($texto === '') {
+            return 'Obligatorio.';
+        }
+
+        return match ($tipo) {
+            'icono' => in_array($texto, self::ICONOS, true) ? null : 'Ícono desconocido.',
+            'modo' => in_array($texto, self::MODOS, true) ? null : 'Modo desconocido.',
+            'fecha' => self::esFormato('Y-m-d', $texto) ? null : 'Fecha inválida (AAAA-MM-DD).',
+            'hora' => self::esFormato('H:i', $texto) ? null : 'Hora inválida (HH:MM).',
+            default => null,
+        };
+    }
+
+    private static function esFormato(string $formato, string $texto): bool
+    {
+        $fecha = \DateTimeImmutable::createFromFormat("!{$formato}", $texto);
+
+        return $fecha !== false && $fecha->format($formato) === $texto;
+    }
+}

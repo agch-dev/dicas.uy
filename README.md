@@ -30,6 +30,15 @@ docker compose exec -T db mariadb -uroot -proot < docker/db/test.sql
 
 Cambios de base de datos: agregar `app/migrations/NNN_descripcion.sql` y correr `migrate.php`. En producción se aplican solos al final del deploy.
 
+### Contenido de la landing
+
+Se guarda en la tabla `landing_contenido` y se publica en `app/var/landing.php` (snapshot que lee la landing; si falta, se regenera solo). La primera vez se carga desde el `contenido.php` de `dicas-landing`, que además baja las imágenes de dicas.uy a `public/uploads/landing/`:
+
+```sh
+gh api 'repos/agch-dev/dicas-landing/contents/contenido.php' --jq .content | base64 -d > contenido.php
+docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
+```
+
 ## Estructura
 
 ```
@@ -41,6 +50,7 @@ app/               → todo lo del servidor; en el hosting se sube dentro de la 
   templates/       → Twig (layouts/sitio.twig + sitio/ = menú, arpillera y pie del sitio público;
                      components/ = piezas reutilizables; iconos/ = SVG de Tabler para icono())
   migrations/      → SQL versionado
+  var/             → archivos que genera la app (snapshot de la landing; no van a git)
 resources/css/     → entrada de Tailwind (tokens de colores y tipografía en @theme)
 tests/             → PHPUnit, contra MariaDB
 ```

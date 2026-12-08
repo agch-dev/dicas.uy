@@ -1,6 +1,7 @@
 /app/vendor/
 /app/config.php
 /app/cache/
+/app/var/
 /public/assets/app.css
 /public/uploads/*
 !/public/uploads/.htaccess
