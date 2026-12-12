@@ -7,6 +7,7 @@ namespace Tests\Landing;
 use App\Catalogo;
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
+use App\Landing\SobreMisCreaciones;
 use App\Landing\TextosDelCatalogo;
 use Tests\BaseDeDatosTestCase;
 
@@ -161,21 +162,40 @@ final class ContenidoTest extends BaseDeDatosTestCase
         $catalogo = $this->contenido()->documento()['catalogo'];
 
         $this->assertSame(TextosDelCatalogo::POR_DEFECTO['whatsapp_sin_stock'], $catalogo['whatsapp_sin_stock']);
-        $this->assertSame(DocumentoDePrueba::valido()['catalogo']['sobre'], $catalogo['sobre']);
+        $this->assertSame(DocumentoDePrueba::valido()['catalogo']['whatsapp_creacion'], $catalogo['whatsapp_creacion']);
+    }
+
+    public function testElTextoQueEstabaEnElCatalogoPasaASobreMisCreaciones(): void
+    {
+        $viejo = DocumentoDePrueba::valido();
+        unset($viejo['sobre']);
+        $viejo['catalogo']['sobre'] = 'Hechas a mano en Malvín.';
+        $this->guardarSinValidar($viejo);
+        $esperado = ['texto' => 'Hechas a mano en Malvín.'] + SobreMisCreaciones::POR_DEFECTO;
+
+        // Del snapshot, de la base y con el snapshot regenerado
+        $this->assertEquals($esperado, $this->contenido()->documento()['sobre']);
+        $this->assertArrayNotHasKey('sobre', $this->contenido()->documento()['catalogo']);
+        $this->assertEquals($esperado, $this->contenido()->deLaBase()['sobre']);
+        $this->contenido()->regenerar();
+        $this->assertEquals($esperado, (require $this->snapshot)['sobre']);
+        // Y se puede volver a guardar tal cual
+        $this->contenido()->guardar($this->contenido()->deLaBase());
     }
 
     public function testLaCargaInicialPuedeDejarVacioElTextoQueCargaElSeed(): void
     {
         $documento = DocumentoDePrueba::valido();
+        $documento['sobre'] = SobreMisCreaciones::POR_DEFECTO;
         $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
 
-        $this->contenido()->guardar($documento, vacios: ['catalogo.sobre']);
+        $this->contenido()->guardar($documento, vacios: ['sobre.texto']);
         $this->assertSame(self::publicado($documento), require $this->snapshot);
 
         // Solo ese, y solo vacío
         $documento['catalogo']['entrega'] = '';
         try {
-            $this->contenido()->guardar($documento, vacios: ['catalogo.sobre']);
+            $this->contenido()->guardar($documento, vacios: ['sobre.texto']);
             $this->fail('Tendría que haber rechazado el documento');
         } catch (DocumentoInvalido $e) {
             $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], $e->errores);

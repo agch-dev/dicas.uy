@@ -25,7 +25,6 @@ final class CatalogoController
     {
         return $this->view->render($response, 'catalogo/index.twig', [
             'categorias' => $this->catalogo->categorias(),
-            'textos' => $this->contenido->textosDelCatalogo(),
         ] + $this->menu());
     }
 
@@ -74,6 +73,7 @@ final class CatalogoController
             'whatsapp' => $this->sitio->whatsappUrl(TextosDelCatalogo::mensaje($textos, $creacion, $link)),
             'textos' => $textos,
             'hay_preguntas' => $this->contenido->preguntas() !== [],
+            'sobre' => $this->contenido->sobre(),
         ] + $this->menu());
     }
 

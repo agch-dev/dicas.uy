@@ -94,13 +94,16 @@ final class ValidacionTest extends TestCase
         $this->assertSame([], Validacion::errores($documento));
     }
 
-    public function testLosTextosDelCatalogoSonObligatorios(): void
+    public function testLosTextosDeSobreYDelCatalogoSonObligatorios(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo'] = ['sobre' => ' ', 'entrega' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
+        $documento['sobre'] = ['antetitulo' => '', 'titulo' => '', 'texto' => ' '];
+        $documento['catalogo'] = ['entrega' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
 
         $this->assertSame([
-            'catalogo.sobre' => 'Obligatorio.',
+            'sobre.antetitulo' => 'Obligatorio.',
+            'sobre.titulo' => 'Obligatorio.',
+            'sobre.texto' => 'Obligatorio.',
             'catalogo.entrega' => 'Obligatorio.',
             'catalogo.whatsapp_creacion' => 'Obligatorio.',
             'catalogo.whatsapp_sin_stock' => 'Obligatorio.',
@@ -146,10 +149,10 @@ final class ValidacionTest extends TestCase
     public function testSePuedenPedirComoOpcionalesAlgunosCamposPorSuRuta(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo']['sobre'] = '';
+        $documento['sobre']['texto'] = '';
         $documento['catalogo']['entrega'] = '';
 
-        $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], Validacion::errores($documento, opcionales: ['catalogo.sobre']));
+        $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], Validacion::errores($documento, opcionales: ['sobre.texto']));
     }
 
     public function testCadaTarjetaDeCreacionesTieneUnaCategoria(): void

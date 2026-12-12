@@ -1,7 +1,7 @@
 {# Feria (solo con Feria): horarios de cada día, «Dónde» y extras #}
-<section id="feria" class="{{ panel }} mt-7 px-5 py-8 lg:mt-10 lg:p-14">
-  <p class="mb-2 font-mano text-[26px] leading-[1.2] text-acento lg:mb-3.5 lg:text-[32px]">{{ contenido.feria.antetitulo }}</p>
-  <h2 class="text-[34px] leading-[1.06] tracking-[-1px] lg:text-[clamp(40px,3.9vw,56px)]">{{ feria.tituloConAnio }}</h2>
+<section id="feria" class="{{ panel }}">
+  <p class="{{ antetitulo_panel }}">{{ contenido.feria.antetitulo }}</p>
+  <h2 class="{{ titulo_panel }}">{{ feria.tituloConAnio }}</h2>
 
   <div class="mt-7 grid gap-5 lg:mt-12 lg:grid-cols-12 lg:gap-x-6">
     <div class="lg:col-span-7">

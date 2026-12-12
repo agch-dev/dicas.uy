@@ -80,4 +80,4 @@ try {
 }
 
 echo "Contenido guardado y snapshot publicado en app/var/landing.php\n";
-echo "Faltan «Sobre nuestras creaciones» y «Cómo comprar»: hasta que se carguen, /catalogo no los muestra.\n";
+echo "Falta el texto de «Sobre mis creaciones»: hasta que se cargue, la landing no muestra la sección.\n";

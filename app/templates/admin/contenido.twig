@@ -116,6 +116,7 @@
   { id: 'feria', texto: 'Feria', clave: 'feria' },
   { id: 'portada-feria', texto: 'Portada con Feria', clave: 'portada_feria' },
   { id: 'portada-sin-feria', texto: 'Portada sin Feria', clave: 'portada_sin_feria' },
+  { id: 'sobre', texto: 'Sobre mis creaciones', clave: 'sobre' },
   { id: 'creaciones', texto: 'Creaciones', clave: 'creaciones' },
   { id: 'contacto', texto: 'Cuadro de contacto', clave: 'cuadro_contacto' },
   { id: 'preguntas', texto: 'Preguntas frecuentes', clave: 'preguntas' },
@@ -246,6 +247,13 @@
         {{ f.texto('portada_sin_feria.aviso_feria_bajada', 'Bajada del aviso', p.aviso_feria_bajada, errores) }}
       {{ f.tarjeta_cierra() }}
 
+      {% set s = d.sobre %}
+      {{ f.tarjeta_abre('sobre', 'Sobre mis creaciones', 'El panel de la landing debajo de la portada. El detalle de cada Creación tiene un link a él.', con_errores['sobre']) }}
+        {{ f.texto('sobre.antetitulo', 'Antetítulo', s.antetitulo, errores) }}
+        {{ f.texto('sobre.titulo', 'Título', s.titulo, errores) }}
+        {{ f.texto('sobre.texto', 'Texto (una línea en blanco separa párrafos)', s.texto, errores, 'textarea', 6) }}
+      {{ f.tarjeta_cierra() }}
+
       {% set c = d.creaciones %}
       {{ f.tarjeta_abre('creaciones', 'Creaciones', null, con_errores['creaciones']) }}
         {{ f.texto('creaciones.intro', 'Intro', c.intro, errores, 'textarea') }}
@@ -289,8 +297,7 @@
 
       {# Un aviso también abre la tarjeta: si no, no se ve #}
       {% set c = d.catalogo %}
-      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos de /catalogo y del detalle de cada Creación. Una línea en blanco separa párrafos.', con_errores['catalogo'] or avisos|length > 0) }}
-        {{ f.texto('catalogo.sobre', 'Sobre nuestras creaciones', c.sobre, errores, 'textarea', 5) }}
+      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos del detalle de cada Creación.', con_errores['catalogo'] or avisos|length > 0) }}
         {{ f.texto('catalogo.entrega', 'Entrega (debajo del botón de WhatsApp)', c.entrega, errores) }}
         <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}" data-marcadores="{{ marcadores|json_encode }}">
           <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>

@@ -22,13 +22,14 @@ final class Formulario
 
     /**
      * El documento del que parte el formulario cuando todavía no hay contenido: todo vacío, cada lista con su mínimo
-     * de filas vacías, sin Feria y con los textos del Catálogo por defecto. Las tarjetas de Creaciones empiezan sin
-     * ninguna: cada una elige una Categoría del Catálogo, que puede no tener todavía.
+     * de filas vacías, sin Feria y con «Sobre mis creaciones» y los textos del Catálogo por defecto. Las tarjetas
+     * de Creaciones empiezan sin ninguna: cada una elige una Categoría del Catálogo, que puede no tener todavía.
      */
     public static function vacio(): array
     {
         $documento = self::conMinimos(Validacion::ESQUEMA, self::campos(Validacion::ESQUEMA, []));
         $documento['modo'] = Validacion::MODOS[2]; // sin feria
+        $documento['sobre'] = SobreMisCreaciones::POR_DEFECTO;
         $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
 
         return $documento;

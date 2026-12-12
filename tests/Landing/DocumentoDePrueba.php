@@ -48,6 +48,11 @@ final class DocumentoDePrueba
                 'aviso_feria' => 'La Feria vuelve en noviembre.',
                 'aviso_feria_bajada' => 'Seguime en Instagram.',
             ],
+            'sobre' => [
+                'antetitulo' => 'de mi taller a tus manos',
+                'titulo' => 'Sobre mis creaciones',
+                'texto' => "Cada pieza es única.\n\nLas fotos son representativas.",
+            ],
             'creaciones' => [
                 'intro' => 'Cada material abre una posibilidad.',
                 'categorias' => [['categoria' => 'accesorios', 'texto' => 'Collares y bolsos.']],
@@ -64,7 +69,6 @@ final class DocumentoDePrueba
                 ['pregunta' => '¿Hacen envíos?', 'respuesta' => 'A todo el país.'],
             ],
             'catalogo' => [
-                'sobre' => "Cada pieza es única.\n\nLas fotos son representativas.",
                 'entrega' => 'Retiro en Malvín o envío a todo el país',
                 'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
                 'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',

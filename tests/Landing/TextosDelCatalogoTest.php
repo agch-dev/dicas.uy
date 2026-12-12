@@ -88,7 +88,6 @@ final class TextosDelCatalogoTest extends TestCase
     public function testPorDefectoTraeLaEntregaYLasPlantillasDelTicket(): void
     {
         $this->assertSame([
-            'sobre' => '',
             'entrega' => 'Retiro en Malvín o envío a todo el país',
             'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
             'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',
