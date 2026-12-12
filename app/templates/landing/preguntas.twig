@@ -1,0 +1,23 @@
+{# Preguntas frecuentes: cada una se abre y se cierra sola (<details>, sin JS); la primera empieza abierta #}
+<section id="preguntas" class="{{ panel }} mt-5 flex flex-col gap-6 p-7 lg:mt-8 lg:flex-row lg:gap-[clamp(40px,5.5vw,80px)] lg:p-14">
+  <div class="lg:w-[36%] lg:shrink-0">
+    <p class="mb-2.5 font-mano text-[26px] leading-[1.2] text-acento lg:text-[30px]">¿tenés dudas?</p>
+    <h2 class="text-[34px] leading-[1.1] tracking-[-0.8px] lg:max-w-[7em] lg:text-[44px]">Preguntas frecuentes</h2>
+  </div>
+  <div class="min-w-0 flex-1 border-t border-linea">
+    {% for p in contenido.preguntas %}
+      <details class="group border-b border-linea"{% if loop.first %} open{% endif %}>
+        <summary class="flex cursor-pointer list-none items-center gap-4 py-[18px] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-acento lg:py-[22px] [&::-webkit-details-marker]:hidden">
+          <h3 class="min-w-0 flex-1 text-[19px] leading-[1.25] wrap-anywhere lg:text-[22px]">{{ p.pregunta }}</h3>
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-full shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-tinta)_20%,transparent)] group-open:bg-acento group-open:text-white group-open:shadow-none [&_.icono]:size-4" aria-hidden="true">
+            <span class="group-open:hidden">{{ icono('plus') }}</span>
+            <span class="hidden group-open:block">{{ icono('minus') }}</span>
+          </span>
+        </summary>
+        <div class="-mt-1 flex flex-col gap-3 pr-12 pb-[22px] text-[16px] leading-[1.6] wrap-anywhere text-tinta-suave lg:-mt-2 lg:pb-[26px] lg:text-[17px]">
+          {% for parrafo in p.respuesta|parrafos %}<p>{{ parrafo|nl2br }}</p>{% endfor %}
+        </div>
+      </details>
+    {% endfor %}
+  </div>
+</section>

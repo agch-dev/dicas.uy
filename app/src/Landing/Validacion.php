@@ -77,9 +77,9 @@ final class Validacion
             'antetitulo_feria' => 'texto',
             'antetitulo_sin_feria' => 'texto',
         ],
+        'preguntas' => ['lista' => [0, null], 'de' => ['pregunta' => 'texto', 'respuesta' => 'texto']],
         'catalogo' => [
             'sobre' => 'texto',
-            'como_comprar' => 'texto',
             'entrega' => 'texto',
             'whatsapp_creacion' => 'plantilla',
             'whatsapp_sin_stock' => 'plantilla',

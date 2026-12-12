@@ -121,6 +121,37 @@ final class ContenidoTest extends BaseDeDatosTestCase
         $this->assertSame(TextosDelCatalogo::POR_DEFECTO, $this->contenido()->documento()['catalogo']);
     }
 
+    public function testElComoComprarDeUnDocumentoViejoPasaASerLaPrimeraPregunta(): void
+    {
+        $viejo = DocumentoDePrueba::valido();
+        unset($viejo['preguntas']);
+        $viejo['catalogo']['como_comprar'] = 'Escribime por WhatsApp.';
+        $this->guardarSinValidar($viejo);
+
+        $documento = $this->contenido()->documento();
+
+        $this->assertSame([['pregunta' => '¿Cómo compro una creación?', 'respuesta' => 'Escribime por WhatsApp.']], $documento['preguntas']);
+        $this->assertSame(DocumentoDePrueba::valido()['catalogo'], $documento['catalogo']);
+    }
+
+    public function testSinPreguntasNiComoComprarNoHayPreguntas(): void
+    {
+        $viejo = DocumentoDePrueba::valido();
+        unset($viejo['preguntas']);
+        $this->guardarSinValidar($viejo);
+        $this->assertSame([], $this->contenido()->preguntas());
+    }
+
+    public function testSacarTodasLasPreguntasNoTraeDeVueltaElComoComprar(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['preguntas'] = [];
+        $documento['catalogo']['como_comprar'] = 'Escribime por WhatsApp.';
+        $this->guardarSinValidar($documento);
+
+        $this->assertSame([], $this->contenido()->preguntas());
+    }
+
     public function testLosTextosDelCatalogoQueFaltanTomanSuValorPorDefecto(): void
     {
         $documento = DocumentoDePrueba::valido();
@@ -133,18 +164,18 @@ final class ContenidoTest extends BaseDeDatosTestCase
         $this->assertSame(DocumentoDePrueba::valido()['catalogo']['sobre'], $catalogo['sobre']);
     }
 
-    public function testLaCargaInicialPuedeDejarVaciosLosTextosQueCargaElSeed(): void
+    public function testLaCargaInicialPuedeDejarVacioElTextoQueCargaElSeed(): void
     {
         $documento = DocumentoDePrueba::valido();
         $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
 
-        $this->contenido()->guardar($documento, vacios: ['catalogo.sobre', 'catalogo.como_comprar']);
+        $this->contenido()->guardar($documento, vacios: ['catalogo.sobre']);
         $this->assertSame(self::publicado($documento), require $this->snapshot);
 
-        // Solo esos, y solo vacíos
+        // Solo ese, y solo vacío
         $documento['catalogo']['entrega'] = '';
         try {
-            $this->contenido()->guardar($documento, vacios: ['catalogo.sobre', 'catalogo.como_comprar']);
+            $this->contenido()->guardar($documento, vacios: ['catalogo.sobre']);
             $this->fail('Tendría que haber rechazado el documento');
         } catch (DocumentoInvalido $e) {
             $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], $e->errores);

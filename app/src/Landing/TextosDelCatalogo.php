@@ -7,8 +7,8 @@ namespace App\Landing;
 use App\Vistas;
 
 /**
- * La sección `catalogo` del documento de contenido: «Sobre nuestras creaciones», «Cómo comprar», el texto de entrega
- * y las plantillas del mensaje de WhatsApp de cada Creación. Son texto plano: una línea en blanco separa párrafos.
+ * La sección `catalogo` del documento de contenido: «Sobre nuestras creaciones», el texto de entrega y las
+ * plantillas del mensaje de WhatsApp de cada Creación. Son texto plano: una línea en blanco separa párrafos.
  */
 final class TextosDelCatalogo
 {
@@ -19,12 +19,11 @@ final class TextosDelCatalogo
     private const PLANTILLAS = ['sin_stock' => 'whatsapp_sin_stock'];
 
     /**
-     * Para un documento guardado antes de que existiera la sección. «Sobre nuestras creaciones» y «Cómo comprar»
-     * quedan vacíos hasta que los cargue la carga inicial de los textos web o el admin: mientras tanto no se muestran.
+     * Para un documento guardado antes de que existiera la sección. «Sobre nuestras creaciones» queda vacío hasta
+     * que lo cargue la carga inicial de los textos web o el admin: mientras tanto no se muestra.
      */
     public const POR_DEFECTO = [
         'sobre' => '',
-        'como_comprar' => '',
         'entrega' => 'Retiro en Malvín o envío a todo el país',
         'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
         'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',
@@ -66,12 +65,6 @@ final class TextosDelCatalogo
         preg_match_all('/\{([^{}\s]+)\}/u', $plantilla, $encontrados);
 
         return array_values(array_unique(array_diff($encontrados[1], self::MARCADORES)));
-    }
-
-    /** El bloque del pie de /catalogo y sus links desde el detalle se muestran solo con los dos textos */
-    public static function completos(array $textos): bool
-    {
-        return trim($textos['sobre'] ?? '') !== '' && trim($textos['como_comprar'] ?? '') !== '';
     }
 
     /** @return list<string> los párrafos del texto (los separa una línea en blanco), sin los vacíos */

@@ -245,6 +245,8 @@
     background:
       linear-gradient(var(--velo-dorado), var(--velo-dorado)),
       var(--arpillera);
+    /* Anclada arriba: al abrir una Pregunta frecuente la sección crece hacia abajo sin mover la trama */
+    background-position: center top;
   }
 }
 

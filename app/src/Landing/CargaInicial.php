@@ -14,8 +14,8 @@ final class CargaInicial
 {
     private const FOTOS_URL = 'https://dicas.uy';
 
-    /** «Sobre nuestras creaciones» y «Cómo comprar» no están en contenido.php: los carga después la de los textos web */
-    public const VACIOS = ['catalogo.sobre', 'catalogo.como_comprar'];
+    /** «Sobre nuestras creaciones» no está en contenido.php: lo carga después la de los textos web */
+    public const VACIOS = ['catalogo.sobre'];
 
     /**
      * "/fotos/ban_acc.jpg" → "https://dicas.uy/fotos/ban_acc.jpg". Solo acepta rutas de /fotos/,
@@ -97,6 +97,7 @@ final class CargaInicial
                 'antetitulo_feria' => $viejo['cuadro_contacto']['antetitulo_feria'],
                 'antetitulo_sin_feria' => $viejo['cuadro_contacto']['antetitulo_sin_feria'],
             ],
+            'preguntas' => [],
             'catalogo' => TextosDelCatalogo::POR_DEFECTO,
         ];
     }

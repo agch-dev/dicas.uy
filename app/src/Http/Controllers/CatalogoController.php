@@ -25,7 +25,8 @@ final class CatalogoController
     {
         return $this->view->render($response, 'catalogo/index.twig', [
             'categorias' => $this->catalogo->categorias(),
-        ] + $this->textos() + $this->menu());
+            'textos' => $this->contenido->textosDelCatalogo(),
+        ] + $this->menu());
     }
 
     /**
@@ -64,14 +65,16 @@ final class CatalogoController
             throw new HttpNotFoundException($request);
         }
 
-        $textos = $this->textos();
+        $textos = $this->contenido->textosDelCatalogo();
         $link = $this->sitio->urlDeCreacion($request, $creacion['slug']);
 
         return $this->view->render($response, 'catalogo/creacion.twig', [
             'creacion' => $creacion,
             'parecidas' => $this->catalogo->parecidas($creacion),
-            'whatsapp' => $this->sitio->whatsappUrl(TextosDelCatalogo::mensaje($textos['textos'], $creacion, $link)),
-        ] + $textos + $this->menu());
+            'whatsapp' => $this->sitio->whatsappUrl(TextosDelCatalogo::mensaje($textos, $creacion, $link)),
+            'textos' => $textos,
+            'hay_preguntas' => $this->contenido->preguntas() !== [],
+        ] + $this->menu());
     }
 
     /** El link a la Feria del menú («Feria 2026»), como en la landing (Feria::menuHoy) */
@@ -83,16 +86,5 @@ final class CatalogoController
             return ['menu_feria' => null];
         }
         return ['menu_feria' => (new Feria($documento['feria'], $this->sitio))->menuHoy($documento['modo'], new \DateTimeImmutable())];
-    }
-
-    /**
-     * Los textos del Catálogo (`textos`) y si están `textos_completos`: sin «Sobre nuestras creaciones»
-     * y «Cómo comprar» no se muestran ni el bloque del pie ni los links del detalle.
-     */
-    private function textos(): array
-    {
-        $textos = $this->contenido->textosDelCatalogo();
-
-        return ['textos' => $textos, 'textos_completos' => TextosDelCatalogo::completos($textos)];
     }
 }

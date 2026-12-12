@@ -79,3 +79,7 @@ Another artisan who sells alongside DICAS at a specific Feria. Belongs to that F
 
 **Sorteo**:
 A raffle among people who attend a Feria.
+
+**Pregunta frecuente**:
+A question with its answer, shown on the Landing. The maker writes as many as needed and chooses their order.
+_Avoid_: FAQ, Cómo comprar

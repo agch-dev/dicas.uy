@@ -94,18 +94,29 @@ final class ValidacionTest extends TestCase
         $this->assertSame([], Validacion::errores($documento));
     }
 
-    public function testLosCincoTextosDelCatalogoSonObligatorios(): void
+    public function testLosTextosDelCatalogoSonObligatorios(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo'] = ['sobre' => ' ', 'como_comprar' => '', 'entrega' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
+        $documento['catalogo'] = ['sobre' => ' ', 'entrega' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
 
         $this->assertSame([
             'catalogo.sobre' => 'Obligatorio.',
-            'catalogo.como_comprar' => 'Obligatorio.',
             'catalogo.entrega' => 'Obligatorio.',
             'catalogo.whatsapp_creacion' => 'Obligatorio.',
             'catalogo.whatsapp_sin_stock' => 'Obligatorio.',
         ], Validacion::errores($documento));
+    }
+
+    public function testPuedeHaberCualquierCantidadDePreguntasPeroCompletas(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        foreach ([0, 1, 40] as $cantidad) {
+            $documento['preguntas'] = array_fill(0, $cantidad, ['pregunta' => '¿Hacen envíos?', 'respuesta' => 'Sí.']);
+            $this->assertSame([], Validacion::errores($documento));
+        }
+
+        $documento['preguntas'] = [['pregunta' => '¿Hacen envíos?', 'respuesta' => " \n"], ['pregunta' => '', 'respuesta' => 'Sí.']];
+        $this->assertSame(['preguntas.0.respuesta' => 'Obligatorio.', 'preguntas.1.pregunta' => 'Obligatorio.'], Validacion::errores($documento));
     }
 
     public function testUnaPlantillaConUnMarcadorQueNoExisteEsUnAvisoNoUnError(): void

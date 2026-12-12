@@ -85,20 +85,10 @@ final class TextosDelCatalogoTest extends TestCase
         $this->assertSame([], TextosDelCatalogo::marcadoresDesconocidos('Llaves sueltas { } y {} no son marcadores'));
     }
 
-    public function testLosTextosEstanCompletosSiTienenSobreYComoComprar(): void
-    {
-        $completos = ['sobre' => 'Hechas a mano.', 'como_comprar' => 'Por WhatsApp.'] + TextosDelCatalogo::POR_DEFECTO;
-
-        $this->assertTrue(TextosDelCatalogo::completos($completos));
-        $this->assertFalse(TextosDelCatalogo::completos(TextosDelCatalogo::POR_DEFECTO));
-        $this->assertFalse(TextosDelCatalogo::completos(['como_comprar' => "  \n "] + $completos));
-    }
-
     public function testPorDefectoTraeLaEntregaYLasPlantillasDelTicket(): void
     {
         $this->assertSame([
             'sobre' => '',
-            'como_comprar' => '',
             'entrega' => 'Retiro en Malvín o envío a todo el país',
             'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
             'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',

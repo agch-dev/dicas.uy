@@ -118,6 +118,7 @@
   { id: 'portada-sin-feria', texto: 'Portada sin Feria', clave: 'portada_sin_feria' },
   { id: 'creaciones', texto: 'Creaciones', clave: 'creaciones' },
   { id: 'contacto', texto: 'Cuadro de contacto', clave: 'cuadro_contacto' },
+  { id: 'preguntas', texto: 'Preguntas frecuentes', clave: 'preguntas' },
   { id: 'sitio', texto: 'Sitio (compartir)', clave: 'sitio' },
   { id: 'catalogo', texto: 'Catálogo', clave: 'catalogo' },
 ] %}
@@ -270,6 +271,17 @@
         {{ f.texto('cuadro_contacto.antetitulo_sin_feria', 'Antetítulo sin Feria', d.cuadro_contacto.antetitulo_sin_feria, errores) }}
       {{ f.tarjeta_cierra() }}
 
+      {{ f.tarjeta_abre('preguntas', 'Preguntas frecuentes', 'Al final de la landing, en este orden. Sin ninguna, la sección no se muestra.', con_errores['preguntas']) }}
+        <p class="campo-ayuda">En las respuestas, una línea en blanco separa párrafos.</p>
+        <div class="flex flex-col gap-1.5" data-lista>
+          {% for i, pregunta in d.preguntas %}
+            {{ f.pregunta('preguntas.' ~ i, pregunta, errores) }}
+          {% endfor %}
+          <template>{{ f.pregunta('preguntas.__i__', { pregunta: '', respuesta: '' }, {}) }}</template>
+          <button type="button" class="agregar" data-agregar>+ Agregar pregunta</button>
+        </div>
+      {{ f.tarjeta_cierra() }}
+
       {{ f.tarjeta_abre('sitio', 'Sitio (compartir)', 'Lo que se ve al compartir dicas.uy en WhatsApp o redes.', con_errores['sitio']) }}
         {{ f.texto('sitio.descripcion', 'Descripción', d.sitio.descripcion, errores, 'textarea') }}
         {{ f.imagen('sitio.foto_compartir', 'Foto para compartir', d.sitio.foto_compartir, errores, 'apaisada') }}
@@ -279,7 +291,6 @@
       {% set c = d.catalogo %}
       {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos de /catalogo y del detalle de cada Creación. Una línea en blanco separa párrafos.', con_errores['catalogo'] or avisos|length > 0) }}
         {{ f.texto('catalogo.sobre', 'Sobre nuestras creaciones', c.sobre, errores, 'textarea', 5) }}
-        {{ f.texto('catalogo.como_comprar', 'Cómo comprar', c.como_comprar, errores, 'textarea', 5) }}
         {{ f.texto('catalogo.entrega', 'Entrega (debajo del botón de WhatsApp)', c.entrega, errores) }}
         <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}" data-marcadores="{{ marcadores|json_encode }}">
           <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>
@@ -324,6 +335,18 @@
     {{ _self.quitar() }}
   </div>
   {{ _self.errores_de_fila(ruta, ['icono', 'titulo', 'texto'], errores) }}
+{% endmacro %}
+
+{# Una Pregunta frecuente: se arrastra y tiene la pregunta y, debajo, su respuesta, cada una con su error #}
+{% macro pregunta(ruta, pregunta, errores) %}
+  <div class="fila-lista flex-nowrap items-start" data-fila>
+    {{ _self.agarre() }}
+    <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+      {{ _self.texto(ruta ~ '.pregunta', 'Pregunta', pregunta.pregunta, errores) }}
+      {{ _self.texto(ruta ~ '.respuesta', 'Respuesta', pregunta.respuesta, errores, 'textarea', 4) }}
+    </div>
+    {{ _self.quitar() }}
+  </div>
 {% endmacro %}
 
 {#

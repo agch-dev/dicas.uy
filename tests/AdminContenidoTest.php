@@ -83,19 +83,19 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/admin/contenido');
 
         preg_match_all('#<a href="\#([a-z-]+)" class="indice-item[^"]*"[^>]*>([^<]+)</a>#', $html, $m);
-        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Creaciones', 'Cuadro de contacto', 'Sitio (compartir)', 'Catálogo'], $m[2]);
+        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Creaciones', 'Cuadro de contacto', 'Preguntas frecuentes', 'Sitio (compartir)', 'Catálogo'], $m[2]);
         foreach ($m[1] as $id) {
             $this->assertMatchesRegularExpression('#<details id="' . $id . '" class="tarjeta-plegable"#', $html);
         }
     }
 
-    public function testLaTarjetaCatalogoTieneLosCincoTextos(): void
+    public function testLaTarjetaCatalogoTieneSusTextos(): void
     {
         [, $html] = $this->get('/admin/contenido');
 
         $catalogo = DocumentoDePrueba::valido()['catalogo'];
         $this->assertMatchesRegularExpression('#<textarea id="catalogo-sobre" name="catalogo\[sobre\]"[^>]*>' . preg_quote(htmlspecialchars($catalogo['sobre']), '#') . '</textarea>#', $html);
-        $this->assertMatchesRegularExpression('#<textarea id="catalogo-como_comprar" name="catalogo\[como_comprar\]"#', $html);
+        $this->assertStringNotContainsString('como_comprar', $html);
         $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $html);
         $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_creacion" name="catalogo\[whatsapp_creacion\]"#', $html);
         $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_sin_stock" name="catalogo\[whatsapp_sin_stock\]"#', $html);
@@ -136,17 +136,15 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertMatchesRegularExpression('#<details id="catalogo" class="tarjeta-plegable" open#', $html);
     }
 
-    public function testSobreYComoComprarSonObligatorios(): void
+    public function testSobreEsObligatorio(): void
     {
         $post = DocumentoDePrueba::valido();
-        $post['catalogo']['sobre'] = '';
-        $post['catalogo']['como_comprar'] = " \r\n";
+        $post['catalogo']['sobre'] = " \r\n";
 
         [$status, $html] = $this->post($post);
 
         $this->assertSame(422, $status);
         $this->assertStringContainsString('<p id="catalogo-sobre-error" class="campo-error">Obligatorio.</p>', $html);
-        $this->assertStringContainsString('<p id="catalogo-como_comprar-error" class="campo-error">Obligatorio.</p>', $html);
         $this->assertMatchesRegularExpression('#<details id="catalogo" class="tarjeta-plegable" open#', $html);
     }
 
@@ -163,19 +161,50 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $formulario);
         $this->assertSame(422, $status);
         $this->assertStringContainsString('<p id="catalogo-sobre-error" class="campo-error">Obligatorio.</p>', $html);
-        $this->assertStringContainsString('<p id="catalogo-como_comprar-error" class="campo-error">Obligatorio.</p>', $html);
     }
 
-    public function testEditarComoComprarCambiaElCatalogo(): void
+    public function testLasPreguntasSeAgreganYReordenanYSePublicanEnEseOrden(): void
     {
         $post = DocumentoDePrueba::valido();
-        $post['catalogo']['como_comprar'] = "Escribime por WhatsApp.\r\n\r\nEnvíos a todo el país.";
+        // Como las manda el navegador: la nueva con su clave inventada, en el lugar donde quedó
+        $post['preguntas'] = [
+            1 => $post['preguntas'][1],
+            'n1' => ['pregunta' => '¿Cuánto demora un encargo?', 'respuesta' => "Depende.
 
-        $this->post($post);
-        [, $html] = $this->get('/catalogo');
+Escribime."],
+            0 => $post['preguntas'][0],
+        ];
 
-        $this->assertSame("Escribime por WhatsApp.\n\nEnvíos a todo el país.", (require $this->snapshot)['catalogo']['como_comprar']);
-        $this->assertMatchesRegularExpression('#<div id="como-comprar".*?<p>Escribime por WhatsApp\.</p><p>Envíos a todo el país\.</p>#s', $html);
+        [$status] = $this->post($post);
+        $preguntas = (require $this->snapshot)['preguntas'];
+
+        $this->assertSame(302, $status);
+        $this->assertSame(['¿Hacen envíos?', '¿Cuánto demora un encargo?', '¿Cómo compro una creación?'], array_column($preguntas, 'pregunta'));
+        $this->assertSame("Depende.
+
+Escribime.", $preguntas[1]['respuesta']);
+        $this->assertStringContainsString('name="preguntas[1][pregunta]" value="¿Cuánto demora un encargo?"', $this->get('/admin/contenido')[1]);
+    }
+
+    public function testSePuedenSacarTodasLasPreguntas(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        unset($post['preguntas']);
+
+        $this->assertSame(302, $this->post($post)[0]);
+        $this->assertSame([], (require $this->snapshot)['preguntas']);
+    }
+
+    public function testUnaPreguntaSinRespuestaSeMarcaEnSuCampo(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['preguntas'][1]['respuesta'] = '';
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('<p id="preguntas-1-respuesta-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertMatchesRegularExpression('#<details id="preguntas" class="tarjeta-plegable" open#', $html);
     }
 
     public function testLaVistaPreviaAbreLaLandingConYSinFeria(): void
