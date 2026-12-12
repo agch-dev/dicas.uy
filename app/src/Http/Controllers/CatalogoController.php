@@ -28,7 +28,10 @@ final class CatalogoController
         ] + $this->textos() + $this->menu());
     }
 
-    /** La lista de una Categoría o, con `subcategoria`, de una de sus Subcategorías (solo las que se ven en los chips). */
+    /**
+     * Una Categoría: sus Subcategorías o, si no tiene, sus Creaciones. Con `subcategoria`, las Creaciones de una
+     * de sus Subcategorías (solo las que se ven en la Categoría).
+     */
     public function categoria(Request $request, Response $response, array $args): Response
     {
         $categoria = $this->catalogo->categoria($args['categoria']) ?? throw new HttpNotFoundException($request);
@@ -38,11 +41,18 @@ final class CatalogoController
             $subcategoria = $subcategorias[$args['subcategoria']] ?? throw new HttpNotFoundException($request);
         }
 
+        $creaciones = $this->catalogo->creaciones($categoria['slug'], $subcategoria['slug'] ?? null);
+        if ($subcategoria === null && $categoria['subcategorias'] !== []) {
+            return $this->view->render($response, 'catalogo/subcategorias.twig', [
+                'categoria' => $categoria,
+                'cantidad' => count($creaciones),
+            ] + $this->menu());
+        }
+
         return $this->view->render($response, 'catalogo/categoria.twig', [
-            'categorias' => $this->catalogo->categorias(),
             'categoria' => $categoria,
             'subcategoria' => $subcategoria,
-            'creaciones' => $this->catalogo->creaciones($categoria['slug'], $subcategoria['slug'] ?? null),
+            'creaciones' => $creaciones,
         ] + $this->menu());
     }
 

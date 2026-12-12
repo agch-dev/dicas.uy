@@ -15,7 +15,7 @@
   {% set enCategoria = base ~ '/catalogo/' ~ principal.categoria_slug %}
 
   <div class="mx-auto box-content max-w-sitio pb-10 lg:px-(--margen) lg:pt-12 lg:pb-24">
-    {# En escritorio: Inicio › Catálogo › Categoría › Creación. En celular: Categoría › Subcategoría. #}
+    {# En escritorio: Inicio › Catálogo › Categoría › Subcategoría › Creación. En celular: Categoría › Subcategoría. #}
     <nav aria-label="Migas" class="px-4 py-3.5 text-[13px] text-tinta-suave lg:px-0 lg:pt-0 lg:pb-8 lg:text-sm">
       <ol class="flex flex-wrap items-center gap-2">
         <li class="hidden items-center gap-2 lg:flex"><a href="{{ base }}/" class="hover:underline">Inicio</a></li>
@@ -23,7 +23,7 @@
         <li class="flex items-center gap-2">{{ separadorEscritorio }}<a href="{{ enCategoria }}" class="hover:underline">{{ principal.categoria }}</a></li>
         {# Una Subcategoría oculta no sale en el Catálogo: queda solo la Categoría, como en la tarjeta #}
         {% if principal.subcategoria_slug and principal.subcategoria_visible %}
-          <li class="flex items-center gap-2 lg:hidden">
+          <li class="flex items-center gap-2">
             {{ separador }}<a href="{{ enCategoria }}/{{ principal.subcategoria_slug }}" class="hover:underline">{{ principal.subcategoria }}</a>
           </li>
         {% endif %}
