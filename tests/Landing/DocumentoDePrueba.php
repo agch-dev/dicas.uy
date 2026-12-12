@@ -59,9 +59,12 @@ final class DocumentoDePrueba
                 'antetitulo_feria' => '¿No podés venir a la feria?',
                 'antetitulo_sin_feria' => '¿No pudiste venir a la feria?',
             ],
+            'preguntas' => [
+                ['pregunta' => '¿Cómo compro una creación?', 'respuesta' => "Consultá por WhatsApp.\n\nCoordinamos el pago."],
+                ['pregunta' => '¿Hacen envíos?', 'respuesta' => 'A todo el país.'],
+            ],
             'catalogo' => [
                 'sobre' => "Cada pieza es única.\n\nLas fotos son representativas.",
-                'como_comprar' => 'Consultá por WhatsApp desde cualquier Creación.',
                 'entrega' => 'Retiro en Malvín o envío a todo el país',
                 'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
                 'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',

@@ -247,7 +247,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         );
         $this->assertCount(1, $this->nodos($html, '//*[@data-campo="descripcion-larga"]/p[1]/br'));
         $this->assertSame("Flor de 9 cm\nLargo de 40 a 48 cm", $this->nodos($html, '//*[@data-campo="medidas"]//*[@data-texto]')[0]->textContent);
-        $this->assertSame(['/catalogo#como-comprar'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
+        $this->assertSame(['/#preguntas'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
     }
 
     public function testLosCamposVaciosNoSeMuestran(): void
@@ -340,37 +340,35 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         [, $html] = $this->get('/catalogo/producto/collar');
 
-        $this->assertSame(['Retiro en Malvín <b>o</b> envío · Cómo comprar →'], $this->textos($html, '//*[@data-campo="entrega"]'));
-        $this->assertSame(['/catalogo#como-comprar'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
+        $this->assertSame(['Retiro en Malvín <b>o</b> envío · Preguntas frecuentes →'], $this->textos($html, '//*[@data-campo="entrega"]'));
+        $this->assertSame(['/#preguntas'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
         $this->assertSame(['Cada pieza es artesanal y puede variar · Sobre nuestras creaciones →'], $this->textos($html, '//*[@data-artesanal]'));
         $this->assertSame(['/catalogo#sobre'], $this->atributos($html, '//*[@data-artesanal]//a', 'href'));
     }
 
-    public function testElInicioTerminaConSobreNuestrasCreacionesYComoComprar(): void
+    public function testElInicioTerminaConSobreNuestrasCreaciones(): void
     {
         $documento = DocumentoDePrueba::valido();
         $documento['catalogo']['sobre'] = "Cada pieza es única.\nHecha a mano.\n\nLas fotos son representativas.";
-        $documento['catalogo']['como_comprar'] = 'Escribime por WhatsApp.';
         $this->contenido->guardar($documento);
 
         [, $html] = $this->get('/catalogo');
 
-        $this->assertSame(['Sobre nuestras creaciones', 'Cómo comprar'], $this->textos($html, '//*[@data-textos-catalogo]//h2'));
-        $this->assertSame(['sobre', 'como-comprar'], $this->atributos($html, '//*[@data-textos-catalogo]/*[@id]', 'id'));
+        $this->assertSame(['Sobre nuestras creaciones'], $this->textos($html, '//*[@data-textos-catalogo]//h2'));
+        $this->assertSame(['sobre'], $this->atributos($html, '//*[@data-textos-catalogo]/*[@id]', 'id'));
         // La etiqueta del ancla, como en el frame
-        $this->assertSame(['#sobre', '#como-comprar'], $this->textos($html, '//*[@data-textos-catalogo]//*[@data-ancla]'));
+        $this->assertSame(['#sobre'], $this->textos($html, '//*[@data-textos-catalogo]//*[@data-ancla]'));
         $this->assertSame(
             ['Cada pieza es única. Hecha a mano.', 'Las fotos son representativas.'],
             $this->textos($html, '//*[@id="sobre"]//p'),
         );
         $this->assertCount(1, $this->nodos($html, '//*[@id="sobre"]//p[1]/br'));
-        $this->assertSame(['Escribime por WhatsApp.'], $this->textos($html, '//*[@id="como-comprar"]//p'));
     }
 
     public function testLosTextosDelCatalogoSeMuestranEscapados(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo']['como_comprar'] = '<script>alert(1)</script> por **WhatsApp**';
+        $documento['catalogo']['sobre'] = '<script>alert(1)</script> por **WhatsApp**';
         $this->contenido->guardar($documento);
 
         [, $html] = $this->get('/catalogo');
@@ -412,14 +410,14 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
             [$this->whatsapp('¡Hola! Me interesa *Collar* (ACC-010): http://staging.example:8080/dicas/catalogo/producto/collar')],
             $this->atributos($html, '//a[@data-campo="whatsapp"]', 'href'),
         );
-        $this->assertSame(['/dicas/catalogo#como-comprar'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
+        $this->assertSame(['/dicas/#preguntas'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
     }
 
-    public function testSinSobreNiComoComprarNoHayBloqueNiLinksDesdeElDetalle(): void
+    public function testSinSobreNiPreguntasNoHayBloqueNiLinksDesdeElDetalle(): void
     {
         // Un documento de antes de los textos del Catálogo: hasta que se carguen, toma los valores por defecto
         $documento = DocumentoDePrueba::valido();
-        unset($documento['catalogo']);
+        unset($documento['catalogo'], $documento['preguntas']);
         file_put_contents("{$this->dir}/var/landing.php", '<?php return ' . var_export($documento, true) . ';');
         $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']], ['medidas' => 'Flor de 9 cm', 'disponibilidad' => 'sin_stock']);
 
@@ -429,7 +427,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertCount(0, $this->nodos($inicio, '//*[@data-textos-catalogo]'));
         $this->assertSame(['Retiro en Malvín o envío a todo el país'], $this->textos($detalle, '//*[@data-campo="entrega"]'));
         $this->assertSame(['Cada pieza es artesanal y puede variar'], $this->textos($detalle, '//*[@data-artesanal]'));
-        $this->assertCount(0, $this->nodos($detalle, '//a[contains(@href, "/catalogo#")]'));
+        $this->assertCount(0, $this->nodos($detalle, '//a[contains(@href, "/catalogo#") or contains(@href, "#preguntas")]'));
         $this->assertSame(
             [$this->whatsapp('¡Hola! ¿Va a volver a haber *Collar* (ACC-010)? https://dicas.uy/catalogo/producto/collar')],
             $this->atributos($detalle, '//a[@data-campo="whatsapp"]', 'href'),

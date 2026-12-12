@@ -30,14 +30,14 @@ final class CargaInicialTest extends TestCase
         }, 'Montevideo');
     }
 
-    public function testElDocumentoEsValidoSalvoLosTextosQueCargaElSeedYLasTarjetasQueMigraMigracionDeTarjetas(): void
+    public function testElDocumentoEsValidoSalvoElTextoQueCargaElSeedYLasTarjetasQueMigraMigracionDeTarjetas(): void
     {
         $errores = Validacion::errores($this->documento);
 
-        $this->assertSame(CargaInicial::VACIOS, array_keys(array_slice($errores, -2, 2, true)));
+        $this->assertSame(CargaInicial::VACIOS, array_keys(array_slice($errores, -1, 1, true)));
         $this->assertSame(
             array_map(fn ($i) => "creaciones.categorias.{$i}.categoria", array_keys($this->viejo['creaciones']['categorias'])),
-            array_keys(array_slice($errores, 0, -2, true)),
+            array_keys(array_slice($errores, 0, -1, true)),
         );
         $this->assertTrue(MigracionDeTarjetas::faltaMigrar($this->documento));
     }

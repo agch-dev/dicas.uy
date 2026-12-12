@@ -38,5 +38,8 @@
       {% include 'landing/feria.twig' %}
     {% endif %}
     {% include 'landing/contacto.twig' %}
+    {% if contenido.preguntas %}
+      {% include 'landing/preguntas.twig' %}
+    {% endif %}
   </div>
 {% endblock %}

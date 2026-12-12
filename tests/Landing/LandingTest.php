@@ -300,8 +300,29 @@ final class LandingTest extends TestCase
         [, $conFeria] = $this->get('/', ['modo' => 'feria']);
         [, $sinFeria] = $this->get('/', ['modo' => 'sin feria']);
 
-        $this->assertMatchesRegularExpression('#</h1>.*id="creaciones".*id="feria".*id="contacto"#s', $conFeria);
-        $this->assertMatchesRegularExpression('#</h1>.*La Feria vuelve en noviembre.*id="creaciones".*id="contacto"#s', $sinFeria);
+        $this->assertMatchesRegularExpression('#</h1>.*id="creaciones".*id="feria".*id="contacto".*id="preguntas"#s', $conFeria);
+        $this->assertMatchesRegularExpression('#</h1>.*La Feria vuelve en noviembre.*id="creaciones".*id="contacto".*id="preguntas"#s', $sinFeria);
+    }
+
+    public function testLasPreguntasFrecuentesVanEnOrdenConLaPrimeraAbierta(): void
+    {
+        [, $html] = $this->get('/', ['preguntas' => [
+            ['pregunta' => '¿Cómo compro una creación?', 'respuesta' => "Consultá por WhatsApp.\n\nCoordinamos el pago."],
+            ['pregunta' => '¿Hacen <b>envíos</b>?', 'respuesta' => 'A todo el país.'],
+        ]]);
+
+        preg_match_all('#<details[^>]*?( open)?>.*?<h3[^>]*>(.*?)</h3>.*?</summary>\s*<div[^>]*>\s*(.*?)\s*</div>#s', $html, $m);
+        $this->assertSame([' open', ''], $m[1]);
+        $this->assertSame(['¿Cómo compro una creación?', '¿Hacen &lt;b&gt;envíos&lt;/b&gt;?'], $m[2]);
+        $this->assertSame(['<p>Consultá por WhatsApp.</p><p>Coordinamos el pago.</p>', '<p>A todo el país.</p>'], $m[3]);
+    }
+
+    public function testSinPreguntasNoHaySeccion(): void
+    {
+        [, $html] = $this->get('/', ['preguntas' => []]);
+
+        $this->assertStringContainsString('id="contacto"', $html);
+        $this->assertStringNotContainsString('Preguntas frecuentes', $html);
     }
 
     public function testSinFeriaConLaFeriaSinCompletarLaLandingSeVeSinFeria(): void
@@ -416,7 +437,7 @@ final class LandingTest extends TestCase
         $documento = DocumentoDePrueba::valido();
         $documento['creaciones']['categorias'] = [self::tarjeta('accesorios', 'Accesorios', 'Collares y bolsos.', null, 0)];
         foreach ($cambios as $clave => $valor) {
-            $documento[$clave] = is_array($valor) ? [...$documento[$clave], ...$valor] : $valor;
+            $documento[$clave] = is_array($valor) && !array_is_list($valor) ? [...$documento[$clave], ...$valor] : $valor;
         }
         file_put_contents($this->snapshot, '<?php return ' . var_export($documento, true) . ';');
 

@@ -56,9 +56,9 @@
              class="flex h-[52px] items-center justify-center gap-2.5 rounded-full font-semibold lg:h-auto lg:gap-3 lg:px-7 lg:py-5 lg:text-lg [&_.icono]:size-5 lg:[&_.icono]:size-[22px] {{ sinStock ? 'text-whatsapp-hover shadow-[inset_0_0_0_2px_var(--color-whatsapp)] hover:bg-whatsapp/10' : 'bg-whatsapp text-white hover:bg-whatsapp-hover' }}">
             {{ icono('brand-whatsapp') }}{{ sinStock ? 'Consultar si vuelve a haber' : 'Consultar por WhatsApp' }}
           </a>
-          {# Sin los textos del Catálogo, sus anclas en /catalogo no existen: el texto va sin link #}
+          {# Sin Preguntas frecuentes, su sección de la landing no existe: el texto va sin link #}
           <p data-campo="entrega" class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            {{ textos.entrega }}{% if textos_completos %} · <a href="{{ base }}/catalogo#como-comprar" class="whitespace-nowrap hover:underline">Cómo comprar →</a>{% endif %}
+            {{ textos.entrega }}{% if hay_preguntas %} · <a href="{{ base }}/#preguntas" class="whitespace-nowrap hover:underline">Preguntas frecuentes →</a>{% endif %}
           </p>
         </div>
 
@@ -76,7 +76,7 @@
             </div>
           {% endif %}
           <p data-artesanal class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            Cada pieza es artesanal y puede variar{% if textos_completos %} · <a href="{{ base }}/catalogo#sobre" class="whitespace-nowrap hover:underline">Sobre nuestras creaciones →</a>{% endif %}
+            Cada pieza es artesanal y puede variar{% if textos.sobre|trim is not empty %} · <a href="{{ base }}/catalogo#sobre" class="whitespace-nowrap hover:underline">Sobre nuestras creaciones →</a>{% endif %}
           </p>
         </div>
       </div>

@@ -20,6 +20,8 @@ final class Contenido
 {
     private const ID = 1;
 
+    private const COMO_COMPRAR = '¿Cómo compro una creación?';
+
     /** @param Closure(): PDO $db se llama solo si hace falta la base, así leer el snapshot no abre conexión */
     public function __construct(private Closure $db, private string $snapshot)
     {
@@ -33,7 +35,7 @@ final class Contenido
 
     /**
      * Los textos del Catálogo. El Catálogo no depende de que la landing ya esté cargada: sin documento, son los
-     * valores por defecto (sin «Sobre nuestras creaciones» ni «Cómo comprar», así que no se muestran).
+     * valores por defecto (sin «Sobre nuestras creaciones», así que no se muestra).
      */
     public function textosDelCatalogo(): array
     {
@@ -41,6 +43,16 @@ final class Contenido
             return $this->documento()['catalogo'];
         } catch (SinContenido) {
             return TextosDelCatalogo::POR_DEFECTO;
+        }
+    }
+
+    /** @return list<array{pregunta: string, respuesta: string}> las Preguntas frecuentes; sin documento, ninguna */
+    public function preguntas(): array
+    {
+        try {
+            return $this->documento()['preguntas'];
+        } catch (SinContenido) {
+            return [];
         }
     }
 
@@ -67,9 +79,15 @@ final class Contenido
         });
     }
 
-    /** Un documento guardado antes de que existieran los textos del Catálogo los toma por defecto */
+    /**
+     * Un documento guardado antes de que existieran los textos del Catálogo los toma por defecto. Uno de antes de las
+     * Preguntas frecuentes empieza con su «Cómo comprar», al que reemplazan, como primera pregunta.
+     */
     private static function completar(array $documento): array
     {
+        $comoComprar = $documento['catalogo']['como_comprar'] ?? '';
+        unset($documento['catalogo']['como_comprar']);
+        $documento['preguntas'] ??= trim($comoComprar) === '' ? [] : [['pregunta' => self::COMO_COMPRAR, 'respuesta' => $comoComprar]];
         $documento['catalogo'] = ($documento['catalogo'] ?? []) + TextosDelCatalogo::POR_DEFECTO;
 
         return $documento;
