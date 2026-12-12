@@ -280,6 +280,26 @@ final class PlanillaTest extends TestCase
         $this->leer($archivo);
     }
 
+    public function testLaColumnaFotosConIaEsOpcionalYVaciaEsQueNo(): void
+    {
+        $codigos = ['ACC-001' => 'si', 'ACC-002' => ' SÍ ', 'ACC-003' => 'no', 'ACC-004' => null, 'ACC-005' => 'capaz'];
+        $lectura = $this->leer($this->planilla(
+            array_map(fn ($codigo, $conIa) => [...$this->producto($codigo), $conIa], array_keys($codigos), $codigos),
+            array_map(fn ($codigo) => $this->lugar($codigo), array_keys($codigos)),
+            [...self::PRODUCTOS, 'Fotos con IA'],
+        ));
+
+        $this->assertSame(
+            ['ACC-001' => true, 'ACC-002' => true, 'ACC-003' => false, 'ACC-004' => false],
+            array_column($lectura['creaciones'], 'fotos_con_ia', 'codigo'),
+        );
+        $this->assertSame(['ACC-005' => ['No se reconoce Fotos con IA «capaz» (si o no).']], $lectura['errores']);
+
+        // Sin la columna, la planilla no trae el valor: no apaga lo que se prendió en el admin
+        $sinColumna = $this->leer($this->planilla([$this->producto('ACC-001')], [$this->lugar('ACC-001')]));
+        $this->assertArrayNotHasKey('fotos_con_ia', $sinColumna['creaciones']['ACC-001']);
+    }
+
     public function testSinUnaHojaNoSePuedeLeer(): void
     {
         $libro = new Spreadsheet();

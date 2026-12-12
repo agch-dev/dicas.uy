@@ -98,13 +98,14 @@ final class ValidacionTest extends TestCase
     {
         $documento = DocumentoDePrueba::valido();
         $documento['sobre'] = ['antetitulo' => '', 'titulo' => '', 'texto' => ' '];
-        $documento['catalogo'] = ['entrega' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
+        $documento['catalogo'] = ['entrega' => '', 'fotos_con_ia' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
 
         $this->assertSame([
             'sobre.antetitulo' => 'Obligatorio.',
             'sobre.titulo' => 'Obligatorio.',
             'sobre.texto' => 'Obligatorio.',
             'catalogo.entrega' => 'Obligatorio.',
+            'catalogo.fotos_con_ia' => 'Obligatorio.',
             'catalogo.whatsapp_creacion' => 'Obligatorio.',
             'catalogo.whatsapp_sin_stock' => 'Obligatorio.',
         ], Validacion::errores($documento));

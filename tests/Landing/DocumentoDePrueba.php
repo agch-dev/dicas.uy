@@ -70,6 +70,7 @@ final class DocumentoDePrueba
             ],
             'catalogo' => [
                 'entrega' => 'Retiro en Malvín o envío a todo el país',
+                'fotos_con_ia' => 'Algunas fotos están hechas con IA.',
                 'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
                 'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',
             ],

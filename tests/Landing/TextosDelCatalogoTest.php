@@ -89,6 +89,7 @@ final class TextosDelCatalogoTest extends TestCase
     {
         $this->assertSame([
             'entrega' => 'Retiro en Malvín o envío a todo el país',
+            'fotos_con_ia' => 'Algunas fotos están hechas con inteligencia artificial para mostrar cómo se usa. Las fotos en las que se ve solo el producto no están retocadas.',
             'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
             'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',
         ], TextosDelCatalogo::POR_DEFECTO);

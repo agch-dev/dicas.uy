@@ -308,6 +308,24 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('<span class="pill gris">Oculta</span>', $html);
     }
 
+    public function testElAvisoDeFotosConIaEstaApagadoPorDefectoYSePrendeYSeApaga(): void
+    {
+        $tilde = '#<input type="checkbox" name="fotos_con_ia" value="1"[^>]* checked#';
+        $this->assertStringContainsString('name="fotos_con_ia"', $this->get('/admin/creaciones/nueva')[1]);
+        $this->assertDoesNotMatchRegularExpression($tilde, $this->get('/admin/creaciones/nueva')[1]);
+
+        $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]]);
+        $this->assertSame(0, $this->catalogo->porId($id)['fotos_con_ia']);
+
+        $this->post("/admin/creaciones/{$id}", $this->formulario(['fotos_con_ia' => '1']));
+        $this->assertSame(1, $this->catalogo->porId($id)['fotos_con_ia']);
+        $this->assertMatchesRegularExpression($tilde, $this->get("/admin/creaciones/{$id}")[1]);
+        $this->assertStringContainsString('Fotos con IA', $this->get("/admin/creaciones/{$id}/historial")[1]);
+
+        $this->post("/admin/creaciones/{$id}", $this->formulario());
+        $this->assertSame(0, $this->catalogo->porId($id)['fotos_con_ia']);
+    }
+
     public function testSinTildarDestacadaDejaDeSerlo(): void
     {
         $id = $this->crear('ACC-001', 'Collar de flores en tela', [['accesorios', null]], ['destacada' => true]);

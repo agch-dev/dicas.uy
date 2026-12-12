@@ -7,8 +7,8 @@ namespace App\Landing;
 use App\Vistas;
 
 /**
- * La sección `catalogo` del documento de contenido: el texto de entrega y las plantillas del mensaje de WhatsApp de
- * cada Creación.
+ * La sección `catalogo` del documento de contenido: el texto de entrega, el aviso de Fotos con IA y las plantillas
+ * del mensaje de WhatsApp de cada Creación.
  */
 final class TextosDelCatalogo
 {
@@ -23,6 +23,7 @@ final class TextosDelCatalogo
      */
     public const POR_DEFECTO = [
         'entrega' => 'Retiro en Malvín o envío a todo el país',
+        'fotos_con_ia' => 'Algunas fotos están hechas con inteligencia artificial para mostrar cómo se usa. Las fotos en las que se ve solo el producto no están retocadas.',
         'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
         'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',
     ];

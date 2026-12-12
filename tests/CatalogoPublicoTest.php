@@ -257,6 +257,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->crear('ACC-010', 'Con las dos', $clasificacion, ['descripcion_corta' => 'Corta.', 'descripcion_larga' => 'Larga.']);
         $this->crear('ACC-011', 'Solo corta', $clasificacion, ['descripcion_corta' => 'Corta.', 'descripcion_larga' => '  ']);
         $this->crear('ACC-012', 'Solo larga', $clasificacion, ['descripcion_larga' => 'Larga.']);
+        $this->crear('ACC-013', 'Sin larga', $clasificacion, ['descripcion_corta' => 'Corta.', 'descripcion_larga' => null]);
 
         [, $conLasDos] = $this->get('/catalogo/producto/con-las-dos');
         [, $soloCorta] = $this->get('/catalogo/producto/solo-corta');
@@ -264,8 +265,28 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         $this->assertCount(1, $this->nodos($conLasDos, '//details[@data-leer-mas and not(@open)]//*[@data-campo="descripcion-larga"]'));
         $this->assertCount(0, $this->nodos($soloCorta, '//details[@data-leer-mas]'));
+        $this->assertSame(['Corta.'], $this->textos($this->get('/catalogo/producto/sin-larga')[1], '//*[@data-campo="descripcion-corta"]'));
         $this->assertCount(0, $this->nodos($soloLarga, '//details[@data-leer-mas]'));
         $this->assertSame(['Larga.'], $this->textos($soloLarga, '//*[@data-campo="descripcion-larga"]'));
+    }
+
+    public function testElAvisoDeFotosConIaSaleSoloSiEstaPrendidoYHayFotos(): void
+    {
+        $clasificacion = [['accesorios', 'collares-gargantillas-y-panuelos']];
+        $foto = [['tipo' => 'foto', 'archivo' => 'collar-1', 'hash' => null]];
+        $this->catalogo->actualizar($this->crear('ACC-010', 'Con aviso', $clasificacion, ['fotos_con_ia' => true]), [], medios: $foto);
+        $this->catalogo->actualizar($this->crear('ACC-011', 'Sin aviso', $clasificacion), [], medios: $foto);
+        $this->crear('ACC-012', 'Sin fotos', $clasificacion, ['fotos_con_ia' => true]);
+
+        $avisos = fn (string $slug) => count($this->nodos($this->get("/catalogo/producto/{$slug}")[1], '//*[@data-fotos-con-ia]'));
+
+        $this->assertSame([1, 0, 0], array_map($avisos, ['con-aviso', 'sin-aviso', 'sin-fotos']));
+
+        // El texto es el del documento de contenido
+        $documento = DocumentoDePrueba::valido();
+        $documento['catalogo']['fotos_con_ia'] = 'La modelo <b>es</b> de IA.';
+        $this->contenido->guardar($documento);
+        $this->assertSame(['La modelo <b>es</b> de IA.'], $this->textos($this->get('/catalogo/producto/con-aviso')[1], '//*[@data-fotos-con-ia]'));
     }
 
     public function testLosCamposVaciosNoSeMuestran(): void

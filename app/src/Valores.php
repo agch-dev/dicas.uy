@@ -24,6 +24,7 @@ final class Valores
         'estado' => ['Estado', 'el Estado'],
         'disponibilidad' => ['Disponibilidad', 'la Disponibilidad'],
         'destacada' => ['Destacada', 'si es Destacada'],
+        'fotos_con_ia' => ['Fotos con IA', 'si tiene fotos con IA'],
         'clasificacion' => ['Clasificación', 'la Clasificación'],
         'medios' => ['Fotos y Reels', 'las fotos'],
     ];
@@ -63,14 +64,14 @@ final class Valores
     }
 
     /**
-     * La forma canónica de un valor: `destacada` es booleano y un texto vacío es null, también dentro de una lista.
+     * La forma canónica de un valor: los Catalogo::BOOLEANOS son booleanos y un texto vacío es null, también dentro de una lista.
      * La Clasificación (lista de pares [categoría, subcategoría]) y los medios (lista de {tipo, hash}, o
      * {tipo, archivo} si se subió desde el admin) llegan en orden y solo se reindexan.
      */
     public static function canonico(string $valor, mixed $dato): mixed
     {
         return match (true) {
-            $valor === 'destacada' => (bool) $dato,
+            in_array($valor, Catalogo::BOOLEANOS, true) => (bool) $dato,
             is_string($dato) => trim($dato) === '' ? null : $dato,
             is_array($dato) => self::reindexar(array_map(fn ($parte) => self::canonico('', $parte), $dato)),
             default => $dato,
@@ -78,8 +79,8 @@ final class Valores
     }
 
     /**
-     * Un valor en su forma canónica, como se lee en el admin: la Disponibilidad y el Estado con su etiqueta, Destacada
-     * con Sí o No, la Clasificación como sus lugares separados por coma y los medios como cuántas fotos y Reels son.
+     * Un valor en su forma canónica, como se lee en el admin: la Disponibilidad y el Estado con su etiqueta, los
+     * Catalogo::BOOLEANOS con Sí o No, la Clasificación como sus lugares separados por coma y los medios como cuántas fotos y Reels son.
      * Lo vacío es «—».
      *
      * @param array<string, array{texto: string, corto: string}> $lugares como Catalogo::lugares, para la Clasificación
@@ -87,7 +88,7 @@ final class Valores
     public static function texto(string $valor, mixed $dato, array $lugares = []): string
     {
         return match (true) {
-            $valor === 'destacada' => $dato ? 'Sí' : 'No',
+            in_array($valor, Catalogo::BOOLEANOS, true) => $dato ? 'Sí' : 'No',
             $valor === 'estado' => Vistas::ESTADOS[$dato] ?? '—',
             $valor === 'disponibilidad' => Vistas::DISPONIBILIDADES[$dato]['etiqueta'] ?? '—',
             $valor === 'clasificacion' => $dato ? implode(', ', array_map(fn (array $lugar) => self::lugar($lugar, $lugares), $dato)) : '—',
