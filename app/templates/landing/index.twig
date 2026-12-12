@@ -30,9 +30,16 @@
     {% include 'landing/aviso-feria.twig' %}
   {% endif %}
 
-  {# Las secciones de abajo van en paneles color crema sobre la arpillera #}
-  {% set panel = 'relative mx-auto max-w-sitio rounded-lg bg-crema shadow-panel' %}
-  <div class="fondo-arpillera px-3.5 pt-10 pb-14 lg:px-(--margen) lg:py-24">
+  {# Las secciones de abajo van en paneles color crema sobre la arpillera. El espacio entre paneles y el padding
+     de cada uno se definen solo acá: las secciones no ponen márgenes ni padding propios. #}
+  {% set panel = 'relative mx-auto w-full max-w-sitio rounded-lg bg-crema px-5 py-8 shadow-panel lg:p-14' %}
+  {# El antetítulo y el título de cada panel, iguales en todos; Contacto los lleva más chicos: es un llamado corto, no una sección #}
+  {% set antetitulo_panel = 'mb-2 font-mano text-[26px] leading-[1.2] text-acento lg:mb-3.5 lg:text-[32px]' %}
+  {% set titulo_panel = 'text-[34px] leading-[1.06] tracking-[-1px] lg:text-[clamp(40px,3.9vw,56px)]' %}
+  <div class="fondo-arpillera flex flex-col gap-7 px-3.5 py-14 lg:gap-10 lg:px-(--margen) lg:py-24">
+    {% if contenido.sobre.texto|trim is not empty %}
+      {% include 'landing/sobre.twig' %}
+    {% endif %}
     {% include 'landing/creaciones.twig' %}
     {% if con_feria %}
       {% include 'landing/feria.twig' %}

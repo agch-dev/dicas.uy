@@ -76,7 +76,7 @@
             </div>
           {% endif %}
           <p data-artesanal class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            Cada pieza es artesanal y puede variar{% if textos.sobre|trim is not empty %} · <a href="{{ base }}/catalogo#sobre" class="whitespace-nowrap hover:underline">Sobre nuestras creaciones →</a>{% endif %}
+            Cada pieza es artesanal y puede variar{% if sobre.texto|trim is not empty %} · <a href="{{ base }}/#sobre" class="whitespace-nowrap hover:underline">{{ sobre.titulo }} →</a>{% endif %}
           </p>
         </div>
       </div>

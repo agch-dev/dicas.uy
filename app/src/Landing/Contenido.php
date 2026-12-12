@@ -35,7 +35,7 @@ final class Contenido
 
     /**
      * Los textos del Catálogo. El Catálogo no depende de que la landing ya esté cargada: sin documento, son los
-     * valores por defecto (sin «Sobre nuestras creaciones», así que no se muestra).
+     * valores por defecto.
      */
     public function textosDelCatalogo(): array
     {
@@ -53,6 +53,16 @@ final class Contenido
             return $this->documento()['preguntas'];
         } catch (SinContenido) {
             return [];
+        }
+    }
+
+    /** La sección «Sobre mis creaciones», para el link del detalle; sin documento, la de por defecto (sin texto) */
+    public function sobre(): array
+    {
+        try {
+            return $this->documento()['sobre'];
+        } catch (SinContenido) {
+            return SobreMisCreaciones::POR_DEFECTO;
         }
     }
 
@@ -80,11 +90,13 @@ final class Contenido
     }
 
     /**
-     * Un documento guardado antes de que existieran los textos del Catálogo los toma por defecto. Uno de antes de las
-     * Preguntas frecuentes empieza con su «Cómo comprar», al que reemplazan, como primera pregunta.
+     * Un documento guardado antes de que existieran «Sobre mis creaciones» o los textos del Catálogo los toma por
+     * defecto. Uno de antes de las Preguntas frecuentes empieza con su «Cómo comprar», al que reemplazan, como primera
+     * pregunta.
      */
     private static function completar(array $documento): array
     {
+        $documento = SobreMisCreaciones::completar($documento);
         $comoComprar = $documento['catalogo']['como_comprar'] ?? '';
         unset($documento['catalogo']['como_comprar']);
         $documento['preguntas'] ??= trim($comoComprar) === '' ? [] : [['pregunta' => self::COMO_COMPRAR, 'respuesta' => $comoComprar]];
@@ -131,12 +143,12 @@ final class Contenido
         });
     }
 
-    /** El documento tal como está guardado en la base, sin los datos de las Categorías; null si no hay */
+    /** El documento guardado en la base (con las secciones que le falten, ver completar), sin los datos de las Categorías; null si no hay */
     public function deLaBase(): ?array
     {
         $json = ($this->db)()->query('SELECT documento FROM landing_contenido WHERE id = ' . self::ID)->fetchColumn();
 
-        return $json === false ? null : json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        return $json === false ? null : self::completar(json_decode($json, true, flags: JSON_THROW_ON_ERROR));
     }
 
     /** Las Categorías del Catálogo, con su `cantidad` de Creaciones Publicadas (Catalogo::categorias) */

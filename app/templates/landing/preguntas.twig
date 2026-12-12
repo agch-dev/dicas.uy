@@ -1,8 +1,8 @@
 {# Preguntas frecuentes: cada una se abre y se cierra sola (<details>, sin JS); la primera empieza abierta #}
-<section id="preguntas" class="{{ panel }} mt-5 flex flex-col gap-6 p-7 lg:mt-8 lg:flex-row lg:gap-[clamp(40px,5.5vw,80px)] lg:p-14">
+<section id="preguntas" class="{{ panel }} flex flex-col gap-6 lg:flex-row lg:gap-[clamp(40px,5.5vw,80px)]">
   <div class="lg:w-[36%] lg:shrink-0">
-    <p class="mb-2.5 font-mano text-[26px] leading-[1.2] text-acento lg:text-[30px]">¿tenés dudas?</p>
-    <h2 class="text-[34px] leading-[1.1] tracking-[-0.8px] lg:max-w-[7em] lg:text-[44px]">Preguntas frecuentes</h2>
+    <p class="{{ antetitulo_panel }}">¿tenés dudas?</p>
+    <h2 class="{{ titulo_panel }}">Preguntas frecuentes</h2>
   </div>
   <div class="min-w-0 flex-1 border-t border-linea">
     {% for p in contenido.preguntas %}

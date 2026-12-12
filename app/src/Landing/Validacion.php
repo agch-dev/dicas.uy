@@ -66,6 +66,11 @@ final class Validacion
             'aviso_feria' => 'texto',
             'aviso_feria_bajada' => 'texto',
         ],
+        'sobre' => [
+            'antetitulo' => 'texto',
+            'titulo' => 'texto',
+            'texto' => 'texto',
+        ],
         'creaciones' => [
             'intro' => 'texto',
             'categorias' => ['lista' => [1, null], 'de' => ['categoria' => 'categoria', 'texto' => 'texto']],
@@ -79,7 +84,6 @@ final class Validacion
         ],
         'preguntas' => ['lista' => [0, null], 'de' => ['pregunta' => 'texto', 'respuesta' => 'texto']],
         'catalogo' => [
-            'sobre' => 'texto',
             'entrega' => 'texto',
             'whatsapp_creacion' => 'plantilla',
             'whatsapp_sin_stock' => 'plantilla',

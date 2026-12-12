@@ -7,8 +7,8 @@ namespace App\Landing;
 use App\Vistas;
 
 /**
- * La sección `catalogo` del documento de contenido: «Sobre nuestras creaciones», el texto de entrega y las
- * plantillas del mensaje de WhatsApp de cada Creación. Son texto plano: una línea en blanco separa párrafos.
+ * La sección `catalogo` del documento de contenido: el texto de entrega y las plantillas del mensaje de WhatsApp de
+ * cada Creación.
  */
 final class TextosDelCatalogo
 {
@@ -19,11 +19,9 @@ final class TextosDelCatalogo
     private const PLANTILLAS = ['sin_stock' => 'whatsapp_sin_stock'];
 
     /**
-     * Para un documento guardado antes de que existiera la sección. «Sobre nuestras creaciones» queda vacío hasta
-     * que lo cargue la carga inicial de los textos web o el admin: mientras tanto no se muestra.
+     * Para un documento guardado antes de que existiera la sección.
      */
     public const POR_DEFECTO = [
-        'sobre' => '',
         'entrega' => 'Retiro en Malvín o envío a todo el país',
         'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
         'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',

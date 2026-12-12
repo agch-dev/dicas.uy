@@ -258,6 +258,22 @@ final class LandingTest extends TestCase
         $this->assertStringNotContainsString('/#creaciones', $conFeria);
     }
 
+    public function testSobreMisCreaciones(): void
+    {
+        [, $html] = $this->get('/', ['sobre' => ['titulo' => 'Hecho por mí', 'texto' => "Una por una.\nEn Malvín.\n\n<b>Ninguna</b> es igual."]]);
+
+        $this->assertMatchesRegularExpression('#<section id="sobre"[^>]*>\s*<div>\s*<p[^>]*>de mi taller a tus manos</p>\s*<h2[^>]*>Hecho por mí</h2>#', $html);
+        $this->assertMatchesRegularExpression('#<p>Una por una.<br />\s*En Malvín.</p><p>&lt;b&gt;Ninguna&lt;/b&gt; es igual.</p>#', $html);
+    }
+
+    public function testSinTextoNoHaySobreMisCreaciones(): void
+    {
+        [, $html] = $this->get('/', ['sobre' => ['texto' => " \n "]]);
+
+        $this->assertStringNotContainsString('id="sobre"', $html);
+        $this->assertStringContainsString('id="creaciones"', $html);
+    }
+
     public function testLaSeccionFeriaMuestraHorariosDondeYExtras(): void
     {
         [, $html] = $this->get('/', ['modo' => 'feria', 'feria' => ['extras' => [
@@ -300,8 +316,8 @@ final class LandingTest extends TestCase
         [, $conFeria] = $this->get('/', ['modo' => 'feria']);
         [, $sinFeria] = $this->get('/', ['modo' => 'sin feria']);
 
-        $this->assertMatchesRegularExpression('#</h1>.*id="creaciones".*id="feria".*id="contacto".*id="preguntas"#s', $conFeria);
-        $this->assertMatchesRegularExpression('#</h1>.*La Feria vuelve en noviembre.*id="creaciones".*id="contacto".*id="preguntas"#s', $sinFeria);
+        $this->assertMatchesRegularExpression('#</h1>.*id="sobre".*id="creaciones".*id="feria".*id="contacto".*id="preguntas"#s', $conFeria);
+        $this->assertMatchesRegularExpression('#</h1>.*La Feria vuelve en noviembre.*id="sobre".*id="creaciones".*id="contacto".*id="preguntas"#s', $sinFeria);
     }
 
     public function testLasPreguntasFrecuentesVanEnOrdenConLaPrimeraAbierta(): void
