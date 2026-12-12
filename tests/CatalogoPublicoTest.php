@@ -235,10 +235,11 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/catalogo/producto/collar-de-flores');
 
         $this->assertSame(
-            ['disponibilidad', 'nombre', 'descripcion-corta', 'descripcion-larga', 'precio', 'whatsapp', 'medidas', 'entrega'],
+            ['disponibilidad', 'codigo', 'nombre', 'descripcion-corta', 'descripcion-larga', 'precio', 'whatsapp', 'medidas', 'entrega'],
             $this->atributos($html, '//*[@data-campo]', 'data-campo'),
         );
         $this->assertSame(['Disponible'], $this->textos($html, '//*[@data-campo="disponibilidad"]'));
+        $this->assertSame(['Código ACC-010'], $this->textos($html, '//*[@data-campo="codigo"]'));
         $this->assertSame(['Collar liviano con flores de tela.'], $this->textos($html, '//*[@data-campo="descripcion-corta"]'));
         $this->assertSame("$890\n$1.500 los dos", $this->nodos($html, '//*[@data-campo="precio"]//*[@data-texto]')[0]->textContent);
         $this->assertSame(
@@ -274,7 +275,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/catalogo/producto/collar');
 
         $this->assertSame(
-            ['disponibilidad', 'nombre', 'whatsapp', 'entrega'],
+            ['disponibilidad', 'codigo', 'nombre', 'whatsapp', 'entrega'],
             $this->atributos($html, '//*[@data-campo]', 'data-campo'),
         );
     }

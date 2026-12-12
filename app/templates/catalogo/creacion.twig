@@ -36,9 +36,12 @@
 
       <div class="flex flex-col gap-3.5 px-4 pt-5 pb-2 lg:gap-7 lg:p-0 lg:pt-2">
         <div class="flex flex-col gap-3.5 lg:gap-3">
-          <p data-campo="disponibilidad" class="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-[5px] text-xs font-semibold lg:px-3 lg:py-1.5 lg:text-[13px] bg-current/10 {{ disponibilidad.clase }}">
-            <span class="size-[7px] rounded-full bg-current" aria-hidden="true"></span>{{ disponibilidad.etiqueta }}
-          </p>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p data-campo="disponibilidad" class="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-[5px] text-xs font-semibold lg:px-3 lg:py-1.5 lg:text-[13px] bg-current/10 {{ disponibilidad.clase }}">
+              <span class="size-[7px] rounded-full bg-current" aria-hidden="true"></span>{{ disponibilidad.etiqueta }}
+            </p>
+            <p data-campo="codigo" class="text-[13px] text-tinta-suave lg:text-sm">Código {{ creacion.codigo }}</p>
+          </div>
           <h1 data-campo="nombre" class="text-[34px] leading-[1.1] lg:text-[52px] lg:leading-[1.05] lg:tracking-[-1px]">{{ creacion.nombre }}</h1>
         </div>
 
