@@ -235,7 +235,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/catalogo/producto/collar-de-flores');
 
         $this->assertSame(
-            ['disponibilidad', 'nombre', 'descripcion-corta', 'precio', 'whatsapp', 'descripcion-larga', 'medidas', 'entrega'],
+            ['disponibilidad', 'nombre', 'descripcion-corta', 'descripcion-larga', 'precio', 'whatsapp', 'medidas', 'entrega'],
             $this->atributos($html, '//*[@data-campo]', 'data-campo'),
         );
         $this->assertSame(['Disponible'], $this->textos($html, '//*[@data-campo="disponibilidad"]'));
@@ -248,6 +248,23 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertCount(1, $this->nodos($html, '//*[@data-campo="descripcion-larga"]/p[1]/br'));
         $this->assertSame("Flor de 9 cm\nLargo de 40 a 48 cm", $this->nodos($html, '//*[@data-campo="medidas"]//*[@data-texto]')[0]->textContent);
         $this->assertSame(['/#preguntas'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
+    }
+
+    public function testLaDescripcionLargaQuedaDetrasDeLeerMasSoloSiHayCorta(): void
+    {
+        $clasificacion = [['accesorios', 'collares-gargantillas-y-panuelos']];
+        $this->crear('ACC-010', 'Con las dos', $clasificacion, ['descripcion_corta' => 'Corta.', 'descripcion_larga' => 'Larga.']);
+        $this->crear('ACC-011', 'Solo corta', $clasificacion, ['descripcion_corta' => 'Corta.', 'descripcion_larga' => '  ']);
+        $this->crear('ACC-012', 'Solo larga', $clasificacion, ['descripcion_larga' => 'Larga.']);
+
+        [, $conLasDos] = $this->get('/catalogo/producto/con-las-dos');
+        [, $soloCorta] = $this->get('/catalogo/producto/solo-corta');
+        [, $soloLarga] = $this->get('/catalogo/producto/solo-larga');
+
+        $this->assertCount(1, $this->nodos($conLasDos, '//details[@data-leer-mas and not(@open)]//*[@data-campo="descripcion-larga"]'));
+        $this->assertCount(0, $this->nodos($soloCorta, '//details[@data-leer-mas]'));
+        $this->assertCount(0, $this->nodos($soloLarga, '//details[@data-leer-mas]'));
+        $this->assertSame(['Larga.'], $this->textos($soloLarga, '//*[@data-campo="descripcion-larga"]'));
     }
 
     public function testLosCamposVaciosNoSeMuestran(): void

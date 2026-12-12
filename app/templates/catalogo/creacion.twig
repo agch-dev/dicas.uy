@@ -40,10 +40,34 @@
             <span class="size-[7px] rounded-full bg-current" aria-hidden="true"></span>{{ disponibilidad.etiqueta }}
           </p>
           <h1 data-campo="nombre" class="text-[34px] leading-[1.1] lg:text-[52px] lg:leading-[1.05] lg:tracking-[-1px]">{{ creacion.nombre }}</h1>
-          {% if creacion.descripcion_corta|trim is not empty %}
-            <p data-campo="descripcion-corta" class="leading-[1.45] text-tinta-suave lg:text-[19px]">{{ creacion.descripcion_corta }}</p>
-          {% endif %}
         </div>
+
+        {% set conCorta = creacion.descripcion_corta|trim is not empty %}
+        {% set conLarga = creacion.descripcion_larga|trim is not empty %}
+        {% if conCorta or conLarga %}
+          {% set larga %}
+            <div data-campo="descripcion-larga" class="flex flex-col gap-2.5">
+              {% for parrafo in creacion.descripcion_larga|parrafos %}<p>{{ parrafo|nl2br }}</p>{% endfor %}
+            </div>
+          {% endset %}
+          <div class="flex flex-col gap-2.5 leading-[1.45] wrap-anywhere text-tinta-suave lg:text-lg lg:leading-[1.6]">
+            {% if conCorta %}<p data-campo="descripcion-corta">{{ creacion.descripcion_corta }}</p>{% endif %}
+            {% if conCorta and conLarga %}
+              {# Sin JS. Abierta, «Leer menos» va debajo del texto; si el navegador no puede reordenar <details>, queda arriba #}
+              <details data-leer-mas class="group open:flex open:flex-col open:gap-2.5">
+                <summary class="order-last flex w-fit cursor-pointer list-none items-center gap-1.5 py-1 leading-normal font-semibold text-acento hover:text-acento-hover focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-acento lg:text-base [&::-webkit-details-marker]:hidden [&_.icono]:size-[18px]">
+                  <span class="group-open:hidden">Leer más</span>
+                  <span class="hidden group-open:inline">Leer menos</span>
+                  <span class="group-open:rotate-180">{{ icono('chevron-down') }}</span>
+                </summary>
+                {{ larga }}
+              </details>
+            {% elseif conLarga %}
+              {# Sin descripción corta no hay nada que ampliar: la larga va a la vista #}
+              {{ larga }}
+            {% endif %}
+          </div>
+        {% endif %}
 
         <div class="flex flex-col gap-3 lg:gap-5">
           {% if creacion.precio|trim is not empty %}
@@ -61,12 +85,6 @@
             {{- sinStock ? 'Ahora no hay, pero escribime y te aviso cuando vuelva o vemos de hacer una por encargo.' : 'Escribime para confirmar disponibilidad y coordinar compra.' -}}
           </p>
         </div>
-
-        {% if creacion.descripcion_larga|trim is not empty %}
-          <div data-campo="descripcion-larga" class="flex flex-col gap-[1lh] text-[15px] leading-[1.55] text-tinta-suave lg:text-lg lg:leading-[1.6]">
-            {% for parrafo in creacion.descripcion_larga|parrafos %}<p>{{ parrafo|nl2br }}</p>{% endfor %}
-          </div>
-        {% endif %}
 
         <div class="flex flex-col gap-3">
           <div>
