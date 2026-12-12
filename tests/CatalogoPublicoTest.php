@@ -316,8 +316,11 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         [, $html] = $this->get('/catalogo/accesorios');
 
-        $this->assertSame(['/catalogo', '/#feria', '/#contacto', '/catalogo', '/#feria', '/#contacto'], $this->atributos($html, '//nav[@aria-label="Secciones"]//a', 'href'));
-        $this->assertSame(['Catálogo', 'Feria 2026', 'Contacto', 'Catálogo', 'Feria 2026', 'Contacto'], $this->textos($html, '//nav[@aria-label="Secciones"]//a'));
+        $hrefs = ['/catalogo', '/#sobre', '/#feria', '/#contacto', '/#preguntas'];
+        $textos = ['Catálogo', 'Sobre mis creaciones', 'Feria 2026', 'Contacto', 'Preguntas frecuentes'];
+        // Computadora y celular
+        $this->assertSame([...$hrefs, ...$hrefs], $this->atributos($html, '//nav[@aria-label="Secciones"]//a', 'href'));
+        $this->assertSame([...$textos, ...$textos], $this->textos($html, '//nav[@aria-label="Secciones"]//a'));
     }
 
     public function testSinFeriaElMenuDelCatalogoNoTieneLinkALaFeria(): void
@@ -328,7 +331,8 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         [, $html] = $this->get('/catalogo');
 
-        $this->assertSame(['Catálogo', 'Contacto', 'Catálogo', 'Contacto'], $this->textos($html, '//nav[@aria-label="Secciones"]//a'));
+        $textos = ['Catálogo', 'Sobre mis creaciones', 'Contacto', 'Preguntas frecuentes'];
+        $this->assertSame([...$textos, ...$textos], $this->textos($html, '//nav[@aria-label="Secciones"]//a'));
     }
 
     public function testElDetalleLlevaElTextoDeEntregaYLosLinksALaLanding(): void

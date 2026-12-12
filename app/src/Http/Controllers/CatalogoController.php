@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Catalogo;
 use App\Landing\Contenido;
 use App\Landing\Feria;
+use App\Landing\Menu;
 use App\Landing\SinContenido;
 use App\Landing\TextosDelCatalogo;
 use App\Sitio;
@@ -77,14 +78,16 @@ final class CatalogoController
         ] + $this->menu());
     }
 
-    /** El link a la Feria del menú («Feria 2026»), como en la landing (Feria::menuHoy) */
+    /** Los links del menú a las secciones de la landing, como en la landing; sin contenido, ninguno de los opcionales */
     private function menu(): array
     {
         try {
             $documento = $this->contenido->documento();
         } catch (SinContenido) {
-            return ['menu_feria' => null];
+            return [];
         }
-        return ['menu_feria' => (new Feria($documento['feria'], $this->sitio))->menuHoy($documento['modo'], new \DateTimeImmutable())];
+        $feria = new Feria($documento['feria'], $this->sitio);
+
+        return Menu::variables($documento, $feria->menuHoy($documento['modo'], new \DateTimeImmutable()));
     }
 }

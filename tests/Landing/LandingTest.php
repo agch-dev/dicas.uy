@@ -247,15 +247,29 @@ final class LandingTest extends TestCase
         $this->assertStringNotContainsString('@dicas.uy', $seccion);
     }
 
-    public function testElMenuEsCatalogoFeriaYContacto(): void
+    public function testElMenuLinkeaAlCatalogoYALasSeccionesDeLaLanding(): void
     {
         [, $conFeria] = $this->get('/', ['modo' => 'feria']);
         [, $sinFeria] = $this->get('/', ['modo' => 'sin feria']);
 
         // Computadora y celular
-        $this->assertSame([...$this->links(['/catalogo' => 'Catálogo', '/#feria' => 'Feria 2026', '/#contacto' => 'Contacto'])], $this->menu($conFeria));
-        $this->assertSame([...$this->links(['/catalogo' => 'Catálogo', '/#contacto' => 'Contacto'])], $this->menu($sinFeria));
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#sobre' => 'Sobre mis creaciones', '/#feria' => 'Feria 2026', '/#contacto' => 'Contacto', '/#preguntas' => 'Preguntas frecuentes']), $this->menu($conFeria));
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#sobre' => 'Sobre mis creaciones', '/#contacto' => 'Contacto', '/#preguntas' => 'Preguntas frecuentes']), $this->menu($sinFeria));
         $this->assertStringNotContainsString('/#creaciones', $conFeria);
+    }
+
+    public function testElMenuNoLinkeaASeccionesQueNoSeMuestran(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'sin feria', 'sobre' => ['texto' => " \n "], 'preguntas' => []]);
+
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#contacto' => 'Contacto']), $this->menu($html));
+    }
+
+    public function testElMenuNombraSobreMisCreacionesConSuTitulo(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'sin feria', 'sobre' => ['titulo' => 'Hecho por mí']]);
+
+        $this->assertContains('/#sobre Hecho por mí', $this->menu($html));
     }
 
     public function testSobreMisCreaciones(): void
@@ -349,7 +363,7 @@ final class LandingTest extends TestCase
         $this->assertStringNotContainsString('id="feria"', $html);
         $this->assertStringContainsString('La Feria vuelve en noviembre.', $html);
         $this->assertSame(['@context' => 'https://schema.org', '@graph' => [self::NEGOCIO]], $this->jsonLd($html));
-        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#contacto' => 'Contacto']), $this->menu($html));
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#sobre' => 'Sobre mis creaciones', '/#contacto' => 'Contacto', '/#preguntas' => 'Preguntas frecuentes']), $this->menu($html));
     }
 
     public function testLaVistaPreviaConFeriaSinLaFeriaCompletaAvisaYMuestraLaLandingSinFeria(): void
