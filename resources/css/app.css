@@ -249,7 +249,7 @@
 }
 
 @layer components {
-  /* Fila de chips que se desliza de costado cuando no entra (sin barra de scroll) */
+  /* Fila que se desliza de costado cuando no entra (sin barra de scroll) */
   .deslizable {
     overflow-x: auto;
     scrollbar-width: none;

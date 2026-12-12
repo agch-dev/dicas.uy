@@ -120,6 +120,25 @@ final class CatalogoTest extends BaseDeDatosTestCase
         $this->assertSame(['Accesorios', null], [$lista[0]['categoria_principal'], $lista[0]['subcategoria_principal']]);
     }
 
+    public function testLaPortadaDeUnaSubcategoriaEsLaDeLaPrimeraDeSuListaConFoto(): void
+    {
+        $destacada = $this->crear('ACC-001', 'Cartera', [['accesorios', 'bolsos-y-carteras']], ['destacada' => true]);
+        $this->medio($destacada, 'foto', 'cartera2', 2);
+        $this->medio($destacada, 'foto', 'cartera1', 1);
+        $nueva = $this->crear('ACC-002', 'Bolso', [['accesorios', 'bolsos-y-carteras']]);
+        $this->medio($nueva, 'foto', 'bolso', 1);
+        $this->crear('ACC-003', 'Bolso sin foto', [['accesorios', 'bolsos-y-carteras']], ['destacada' => true]);
+        $oculta = $this->crear('ACC-004', 'Fajín oculto', [['accesorios', 'fajines-y-cinturones']], ['estado' => 'oculta']);
+        $this->medio($oculta, 'foto', 'oculta', 1);
+        $soloReel = $this->crear('ACC-005', 'Fajín', [['accesorios', 'fajines-y-cinturones']]);
+        $this->medio($soloReel, 'reel', 'reel', 1);
+
+        $this->assertSame(
+            ['bolsos-y-carteras' => 'cartera1', 'fajines-y-cinturones' => null],
+            array_column($this->catalogo->categoria('accesorios')['subcategorias'], 'portada', 'slug'),
+        );
+    }
+
     public function testOportunidadesVaSiempreUltimaAunqueSeReordene(): void
     {
         $this->db->exec("UPDATE categorias SET orden = 0 WHERE slug = 'oportunidades'");

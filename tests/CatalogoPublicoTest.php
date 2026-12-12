@@ -117,74 +117,62 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertSame(['(min-width: 992px) 50vw, 100vw'], $this->atributos($html, '//a[@data-categoria]//img', 'sizes'));
     }
 
-    public function testLaListaDeUnaCategoriaTraeSusPublicadasEnElOrdenFijo(): void
-    {
-        $this->crear('ACC-010', 'Collar viejo', [['accesorios', 'collares-gargantillas-y-panuelos']]);
-        $this->crear('TEM-004', 'Moño navideño', [['tematicos', 'navidad'], ['accesorios', 'prendedores']], ['destacada' => true]);
-        $this->crear('ACC-011', 'Collar nuevo', [['accesorios', 'collares-gargantillas-y-panuelos']]);
-        $this->crear('ACC-012', 'Fajín destacado', [['accesorios', 'fajines-y-cinturones']], ['destacada' => true]);
-        $this->crear('ACC-013', 'Collar oculto', [['accesorios', 'collares-gargantillas-y-panuelos']], ['estado' => 'oculta']);
-
-        [$status, $html] = $this->get('/catalogo/accesorios');
-
-        $this->assertSame(200, $status);
-        $this->assertSame(['Accesorios'], $this->textos($html, '//h1'));
-        $this->assertSame(
-            ['Fajín destacado', 'Collar nuevo', 'Collar viejo', 'Moño navideño'],
-            $this->textos($html, '//*[@data-tarjeta]//*[@data-nombre]'),
-        );
-        $this->assertSame(['4 piezas'], $this->textos($html, '//*[@data-cantidad]'));
-    }
-
-    public function testUnaSecundariaMuestraSuCategoriaPrincipalYUnaPrincipalSuSubcategoria(): void
-    {
-        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
-        $this->crear('MESA-001', 'Servilletero', [['mesa', null], ['accesorios', 'otros']]);
-
-        [, $html] = $this->get('/catalogo/accesorios');
-
-        $this->assertSame(
-            ['Collares, gargantillas y pañuelos', 'Mesa'],
-            $this->textos($html, '//*[@data-tarjeta]//*[@data-clasificacion]'),
-        );
-    }
-
-    public function testLosChipsDeSubcategoriasEmpiezanPorTodasYNoMuestranLasVacias(): void
+    public function testUnaCategoriaConSubcategoriasLasListaEnVezDeSusCreaciones(): void
     {
         $this->crear('ACC-001', 'Cartera de corbatas', [['accesorios', 'con-corbatas'], ['accesorios', 'bolsos-y-carteras']]);
         $this->crear('ACC-002', 'Bolso de arpillera', [['accesorios', 'bolsos-y-carteras']]);
         $this->crear('ACC-003', 'Prendedor oculto', [['accesorios', 'prendedores']], ['estado' => 'oculta']);
         $this->crear('MESA-001', 'Servilletero', [['mesa', null], ['accesorios', 'otros']]);
 
-        [, $html] = $this->get('/catalogo/accesorios');
+        [$status, $html] = $this->get('/catalogo/accesorios');
 
+        $this->assertSame(200, $status);
+        $this->assertSame(['Accesorios'], $this->textos($html, '//h1'));
+        $this->assertSame(['3 subcategorías · 3 piezas'], $this->textos($html, '//*[@data-cantidad]'));
+        $this->assertSame(['Bolsos y carteras', 'Con corbatas', 'Otros'], $this->textos($html, '//a[@data-subcategoria]//*[@data-nombre]'));
+        $this->assertSame(['2 piezas', '1 pieza', '1 pieza'], $this->textos($html, '//a[@data-subcategoria]//*[@data-bajada]'));
         $this->assertSame(
-            ['Todas 3', 'Bolsos y carteras 2', 'Con corbatas 1', 'Otros 1'],
-            $this->textos($html, '//a[@data-subcategoria]'),
-        );
-        $this->assertSame(['Todas 3'], $this->textos($html, '//a[@data-subcategoria][@aria-current="page"]'));
-        $this->assertSame(
-            ['/catalogo/accesorios', '/catalogo/accesorios/bolsos-y-carteras', '/catalogo/accesorios/con-corbatas', '/catalogo/accesorios/otros'],
+            ['/catalogo/accesorios/bolsos-y-carteras', '/catalogo/accesorios/con-corbatas', '/catalogo/accesorios/otros'],
             $this->atributos($html, '//a[@data-subcategoria]', 'href'),
         );
+        $this->assertSame([], $this->textos($html, '//*[@data-tarjeta]'));
     }
 
-    public function testLosChipsDeCategoriasSonLasOchoConLaActualMarcada(): void
+    public function testCadaSubcategoriaMuestraLaPortadaDeSuPrimeraCreacionConFoto(): void
     {
-        [, $html] = $this->get('/catalogo/mesa');
+        $id = $this->crear('ACC-001', 'Bolso', [['accesorios', 'bolsos-y-carteras']]);
+        $this->crear('ACC-002', 'Collar sin foto', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->db->exec("INSERT INTO medios (creacion_id, tipo, archivo, posicion) VALUES ({$id}, 'foto', 'bolso', 1)");
 
-        $this->assertCount(8, $this->textos($html, '//a[@data-chip]'));
-        $this->assertSame(['Mesa'], $this->textos($html, '//a[@data-chip][@aria-current="page"]'));
+        [, $html] = $this->get('/catalogo/accesorios');
+
+        $this->assertSame(['/uploads/bolso-thumb.webp'], $this->atributos($html, '//a[@data-subcategoria]//img', 'src'));
+        $this->assertCount(1, $this->nodos($html, '//a[@data-subcategoria]//*[contains(@class, "fondo-placeholder")]'));
     }
 
-    public function testUnaCategoriaSinSubcategoriasNoTieneLaFilaDeSubcategorias(): void
+    public function testUnaSecundariaMuestraSuCategoriaPrincipalYUnaPrincipalSuSubcategoria(): void
+    {
+        $this->crear('ACC-010', 'Llavero', [['accesorios', 'otros']]);
+        $this->crear('MESA-001', 'Servilletero', [['mesa', null], ['accesorios', 'otros']]);
+
+        [, $html] = $this->get('/catalogo/accesorios/otros');
+
+        $this->assertSame(['Otros', 'Mesa'], $this->textos($html, '//*[@data-tarjeta]//*[@data-clasificacion]'));
+    }
+
+    public function testUnaCategoriaSinSubcategoriasListaSusCreaciones(): void
     {
         $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
+        $this->crear('MESA-002', 'Mantel destacado', [['mesa', null]], ['destacada' => true]);
+        $this->crear('MESA-003', 'Camino', [['mesa', null]]);
+        $this->crear('MESA-004', 'Mantel oculto', [['mesa', null]], ['estado' => 'oculta']);
 
         [, $html] = $this->get('/catalogo/mesa');
 
         $this->assertSame([], $this->textos($html, '//a[@data-subcategoria]'));
-        $this->assertSame(['Servilletero'], $this->textos($html, '//*[@data-tarjeta]//*[@data-nombre]'));
+        $this->assertSame([], $this->textos($html, '//a[@data-volver]'));
+        $this->assertSame(['Mantel destacado', 'Camino', 'Servilletero'], $this->textos($html, '//*[@data-tarjeta]//*[@data-nombre]'));
+        $this->assertSame(['3 piezas'], $this->textos($html, '//*[@data-cantidad]'));
     }
 
     public function testLaListaDeUnaSubcategoriaTraeSoloLasDeEsaSubcategoria(): void
@@ -201,11 +189,13 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
             ['Bolso de arpillera', 'Cartera de corbatas'],
             $this->textos($html, '//*[@data-tarjeta]//*[@data-nombre]'),
         );
-        $this->assertSame(['Bolsos y carteras 2'], $this->textos($html, '//a[@data-subcategoria][@aria-current="page"]'));
+        $this->assertSame(['Inicio', 'Catálogo', 'Accesorios', 'Bolsos y carteras'], array_map(fn (string $miga) => ltrim($miga, '› '), $this->textos($html, '//nav[@aria-label="Migas"]//li')));
+        $this->assertSame(['Todas las subcategorías de Accesorios'], $this->textos($html, '//a[@data-volver]'));
+        $this->assertSame(['/catalogo/accesorios'], $this->atributos($html, '//a[@data-volver]', 'href'));
         $this->assertSame(['2 piezas'], $this->textos($html, '//*[@data-cantidad]'));
     }
 
-    public function testLoQueNoSeMuestraEnLosChipsDa404(): void
+    public function testLaSubcategoriaQueNoSeListaEnSuCategoriaDa404(): void
     {
         $this->crear('ACC-040', 'Cuello bordado', [['accesorios', 'cuellos-y-punos']]);
 
@@ -610,6 +600,8 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
             ['/', '/catalogo', '/catalogo/accesorios', '/catalogo/accesorios/collares-gargantillas-y-panuelos'],
             $this->atributos($html, '//nav[@aria-label="Migas"]//a', 'href'),
         );
+        // La Subcategoría se ve también en escritorio
+        $this->assertSame(['flex items-center gap-2'], $this->atributos($html, '//nav[@aria-label="Migas"]//li[4]', 'class'));
     }
 
     public function testLaIntroSeMuestraSoloSiTieneTexto(): void

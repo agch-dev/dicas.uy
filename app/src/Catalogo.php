@@ -58,6 +58,9 @@ final class Catalogo
             GROUP BY cl.creacion_id
         ) aca ON aca.creacion_id = c.id";
 
+    /** El orden fijo de una lista (ver creaciones). `aca` es el lugar de la Creación `c` en esa Clasificación. */
+    private const ORDEN = 'aca.posicion = 0 AND c.destacada DESC, aca.posicion = 0 DESC, c.created_at DESC, c.id DESC';
+
     public function __construct(private PDO $db)
     {
     }
@@ -85,8 +88,9 @@ final class Catalogo
     }
 
     /**
-     * La Categoría con `subcategorias` = sus Subcategorías visibles y con Creaciones Publicadas, en orden
-     * y con su `cantidad`. Null si no existe.
+     * La Categoría con `subcategorias` = sus Subcategorías visibles y con Creaciones Publicadas, en orden, con su
+     * `cantidad` y su `portada`: la de la primera Creación de su lista que tenga foto (null si ninguna tiene).
+     * Null si no existe.
      */
     public function categoria(string $slug): ?array
     {
@@ -99,7 +103,14 @@ final class Catalogo
         }
 
         $stmt = $this->db->prepare(
-            "SELECT sub.*, COUNT(DISTINCT c.id) AS cantidad
+            "SELECT sub.*, COUNT(DISTINCT c.id) AS cantidad,
+                (SELECT m.archivo
+                 FROM clasificaciones aca
+                 JOIN creaciones c ON c.id = aca.creacion_id AND c.estado = 'publicada'
+                 JOIN medios m ON m.creacion_id = c.id AND m.tipo = 'foto'
+                 WHERE aca.subcategoria_id = sub.id
+                 ORDER BY " . self::ORDEN . ", m.posicion, m.id
+                 LIMIT 1) AS portada
              FROM subcategorias sub
              JOIN clasificaciones cl ON cl.subcategoria_id = sub.id
              JOIN creaciones c ON c.id = cl.creacion_id AND c.estado = 'publicada'
@@ -172,7 +183,7 @@ final class Catalogo
         $stmt = $this->db->prepare(
             self::LISTADO . self::EN_CLASIFICACION . "
              WHERE c.estado = 'publicada'
-             ORDER BY aca.posicion = 0 AND c.destacada DESC, aca.posicion = 0 DESC, c.created_at DESC, c.id DESC"
+             ORDER BY " . self::ORDEN
         );
         $stmt->execute([$categoria, $subcategoria, $subcategoria]);
 

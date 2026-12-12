@@ -19,7 +19,7 @@
 <div class="flex items-end justify-between gap-10">
   <div class="flex max-w-[720px] flex-col gap-4 lg:gap-2.5">
     {% if kicker is defined %}<p class="font-mano text-2xl text-acento lg:text-[32px]">{{ kicker }}</p>{% endif %}
-    <h1 class="text-[40px] lg:text-[72px] lg:leading-none lg:tracking-[-1.5px]">{{ titulo }}</h1>
+    <h1 class="text-[40px] leading-[1.22] lg:text-[72px] lg:leading-none lg:tracking-[-1.5px]">{{ titulo }}</h1>
     {% if intro is defined and intro|trim is not empty %}
       <p data-intro class="text-[15px] leading-[1.45] text-tinta-suave lg:text-lg lg:leading-[1.55]">{{ intro }}</p>
     {% endif %}
