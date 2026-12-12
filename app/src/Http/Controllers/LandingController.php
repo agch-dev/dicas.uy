@@ -8,6 +8,7 @@ use App\Http\SesionAdmin;
 use App\Landing\Contenido;
 use App\Landing\DatosEstructurados;
 use App\Landing\Feria;
+use App\Landing\Menu;
 use App\Landing\SinContenido;
 use App\Landing\Validacion;
 use App\Sitio;
@@ -44,13 +45,12 @@ final class LandingController
         return $this->view->render($response, 'landing/index.twig', [
             'contenido' => $documento,
             'con_feria' => $conFeria,
-            'menu_feria' => $conFeria ? $feria->menu() : null,
             'feria_incompleta' => $feriaIncompleta,
             'og_image' => DatosEstructurados::imagenJpg($this->sitio, $conFeria ? $feria->folleto() : $documento['sitio']['foto_compartir']),
             'json_ld' => DatosEstructurados::json($this->sitio, $documento, $conFeria ? $feria : null),
             'feria' => $feria,
             'portada' => $conFeria ? $documento['portada_feria'] : $documento['portada_sin_feria'],
-        ]);
+        ] + Menu::variables($documento, $conFeria ? $feria->menu() : null));
     }
 
     /** El modo del contenido o, si el admin pidió la vista previa de una versión, ese */
