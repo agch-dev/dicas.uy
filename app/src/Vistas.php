@@ -14,7 +14,7 @@ use Twig\Extension\CoreExtension;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
 
-/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `disponibilidades`, `estados`, `origenes`, `icono()`, `imagen_categoria()`, `imagen_landing()`, `con_instagram` y `parrafos`. Lo del admin lo agrega MarcoAdmin. */
+/** Twig con lo que comparten todas las páginas: `base`, `sitio`, `disponibilidades`, `estados`, `origenes`, `icono()`, `imagen_categoria()`, `imagen_landing()`, `con_instagram`, `parrafos` y `en_una_linea`. Lo del admin lo agrega MarcoAdmin. */
 final class Vistas
 {
     /**
@@ -57,6 +57,8 @@ final class Vistas
         $env->addFilter(new TwigFilter('con_instagram', Instagram::conLinks(...), ['is_safe' => ['html']]));
         // Texto plano en párrafos (los separa una línea en blanco); cada uno se escapa al mostrarlo
         $env->addFilter(new TwigFilter('parrafos', TextosDelCatalogo::parrafos(...)));
+        // El precio puede tener varias líneas: en las listas van en una sola, separadas con « / »
+        $env->addFilter(new TwigFilter('en_una_linea', Formato::enUnaLinea(...)));
 
         return $twig;
     }

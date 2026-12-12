@@ -121,7 +121,7 @@
                   {{ ui.pill(disponibilidades[c.disponibilidad].etiqueta) }}
                 {%- endif -%}
               </td>
-              <td>{{ c.precio ?? '—' }}</td>
+              <td>{{ c.precio|en_una_linea ?: '—' }}</td>
               <td>
                 {% if c.fotos %}
                   <span class="fotos">{{ icono('photo') }}{{ c.fotos }}</span>
@@ -143,7 +143,7 @@
             {{ f.portada(c) }}
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="fila-creacion-nombre">{{ c.nombre }}</span>
-              <span class="text-xs text-tinta-suave">{{ c.codigo }}{{ c.precio ? ' · ' ~ c.precio }}</span>
+              <span class="text-xs text-tinta-suave">{{ c.codigo }}{{ c.precio ? ' · ' ~ c.precio|en_una_linea }}</span>
             </span>
             <span class="iconos-estado">
               {% if c.destacada %}<span class="text-dorado" title="Destacada">{{ icono('star-filled') }}</span>{% endif %}

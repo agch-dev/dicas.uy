@@ -39,7 +39,7 @@
         </p>
         <div class="max-lg:order-6">{{ ui.campo({ nombre: 'descripcion_corta', etiqueta: 'Descripción corta', valor: valores.descripcion_corta }) }}</div>
         <div class="fila-campos max-lg:order-7">
-          {{ ui.campo({ nombre: 'precio', etiqueta: 'Precio', valor: valores.precio }) }}
+          {{ ui.campo({ nombre: 'precio', etiqueta: 'Precio', valor: valores.precio, tipo: 'textarea', filas: 2 }) }}
           {{ ui.campo({ nombre: 'medidas', etiqueta: 'Medidas', valor: valores.medidas, tipo: 'textarea', filas: 2 }) }}
         </div>
         <div class="max-lg:order-8">{{ ui.campo({ nombre: 'descripcion_larga', etiqueta: 'Descripción larga', valor: valores.descripcion_larga, tipo: 'textarea', filas: 4 }) }}</div>

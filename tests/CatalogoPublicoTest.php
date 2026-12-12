@@ -235,7 +235,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/catalogo/producto/collar-de-flores');
 
         $this->assertSame(
-            ['disponibilidad', 'nombre', 'descripcion-corta', 'precio', 'whatsapp', 'entrega', 'descripcion-larga', 'medidas'],
+            ['disponibilidad', 'nombre', 'descripcion-corta', 'precio', 'whatsapp', 'descripcion-larga', 'medidas', 'entrega'],
             $this->atributos($html, '//*[@data-campo]', 'data-campo'),
         );
         $this->assertSame(['Disponible'], $this->textos($html, '//*[@data-campo="disponibilidad"]'));
@@ -291,6 +291,9 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
             [$this->whatsapp('¿Vuelve Mantel (MESA-001)? https://dicas.uy/catalogo/producto/mantel')],
             $this->atributos($sinStock, '//a[@data-campo="whatsapp"]', 'href'),
         );
+        // El texto debajo del botón también cambia
+        $this->assertStringStartsWith('Ahora no hay', $this->textos($sinStock, '//*[@data-ayuda-whatsapp]')[0]);
+        $this->assertStringStartsWith('Escribime', $this->textos($porEncargo, '//*[@data-ayuda-whatsapp]')[0]);
         $this->assertSame(
             [$this->whatsapp('Quiero Camino (MESA-002) https://dicas.uy/catalogo/producto/camino')],
             $this->atributos($porEncargo, '//a[@data-campo="whatsapp"]', 'href'),
@@ -344,7 +347,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         [, $html] = $this->get('/catalogo/producto/collar');
 
-        $this->assertSame(['Retiro en Malvín <b>o</b> envío · Preguntas frecuentes →'], $this->textos($html, '//*[@data-campo="entrega"]'));
+        $this->assertSame(['Retiro en Malvín <b>o</b> envío · Preguntas frecuentes →'], $this->textos($html, '//*[@data-campo="entrega"]//*[@data-texto]'));
         $this->assertSame(['/#preguntas'], $this->atributos($html, '//*[@data-campo="entrega"]//a', 'href'));
         $this->assertSame(['Cada pieza es artesanal y puede variar · Sobre mis creaciones →'], $this->textos($html, '//*[@data-artesanal]'));
         $this->assertSame(['/#sobre'], $this->atributos($html, '//*[@data-artesanal]//a', 'href'));
@@ -362,7 +365,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         $this->assertSame(200, $statusInicio);
         $this->assertSame(200, $statusDetalle);
-        $this->assertSame(['Retiro en Malvín o envío a todo el país'], $this->textos($detalle, '//*[@data-campo="entrega"]'));
+        $this->assertSame(['Retiro en Malvín o envío a todo el país'], $this->textos($detalle, '//*[@data-campo="entrega"]//*[@data-texto]'));
         $this->assertSame(
             [$this->whatsapp('¡Hola! Me interesa *Collar* (ACC-010): https://dicas.uy/catalogo/producto/collar')],
             $this->atributos($detalle, '//a[@data-campo="whatsapp"]', 'href'),
@@ -395,7 +398,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         [, $detalle] = $this->get('/catalogo/producto/collar');
 
-        $this->assertSame(['Retiro en Malvín o envío a todo el país'], $this->textos($detalle, '//*[@data-campo="entrega"]'));
+        $this->assertSame(['Retiro en Malvín o envío a todo el país'], $this->textos($detalle, '//*[@data-campo="entrega"]//*[@data-texto]'));
         $this->assertSame(['Cada pieza es artesanal y puede variar'], $this->textos($detalle, '//*[@data-artesanal]'));
         $this->assertCount(0, $this->nodos($detalle, '//a[contains(@href, "#sobre") or contains(@href, "#preguntas")]'));
         $this->assertSame(
@@ -619,6 +622,13 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('opacity-55', $imagenes[0]->getAttribute('class'));
         $this->assertStringNotContainsString('opacity-55', $imagenes[1]->getAttribute('class'));
         $this->assertSame('/catalogo/producto/mantel-sin-stock', $this->atributos($html, '//a[@data-tarjeta]', 'href')[0]);
+    }
+
+    public function testLaTarjetaMuestraElPrecioDeVariasLineasEnUnaSeparadasConBarras(): void
+    {
+        $this->crear('MESA-001', 'Fajín bordado', [['mesa', null]], ['precio' => "1: \$450 \n2: \$850"]);
+
+        $this->assertSame(['1: $450 / 2: $850'], $this->textos($this->get('/catalogo/mesa')[1], '//*[@data-tarjeta]//*[@data-precio]'));
     }
 
     /** @param list<array{0: string, 1: ?string}> $clasificacion pares de slugs Categoría, Subcategoría */
