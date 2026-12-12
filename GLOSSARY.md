@@ -47,6 +47,10 @@ The photo that represents a Creación in listings: its lowest-numbered photo. A 
 A short video of a Creación, shown in its detail after its photos.
 _Avoid_: video
 
+**Fotos con IA**:
+Whether some photos of a Creación were made with AI, typically a person posing with it; photos of the Creación by itself are never retouched. When set, the detail shows a notice below the photos. Off by default.
+_Avoid_: disclaimer, fotos procesadas, AI
+
 **Catálogo**:
 The section of the site where visitors browse Creaciones by Categoría and see each one's detail. Not a shop: there is no cart or online payment; enquiries go to WhatsApp.
 _Avoid_: Galería, tienda

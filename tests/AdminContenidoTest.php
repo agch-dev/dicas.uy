@@ -101,6 +101,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertStringNotContainsString('como_comprar', $html);
         $this->assertStringNotContainsString('catalogo[sobre]', $html);
         $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $html);
+        $this->assertMatchesRegularExpression('#<textarea id="catalogo-fotos_con_ia" name="catalogo\[fotos_con_ia\]"[^>]*>Algunas fotos están hechas con#', $html);
         $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_creacion" name="catalogo\[whatsapp_creacion\]"#', $html);
         $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_sin_stock" name="catalogo\[whatsapp_sin_stock\]"#', $html);
     }

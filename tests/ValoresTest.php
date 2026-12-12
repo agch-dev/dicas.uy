@@ -35,6 +35,7 @@ final class ValoresTest extends BaseDeDatosTestCase
                 'estado' => 'publicada',
                 'disponibilidad' => 'disponible',
                 'destacada' => true,
+                'fotos_con_ia' => false,
                 'clasificacion' => [['accesorios', 'con-corbatas'], ['oportunidades', null]],
                 'medios' => [
                     ['tipo' => 'foto', 'hash' => 'aaaa'],
@@ -52,7 +53,7 @@ final class ValoresTest extends BaseDeDatosTestCase
         $this->assertSame(
             [
                 'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
-                'estado', 'disponibilidad', 'destacada', 'clasificacion', 'medios',
+                'estado', 'disponibilidad', 'destacada', 'fotos_con_ia', 'clasificacion', 'medios',
             ],
             Valores::importables(),
         );
@@ -64,6 +65,7 @@ final class ValoresTest extends BaseDeDatosTestCase
 
         $this->assertSame('Sí', Valores::texto('destacada', true));
         $this->assertSame('No', Valores::texto('destacada', false));
+        $this->assertSame('Sí', Valores::texto('fotos_con_ia', true));
         $this->assertSame('Oculta', Valores::texto('estado', 'oculta'));
         $this->assertSame('Por encargo', Valores::texto('disponibilidad', 'por_encargo'));
         $this->assertSame('—', Valores::texto('precio', null));

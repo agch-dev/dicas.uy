@@ -48,6 +48,7 @@ final class CreacionesController
     private const NUEVA = [
         'codigo' => '', 'nombre' => '', 'descripcion_corta' => '', 'descripcion_larga' => '', 'medidas' => '',
         'precio' => '', 'estado' => Catalogo::OCULTA, 'disponibilidad' => 'disponible', 'destacada' => false,
+        'fotos_con_ia' => false,
     ];
 
     /**
@@ -129,11 +130,10 @@ final class CreacionesController
         $creacion = isset($args['id']) ? $this->creacion($request, $args) : null;
 
         $post = (array) $request->getParsedBody();
-        $datos = ['destacada' => ($post['destacada'] ?? '') === '1'];
+        $datos = [];
         foreach (array_keys(self::NUEVA) as $campo) {
-            if ($campo !== 'destacada') {
-                $datos[$campo] = is_string($post[$campo] ?? null) ? $post[$campo] : '';
-            }
+            $valor = is_string($post[$campo] ?? null) ? $post[$campo] : '';
+            $datos[$campo] = in_array($campo, Catalogo::BOOLEANOS, true) ? $valor === '1' : $valor;
         }
         // Cada lugar llega como «categoría» o «categoría/subcategoría»; el selector de «+ Agregar Clasificación» vacío no cuenta
         $clasificacion = [];

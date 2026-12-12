@@ -328,6 +328,23 @@ final class MotorTest extends BaseDeDatosTestCase
         $this->assertSame('sin_cambios', $this->plan($importacion)['ACC-001']['tipo']);
     }
 
+    public function testFotosConIaSeImportaAunqueLaPlanillaAnteriorNoLaTrajera(): void
+    {
+        $this->importar($this->lectura(['ACC-001' => $this->creacion('ACC-001'), 'ACC-002' => $this->creacion('ACC-002')]));
+        $this->assertSame(0, $this->catalogo->porCodigo('ACC-001')['fotos_con_ia']);
+
+        $lectura = $this->lectura([
+            'ACC-001' => ['fotos_con_ia' => true] + $this->creacion('ACC-001'),
+            'ACC-002' => ['fotos_con_ia' => false] + $this->creacion('ACC-002'),
+        ]);
+        $importacion = $this->motor->abrir('planilla', 'catalogo.ods', 'Agustina', $lectura);
+        $this->assertSame('actualiza', $this->plan($importacion)['ACC-001']['tipo']);
+        $this->assertSame('sin_cambios', $this->plan($importacion)['ACC-002']['tipo']);
+        $this->motor->aplicar($importacion);
+
+        $this->assertSame(1, $this->catalogo->porCodigo('ACC-001')['fotos_con_ia']);
+    }
+
     public function testUnValorQueNuncaSeImportoYQueCambioElAdminEstaEnDiscrepancia(): void
     {
         $this->importar($this->lectura(['ACC-001' => $this->creacion('ACC-001', precio: null)]));

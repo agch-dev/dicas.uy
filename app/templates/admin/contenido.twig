@@ -299,6 +299,7 @@
       {% set c = d.catalogo %}
       {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos del detalle de cada Creación.', con_errores['catalogo'] or avisos|length > 0) }}
         {{ f.texto('catalogo.entrega', 'Entrega (en el detalle de cada Creación)', c.entrega, errores) }}
+        {{ f.texto('catalogo.fotos_con_ia', 'Aviso de fotos con IA (en las Creaciones que lo tienen prendido)', c.fotos_con_ia, errores, 'textarea', 3) }}
         <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}" data-marcadores="{{ marcadores|json_encode }}">
           <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>
           {{ f.plantilla('catalogo.whatsapp_creacion', 'Mensaje de WhatsApp de una Creación (también Por encargo)', c.whatsapp_creacion, errores, avisos, marcadores, vista_previa.whatsapp_creacion) }}

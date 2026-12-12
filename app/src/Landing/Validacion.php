@@ -85,6 +85,7 @@ final class Validacion
         'preguntas' => ['lista' => [0, null], 'de' => ['pregunta' => 'texto', 'respuesta' => 'texto']],
         'catalogo' => [
             'entrega' => 'texto',
+            'fotos_con_ia' => 'texto',
             'whatsapp_creacion' => 'plantilla',
             'whatsapp_sin_stock' => 'plantilla',
         ],

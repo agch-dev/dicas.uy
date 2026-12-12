@@ -366,7 +366,7 @@ final class Creaciones
         $normalizados = [];
         foreach (Catalogo::CAMPOS as $campo) {
             $valor = $datos[$campo] ?? null;
-            $normalizados[$campo] = $campo === 'destacada' ? (bool) $valor : trim(str_replace("\r\n", "\n", (string) $valor));
+            $normalizados[$campo] = in_array($campo, Catalogo::BOOLEANOS, true) ? (bool) $valor : trim(str_replace("\r\n", "\n", (string) $valor));
             if (in_array($campo, self::OPCIONALES, true) && $normalizados[$campo] === '') {
                 $normalizados[$campo] = null;
             }

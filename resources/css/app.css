@@ -2556,8 +2556,8 @@
     }
   }
 
-  /* «Destacada en …» con su interruptor: el checkbox está oculto y el label lo dibuja */
-  .campo-destacada {
+  /* «Destacada en …» y «Hay fotos hechas con IA» con su interruptor: el checkbox está oculto y el label lo dibuja */
+  .campo-interruptor {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -2571,7 +2571,7 @@
     }
   }
 
-  .interruptor-destacada {
+  .campo-interruptor .interruptor {
     width: 40px;
     height: 24px;
     padding: 3px;
@@ -2582,7 +2582,7 @@
     }
   }
 
-  .campo-destacada:has(input:checked) .interruptor {
+  .campo-interruptor:has(input:checked) .interruptor {
     background: var(--color-tinta);
 
     &::after {
@@ -2590,7 +2590,7 @@
     }
   }
 
-  .campo-destacada:has(input:focus-visible) .interruptor {
+  .campo-interruptor:has(input:focus-visible) .interruptor {
     outline: 2px solid var(--color-acento);
     outline-offset: 2px;
   }

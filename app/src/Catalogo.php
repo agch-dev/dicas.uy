@@ -31,8 +31,11 @@ final class Catalogo
     /** Las columnas de `creaciones` que se cargan a mano o por Importación (el slug se genera). */
     public const CAMPOS = [
         'codigo', 'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
-        'estado', 'disponibilidad', 'destacada',
+        'estado', 'disponibilidad', 'destacada', 'fotos_con_ia',
     ];
+
+    /** Los CAMPOS que son sí o no; los demás son texto. */
+    public const BOOLEANOS = ['destacada', 'fotos_con_ia'];
 
     /**
      * Lo que necesita la tarjeta de cada Creación en una lista: sus datos, su Portada y su Clasificación principal.

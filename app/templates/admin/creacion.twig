@@ -69,6 +69,13 @@
         {% else %}
           <p class="text-xs text-tinta-suave">Guardá la Creación para subirle fotos.</p>
         {% endif %}
+        <label class="campo-interruptor">
+          <input type="checkbox" name="fotos_con_ia" value="1" class="sr-only" aria-describedby="ayuda-fotos-con-ia"{% if valores.fotos_con_ia %} checked{% endif %}>
+          <span class="flex-1">Hay fotos hechas con IA
+            <span id="ayuda-fotos-con-ia" class="block text-xs text-tinta-suave">Muestra un aviso debajo de las fotos en el Catálogo. El texto se cambia en Contenido del sitio.</span>
+          </span>
+          <span class="interruptor" aria-hidden="true"></span>
+        </label>
       </section>
     </div>
 
@@ -83,11 +90,11 @@
           {{ ui.segmentado({ nombre: 'disponibilidad', etiqueta: 'Disponibilidad', opciones: disponibilidades|map(d => d.etiqueta), valor: valores.disponibilidad }) }}
           {% if errores.disponibilidad ?? false %}<p class="campo-error">{{ errores.disponibilidad }}</p>{% endif %}
         </div>
-        <label class="campo-destacada max-lg:order-3">
+        <label class="campo-interruptor max-lg:order-3">
           <input type="checkbox" name="destacada" value="1" class="sr-only"{% if valores.destacada %} checked{% endif %}>
           {{ icono('star-filled') }}
           <span class="flex-1">Destacada en <span data-principal>{{ destacada_en ?? 'su Clasificación principal' }}</span></span>
-          <span class="interruptor interruptor-destacada" aria-hidden="true"></span>
+          <span class="interruptor" aria-hidden="true"></span>
         </label>
       </section>
 
