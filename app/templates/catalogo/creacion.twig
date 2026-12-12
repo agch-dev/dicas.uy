@@ -85,9 +85,11 @@
     {% if parecidas %}
       {# Las Subcategorías no visibles no tienen lista propia: «Ver más» va a su Categoría #}
       {% set conSubcategoria = principal.subcategoria_slug and principal.subcategoria_visible %}
+      {# Las Oportunidades no tienen por qué parecerse entre ellas: no se presentan como un gusto en común #}
+      {% set esOportunidad = principal.categoria_slug == constant('App\\Catalogo::OPORTUNIDADES') %}
       <section data-parecidas class="flex flex-col gap-3.5 px-4 pt-6 lg:gap-7 lg:px-0 lg:pt-24">
         <div class="flex flex-col gap-1 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-          <h2 class="text-[26px] leading-tight lg:text-4xl">También te puede gustar</h2>
+          <h2 class="text-[26px] leading-tight lg:text-4xl">{{ esOportunidad ? 'Otras oportunidades' : 'También te puede gustar' }}</h2>
           <a data-ver-mas href="{{ enCategoria }}{{ conSubcategoria ? '/' ~ principal.subcategoria_slug }}"
              class="flex items-center gap-2 text-[15px] font-semibold text-acento hover:underline lg:text-base [&_.icono]:size-[18px]">
             Ver más en {{ conSubcategoria ? principal.subcategoria : principal.categoria }}{{ icono('arrow-right') }}

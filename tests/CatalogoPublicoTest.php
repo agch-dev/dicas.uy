@@ -548,11 +548,13 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
     public function testVerMasLlevaALaClasificacionPrincipal(): void
     {
-        $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos'], ['mesa', null]]);
-        $this->crear('ACC-011', 'Gargantilla', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $collares = ['accesorios', 'collares-gargantillas-y-panuelos'];
+        $this->crear('ACC-010', 'Collar', [$collares, ['mesa', null]]);
         $this->crear('ACC-040', 'Cuello bordado', [['accesorios', 'cuellos-y-punos']]);
-        $this->crear('ACC-041', 'Puños', [['accesorios', 'cuellos-y-punos']]);
-        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
+        foreach (range(1, 3) as $n) {
+            $this->crear("ACC-01{$n}", "Gargantilla {$n}", [$collares]);
+            $this->crear("ACC-04{$n}", "Puños {$n}", [['accesorios', 'cuellos-y-punos']]);
+        }
 
         [, $collar] = $this->get('/catalogo/producto/collar');
         [, $cuello] = $this->get('/catalogo/producto/cuello-bordado');
@@ -560,20 +562,35 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
 
         $this->assertSame(['Ver más en Collares, gargantillas y pañuelos'], $this->textos($collar, $verMas));
         $this->assertSame(['/catalogo/accesorios/collares-gargantillas-y-panuelos'], $this->atributos($collar, $verMas, 'href'));
-        $this->assertSame(['Gargantilla', 'Servilletero'], $this->textos($collar, '//*[@data-parecidas]//*[@data-tarjeta]//*[@data-nombre]'));
         $this->assertSame(
-            ['Collares, gargantillas y pañuelos', 'Mesa'],
+            array_fill(0, 3, 'Collares, gargantillas y pañuelos'),
             $this->textos($collar, '//*[@data-parecidas]//*[@data-tarjeta]//*[@data-clasificacion]'),
         );
         $this->assertSame(['/catalogo/accesorios'], $this->atributos($cuello, $verMas, 'href'), 'Subcategoría no visible');
         $this->assertSame(['Ver más en Accesorios'], $this->textos($cuello, $verMas));
     }
 
-    public function testSinParecidasNoHayTambienTePuedeGustar(): void
+    public function testElTituloDeLasParecidasCambiaSiLaPrincipalEsOportunidades(): void
     {
-        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
+        $this->crear('OPO-001', 'Saldo', [['oportunidades', null], ['mesa', null]]);
+        $this->crear('MESA-001', 'Mantel', [['mesa', null], ['oportunidades', null]]);
+        foreach (range(2, 4) as $n) {
+            $this->crear("OPO-00{$n}", "Saldo {$n}", [['oportunidades', null]]);
+            $this->crear("MESA-00{$n}", "Mantel {$n}", [['mesa', null]]);
+        }
 
-        $this->assertCount(0, $this->nodos($this->get('/catalogo/producto/servilletero')[1], '//*[@data-parecidas]'));
+        $titulo = '//*[@data-parecidas]//h2';
+        $this->assertSame(['Otras oportunidades'], $this->textos($this->get('/catalogo/producto/saldo')[1], $titulo));
+        $this->assertSame(['También te puede gustar'], $this->textos($this->get('/catalogo/producto/mantel')[1], $titulo));
+    }
+
+    public function testConMenosDeTresParecidasNoHaySeccion(): void
+    {
+        foreach (range(1, 3) as $n) {
+            $this->crear("MESA-00{$n}", "Mantel {$n}", [['mesa', null]]);
+        }
+
+        $this->assertCount(0, $this->nodos($this->get('/catalogo/producto/mantel-1')[1], '//*[@data-parecidas]'));
     }
 
     public function testLasMigasDelDetalleNoMuestranUnaSubcategoriaOculta(): void

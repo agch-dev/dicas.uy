@@ -255,89 +255,58 @@ final class CatalogoTest extends BaseDeDatosTestCase
         $this->assertSame('flor-de-tela-2', $this->catalogo->porCodigo('FLOR-002')['slug']);
     }
 
-    public function testAlAzarTraeHastaNPublicadasDeLaClasificacionSinLaExcluida(): void
+    public function testLasParecidasSonAlAzarDeLaClasificacionPrincipalSinLaActual(): void
     {
-        $actual = $this->crear('FLOR-001', 'Flor 1', [['flores', 'tela']]);
+        $this->crear('FLOR-001', 'Flor 1', [['flores', 'tela'], ['accesorios', 'prendedores']]);
         foreach (range(2, 7) as $n) {
             $this->crear("FLOR-00{$n}", "Flor {$n}", [['flores', 'tela']]);
         }
         $this->crear('FLOR-008', 'Flor oculta', [['flores', 'tela']], ['estado' => 'oculta']);
         $this->crear('FLOR-009', 'Flor de papel', [['flores', 'papel']]);
+        $this->crear('ACC-001', 'Prendedor', [['accesorios', 'prendedores']]);
 
         $vistas = [];
         foreach (range(1, 20) as $_) {
-            $codigos = array_column($this->catalogo->alAzar('flores', 'tela', 4, [$actual]), 'codigo');
+            $codigos = $this->parecidas('FLOR-001');
             $this->assertCount(4, $codigos);
-            $this->assertEmpty(array_intersect($codigos, ['FLOR-001', 'FLOR-008', 'FLOR-009']));
+            $this->assertEmpty(array_diff($codigos, ['FLOR-002', 'FLOR-003', 'FLOR-004', 'FLOR-005', 'FLOR-006', 'FLOR-007']));
             $vistas[implode(',', $codigos)] = true;
         }
         $this->assertGreaterThan(1, count($vistas), 'Veinte pedidos dieron siempre las mismas Creaciones.');
     }
 
-    public function testAlAzarTraeMenosSiNoAlcanzan(): void
+    public function testConMenosDeTresParecidasNoHayNingunaNiSeCompletaConLasSecundarias(): void
     {
-        $actual = $this->crear('MESA-001', 'Individual', [['mesa', null]]);
-        $this->crear('MESA-002', 'Servilletero', [['mesa', null]]);
+        $this->crear('TEM-001', 'Moño navideño', [['tematicos', 'navidad'], ['mesa', null]]);
+        $this->crear('TEM-002', 'Estrella', [['tematicos', 'navidad']]);
+        $this->crear('TEM-003', 'Campana', [['tematicos', 'navidad']]);
+        foreach (range(1, 4) as $n) {
+            $this->crear("MESA-00{$n}", "Mantel {$n}", [['mesa', null]]);
+        }
 
-        $this->assertSame(['MESA-002'], array_column($this->catalogo->alAzar('mesa', null, 4, [$actual]), 'codigo'));
+        $this->assertSame([], $this->parecidas('TEM-001'));
+
+        $this->crear('TEM-004', 'Pesebre', [['tematicos', 'navidad']]);
+        $this->assertSame(['TEM-002', 'TEM-003', 'TEM-004'], self::ordenados($this->parecidas('TEM-001')));
     }
 
-    public function testAlAzarExcluyeVariasCreaciones(): void
-    {
-        $actual = $this->crear('MESA-001', 'Individual', [['mesa', null]]);
-        $yaSalio = $this->crear('MESA-002', 'Servilletero', [['mesa', null]]);
-        $this->crear('MESA-003', 'Posavasos', [['mesa', null]]);
-
-        $this->assertSame(['MESA-003'], array_column($this->catalogo->alAzar('mesa', null, 4, [$actual, $yaSalio]), 'codigo'));
-    }
-
-    public function testAlAzarSinExcluirNiPedirNada(): void
+    public function testLasParecidasSinStockSoloCompletanSiLasDemasNoAlcanzan(): void
     {
         $this->crear('MESA-001', 'Individual', [['mesa', null]]);
-
-        $this->assertSame(['MESA-001'], array_column($this->catalogo->alAzar('mesa', null, 4, []), 'codigo'));
-        $this->assertSame([], $this->catalogo->alAzar('mesa', null, 0, []));
-    }
-
-    public function testLasParecidasSonDeLaClasificacionPrincipalSinLaActual(): void
-    {
-        $this->crear('FLOR-001', 'Rosa', [['flores', 'tela'], ['accesorios', 'prendedores']]);
-        foreach (range(2, 7) as $n) {
-            $this->crear("FLOR-00{$n}", "Flor {$n}", [['flores', 'tela']]);
+        foreach (range(2, 4) as $n) {
+            $this->crear("MESA-00{$n}", "Sin stock {$n}", [['mesa', null]], ['disponibilidad' => 'sin_stock']);
         }
-        $this->crear('FLOR-008', 'Flor de papel', [['flores', 'papel']]);
-        $this->crear('ACC-001', 'Prendedor', [['accesorios', 'prendedores']]);
+        $this->crear('MESA-005', 'Mantel', [['mesa', null]]);
+        $this->crear('MESA-006', 'Camino', [['mesa', null]], ['disponibilidad' => 'por_encargo']);
+        $this->crear('MESA-007', 'Servilletero', [['mesa', null]]);
 
-        $parecidas = $this->catalogo->parecidas($this->catalogo->porCodigo('FLOR-001'));
-
+        $parecidas = $this->parecidas('MESA-001');
         $this->assertCount(4, $parecidas);
-        $this->assertEmpty(array_diff(array_column($parecidas, 'codigo'), ['FLOR-002', 'FLOR-003', 'FLOR-004', 'FLOR-005', 'FLOR-006', 'FLOR-007']));
-    }
+        $this->assertSame(['MESA-005', 'MESA-006', 'MESA-007'], self::ordenados(array_slice($parecidas, 0, 3)));
+        $this->assertContains($parecidas[3], ['MESA-002', 'MESA-003', 'MESA-004']);
 
-    public function testSiNoAlcanzanLasParecidasSeCompletanConLasSecundariasEnOrden(): void
-    {
-        $this->crear('TEM-001', 'Moño navideño', [['tematicos', 'navidad'], ['accesorios', 'prendedores'], ['mesa', null]]);
-        $this->crear('TEM-002', 'Estrella', [['tematicos', 'navidad']]);
-        $this->crear('TEM-003', 'Estrella oculta', [['tematicos', 'navidad']], ['estado' => 'oculta']);
-        $this->crear('ACC-001', 'Prendedor flor', [['accesorios', 'prendedores'], ['tematicos', 'navidad']]);
-        $this->crear('ACC-002', 'Prendedor hoja', [['accesorios', 'prendedores']]);
-        $this->crear('ACC-003', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
-        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
-        $this->crear('MESA-002', 'Mantel', [['mesa', null]]);
-
-        $parecidas = array_column($this->catalogo->parecidas($this->catalogo->porCodigo('TEM-001')), 'codigo');
-
-        $this->assertCount(4, $parecidas);
-        $this->assertSame(['ACC-001', 'TEM-002'], self::ordenados(array_slice($parecidas, 0, 2)), 'Primero las de la principal');
-        $this->assertSame('ACC-002', $parecidas[2], 'Después la primera secundaria, sin repetir');
-        $this->assertContains($parecidas[3], ['MESA-001', 'MESA-002']);
-    }
-
-    public function testUnaCreacionSolaNoTieneParecidas(): void
-    {
-        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
-
-        $this->assertSame([], $this->catalogo->parecidas($this->catalogo->porCodigo('MESA-001')));
+        $this->crear('MESA-008', 'Posavasos', [['mesa', null]]);
+        $this->assertSame(['MESA-005', 'MESA-006', 'MESA-007', 'MESA-008'], self::ordenados($this->parecidas('MESA-001')));
     }
 
     public function testUnaClasificacionQueNoEsListaIgualTieneSuPrincipal(): void
@@ -374,6 +343,12 @@ final class CatalogoTest extends BaseDeDatosTestCase
             ['codigo' => $codigo, 'nombre' => $nombre] + $datos + ['estado' => 'publicada'],
             array_map(fn (array $par) => ['categoria' => $par[0], 'subcategoria' => $par[1]], $clasificacion),
         );
+    }
+
+    /** Los Códigos de las parecidas de la Creación `$codigo` */
+    private function parecidas(string $codigo): array
+    {
+        return array_column($this->catalogo->parecidas($this->catalogo->porCodigo($codigo)), 'codigo');
     }
 
     private function medio(int $creacion, string $tipo, string $archivo, int $posicion): void

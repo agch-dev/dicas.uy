@@ -25,6 +25,9 @@ final class Catalogo
     /** El slug de Oportunidades, que en el Catálogo va siempre última y con su propia bajada */
     public const OPORTUNIDADES = 'oportunidades';
 
+    /** Con menos Creaciones que estas, el detalle no recomienda ninguna: la sección quedaría pobre */
+    private const MINIMO_PARECIDAS = 3;
+
     /** Las columnas de `creaciones` que se cargan a mano o por Importación (el slug se genera). */
     public const CAMPOS = [
         'codigo', 'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
@@ -191,47 +194,27 @@ final class Catalogo
     }
 
     /**
-     * Hasta `$cuantas` Creaciones Publicadas al azar (distintas en cada llamada) de una Clasificación,
-     * sin las de `$excepto` (por ejemplo, la actual y las que ya se mostraron).
-     *
-     * @param list<int> $excepto ids de Creaciones
-     */
-    public function alAzar(string $categoria, ?string $subcategoria, int $cuantas, array $excepto): array
-    {
-        if ($cuantas <= 0) {
-            return [];
-        }
-
-        $excepto = array_values(array_map('intval', $excepto));
-        $sinExcepto = $excepto ? 'AND c.id NOT IN (' . implode(', ', array_fill(0, count($excepto), '?')) . ')' : '';
-        $stmt = $this->db->prepare(
-            self::LISTADO . self::EN_CLASIFICACION . "
-             WHERE c.estado = 'publicada' {$sinExcepto}
-             ORDER BY RAND()
-             LIMIT {$cuantas}"
-        );
-        $stmt->execute([$categoria, $subcategoria, $subcategoria, ...$excepto]);
-
-        return $stmt->fetchAll();
-    }
-
-    /**
-     * Las de «También te puede gustar»: hasta `$cuantas` Creaciones Publicadas al azar de la Clasificación principal
-     * de `$creacion`, sin ella. Si no alcanzan, se completa con las secundarias, en el orden de su Clasificación.
+     * Las que se recomiendan en el detalle de `$creacion`: hasta `$cuantas` Creaciones Publicadas de su Clasificación
+     * principal, sin ella, al azar (distintas en cada llamada). Las Sin stock solo completan si las demás no alcanzan.
+     * Con menos de MINIMO_PARECIDAS no se recomienda ninguna.
      *
      * @param array $creacion una Creación de porSlug o porCodigo
      */
     public function parecidas(array $creacion, int $cuantas = 4): array
     {
-        $parecidas = [];
-        $excepto = [$creacion['id']];
-        foreach ($creacion['clasificacion'] as $lugar) {
-            $mas = $this->alAzar($lugar['categoria_slug'], $lugar['subcategoria_slug'], $cuantas - count($parecidas), $excepto);
-            $parecidas = [...$parecidas, ...$mas];
-            $excepto = [...$excepto, ...array_column($mas, 'id')];
-        }
+        $principal = $creacion['clasificacion'][0];
+        $stmt = $this->db->prepare(
+            self::LISTADO . self::EN_CLASIFICACION . "
+             WHERE c.estado = 'publicada' AND c.id <> ?
+             ORDER BY c.disponibilidad = 'sin_stock', RAND()
+             LIMIT {$cuantas}"
+        );
+        $stmt->execute([
+            $principal['categoria_slug'], $principal['subcategoria_slug'], $principal['subcategoria_slug'], $creacion['id'],
+        ]);
+        $parecidas = $stmt->fetchAll();
 
-        return $parecidas;
+        return count($parecidas) < self::MINIMO_PARECIDAS ? [] : $parecidas;
     }
 
     /**
