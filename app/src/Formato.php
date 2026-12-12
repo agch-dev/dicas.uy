@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App;
 
 /**
- * Cómo se escriben en el admin las fechas, los plazos, las cantidades y las listas. Las fechas llegan como las da
- * la base («2026-12-12 10:30:00») y se muestran sin cambiarles la zona horaria.
+ * Cómo se escriben en el admin las fechas, los plazos, las cantidades y las listas, y en todo el sitio un texto de
+ * varias líneas donde entra una sola. Las fechas llegan como las da la base («2026-12-12 10:30:00») y se muestran
+ * sin cambiarles la zona horaria.
  */
 final class Formato
 {
@@ -54,6 +55,14 @@ final class Formato
         }
 
         return $partes === [] ? (string) $ultima : implode(', ', $partes) . " {$conjuncion} " . $ultima;
+    }
+
+    /** «1: $450 / 2: $850»: un texto de varias líneas (el precio) en una sola, sin las líneas vacías. */
+    public static function enUnaLinea(?string $texto): string
+    {
+        $lineas = array_map(trim(...), preg_split('/\r\n|\r|\n/', (string) $texto));
+
+        return implode(' / ', array_filter($lineas, fn (string $linea) => $linea !== ''));
     }
 
     private static function duracion(int $minutos): string

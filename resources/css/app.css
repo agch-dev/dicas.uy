@@ -2036,6 +2036,13 @@
       color: var(--color-tinta);
     }
 
+    /* El precio y las medidas conservan sus renglones */
+    .valor-importado,
+    .valor-actual,
+    .valor-fuente {
+      white-space: pre-line;
+    }
+
     .valor-origen {
       font-size: 12px;
       white-space: nowrap;

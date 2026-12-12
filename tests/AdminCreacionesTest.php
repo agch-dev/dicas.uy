@@ -212,7 +212,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         // Textos
         $this->assertMatchesRegularExpression('#name="codigo"[^>]*value="ACC-001"#', $html);
         $this->assertStringContainsString('Las Importaciones encuentran la Creación por su Código', $html);
-        $this->assertMatchesRegularExpression('#name="precio"[^>]*value="\$890"#', $html);
+        $this->assertMatchesRegularExpression('#<textarea[^>]*name="precio"[^>]*>\$890</textarea>#', $html);
         $this->assertStringContainsString("Flor: 9 cm\nCordón: 45 cm</textarea>", $html);
         // Fotos y Reels: en la computadora se ordenan y se editan en la tarjeta; en el celular, una tira con su link
         $this->assertMatchesRegularExpression('#<section class="tarjeta[^"]*" id="fotos-y-reels"#', $html);
@@ -253,6 +253,19 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
             ['valor' => 'precio', 'anterior' => '$890', 'nuevo' => '$950'],
             ['valor' => 'clasificacion', 'anterior' => [['accesorios', null]], 'nuevo' => [['oportunidades', null], ['accesorios', null]]],
         ], $cambio['valores']);
+    }
+
+    public function testElPrecioDeVariasLineasSeEditaSinPerderlasYEnElListadoVaEnUna(): void
+    {
+        $id = $this->crear('ACC-001', 'Fajín bordado', [['accesorios', null]]);
+
+        $this->post("/admin/creaciones/{$id}", $this->formulario(['precio' => "1 x \$300\r\n5 x \$250 c/u\r\n"]));
+
+        $this->assertSame("1 x \$300\n5 x \$250 c/u", $this->catalogo->porId($id)['precio']);
+        $this->assertStringContainsString(">1 x \$300\n5 x \$250 c/u</textarea>", $this->get("/admin/creaciones/{$id}")[1]);
+        $listado = $this->get('/admin/creaciones')[1];
+        $this->assertStringContainsString('<td>1 x $300 / 5 x $250 c/u</td>', $listado);
+        $this->assertStringContainsString('ACC-001 · 1 x $300 / 5 x $250 c/u', $listado);
     }
 
     public function testOcultarUnaCreacionLaDescuentaEnLaLanding(): void

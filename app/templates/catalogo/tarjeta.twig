@@ -21,7 +21,7 @@
     <span data-nombre class="font-titulos text-[17px] leading-tight font-medium group-hover:underline lg:text-[22px]">{{ creacion.nombre }}</span>
   </span>
   <span class="flex items-center justify-between gap-3">
-    <span data-precio class="min-w-0 truncate text-[15px] font-semibold lg:text-lg">{{ creacion.precio }}</span>
-    <span class="boton-flecha hidden size-9 lg:flex">{{ icono('arrow-right') }}</span>
+    <span data-precio class="min-w-0 text-[15px] leading-snug font-semibold wrap-anywhere lg:text-lg lg:leading-snug">{{ creacion.precio|en_una_linea }}</span>
+    <span class="boton-flecha hidden size-9 shrink-0 lg:flex">{{ icono('arrow-right') }}</span>
   </span>
 </a>

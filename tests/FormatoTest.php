@@ -35,4 +35,11 @@ final class FormatoTest extends TestCase
         $this->assertSame('a, b o c', Formato::enumerar(['a', 'b', 'c'], 'o'));
         $this->assertSame('Publicada u Oculta', Formato::enumerar(['Publicada', 'Oculta'], 'o'));
     }
+
+    public function testUnTextoDeVariasLineasEnUnaSola(): void
+    {
+        $this->assertSame('$ 300 c/u', Formato::enUnaLinea('$ 300 c/u'));
+        $this->assertSame('1 x $300 / 5 x $250 c/u', Formato::enUnaLinea("1 x \$300 \r\n\n 5 x \$250 c/u\n"));
+        $this->assertSame('', Formato::enUnaLinea(null));
+    }
 }

@@ -223,7 +223,8 @@ final class VistaPrevia
         foreach ($valores as $valor => $cambiado) {
             $partes[] = Valores::NOMBRES[$valor][0] . ': ' . (in_array($valor, self::LARGOS, true)
                 ? 'cambia'
-                : Valores::texto($valor, $cambiado['actual'], $this->lugares) . ' → ' . Valores::texto($valor, $cambiado['fuente'], $this->lugares));
+                : Formato::enUnaLinea(Valores::texto($valor, $cambiado['actual'], $this->lugares)) . ' → '
+                    . Formato::enUnaLinea(Valores::texto($valor, $cambiado['fuente'], $this->lugares)));
         }
         $importados = array_filter($valores, fn (array $cambiado) => $cambiado['origen_actual'] === 'importacion');
 
