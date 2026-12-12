@@ -1267,6 +1267,12 @@
     box-shadow: 0 6px 16px color-mix(in srgb, var(--color-espresso) 15%, transparent);
   }
 
+  /* Mientras se arrastra, el puntero es de la lista (admin-ordenable.js) */
+  :has(> [data-fila].arrastrando) {
+    cursor: grabbing;
+    user-select: none;
+  }
+
   /* Edición: tira de la imagen (celular) */
   .tira-imagen {
     display: flex;
@@ -2622,13 +2628,22 @@
     background: var(--color-admin-gris);
     font-size: 13px;
 
-    &.arrastrando {
-      opacity: 0.6;
+    /* La manija se agarra de todo el alto de la fila, no solo del ícono */
+    .agarre {
+      align-self: stretch;
+      margin: -8px -10px;
+      padding: 8px 10px;
+      touch-action: none;
     }
 
     @variant max-lg {
       padding: 10px;
       font-size: 14px;
+
+      .agarre {
+        margin: -10px;
+        padding: 10px;
+      }
     }
   }
 
