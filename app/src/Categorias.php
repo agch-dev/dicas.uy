@@ -19,7 +19,7 @@ final class Categorias
     private const TIENE_CREACIONES = 'Tiene Creaciones: no se puede borrar. Ocultala o mové sus Creaciones.';
 
     /** Las rutas de /catalogo que no pueden ser una Categoría (ver routes.php) */
-    private const RESERVADOS = ['producto'];
+    private const RESERVADOS = ['producto', 'buscar'];
 
     public function __construct(private PDO $db)
     {

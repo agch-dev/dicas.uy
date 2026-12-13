@@ -1,6 +1,8 @@
 {# Menú compartido por la landing y el Catálogo. Salvo Catálogo, los links van a secciones de la landing desde cualquier
    página, en el orden en que aparecen. Los opcionales dependen de lo que pasa la página (ver App\Landing\Menu):
-   menu_sobre (el título de la sección), menu_feria ("Feria 2026") y menu_preguntas. #}
+   menu_sobre (el título de la sección), menu_feria ("Feria 2026") y menu_preguntas.
+   El buscador no va donde la página ya tiene el suyo (`sin_buscador`, en catalogo/buscar.twig). #}
+{% set con_buscador = not (sin_buscador ?? false) %}
 {% set links = [{ texto: 'Catálogo', href: base ~ '/catalogo' }] %}
 {% if menu_sobre ?? false %}
   {% set links = links|merge([{ texto: menu_sobre, href: base ~ '/#sobre' }]) %}
@@ -13,9 +15,10 @@
   {% set links = links|merge([{ texto: 'Preguntas frecuentes', href: base ~ '/#preguntas' }]) %}
 {% endif %}
 <header class="bg-dorado">
-  {# Computadora: el logo centrado con las redes a su derecha y, abajo, los links. La primera columna, vacía, centra el logo. #}
+  {# Computadora: el logo centrado con las redes a su derecha y, abajo, los links. La primera columna, con el buscador o vacía, centra el logo. #}
   <div class="hidden px-(--margen) pt-6 pb-5 lg:block">
     <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-10">
+      {% if con_buscador %}{% include 'sitio/buscador.twig' with { clase: 'h-11 w-full max-w-[300px]' } %}{% endif %}
       <a href="{{ base }}/" class="col-start-2 rounded-full">
         <img src="{{ base }}/LogoDicas_blanco.png" alt="{{ sitio.nombre }}" width="148" height="148" class="block rounded-full shadow-[0_10px_28px_color-mix(in_srgb,var(--color-espresso)_20%,transparent)]">
       </a>
@@ -45,5 +48,6 @@
         <a href="{{ link.href }}">{{ link.texto }}</a>
       {% endfor %}
     </nav>
+    {% if con_buscador %}{% include 'sitio/buscador.twig' with { clase: 'mt-3.5 h-11' } %}{% endif %}
   </div>
 </header>

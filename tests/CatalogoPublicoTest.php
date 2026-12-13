@@ -671,6 +671,106 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
     }
 
     /** @param list<array{0: string, 1: ?string}> $clasificacion pares de slugs Categoría, Subcategoría */
+    public function testBuscarEncuentraPorCadaDatoSinImportarTildesMayusculasNiPlurales(): void
+    {
+        $this->crear('ACC-001', 'Pañuelo pintado', [['accesorios', 'con-corbatas']], ['descripcion_corta' => 'De algodón', 'descripcion_larga' => 'Teñido con lavanda']);
+        $this->crear('MESA-001', 'Servilletero', [['mesa', null]]);
+
+        foreach (['PANUELOS', 'pañuelo', 'acc-001', 'algodon', 'Lavanda', 'corbata', 'accesorio', 'pañuelo de corbatas', '¡pañuelo!'] as $texto) {
+            $this->assertSame(['Pañuelo pintado'], $this->buscar($texto), $texto);
+        }
+        $this->assertSame([], $this->buscar('pañuelo mesa'));
+        $this->assertSame([], $this->buscar('%'));
+    }
+
+    public function testBuscarNoMuestraLasOcultasNiEncuentraPorUnaSubcategoriaOculta(): void
+    {
+        $this->crear('ACC-001', 'Bolso', [['accesorios', 'con-corbatas']]);
+        $this->crear('ACC-002', 'Bolso oculto', [['accesorios', 'con-corbatas']], ['estado' => 'oculta']);
+        $this->db->exec("UPDATE subcategorias SET visible = 0 WHERE slug = 'con-corbatas'");
+
+        $this->assertSame(['Bolso'], $this->buscar('bolso'));
+        [, $html] = $this->get('/catalogo/buscar?q=corbata');
+        $this->assertSame([], $this->textos($html, '//*[@data-tarjeta]'));
+        $this->assertSame([], $this->textos($html, '//a[@data-lugar]'));
+    }
+
+    public function testBuscarMuestraPrimeroLasQueCoincidenEnElNombreYUnaVezCadaUna(): void
+    {
+        $this->crear('ACC-001', 'Collar de corbata', [['accesorios', 'con-corbatas'], ['accesorios', 'otros']]);
+        $this->crear('ACC-002', 'Bolso', [['accesorios', 'con-corbatas']], ['destacada' => true]);
+
+        $this->assertSame(['Collar de corbata', 'Bolso'], $this->buscar('corbatas'));
+    }
+
+    public function testLosResultadosMuestranLaCantidadYLosLugaresQueCoinciden(): void
+    {
+        $this->crear('ACC-001', 'Collar', [['accesorios', 'con-corbatas']]);
+
+        [$status, $html] = $this->get('/catalogo/buscar?q=corbatas');
+
+        $this->assertSame(200, $status);
+        $this->assertSame(['«corbatas»'], $this->textos($html, '//h1'));
+        $this->assertStringContainsString('Encontré 1 pieza con', $html);
+        $this->assertSame(['corbatas'], $this->atributos($html, '//form[@data-buscador]//input', 'value'));
+        $this->assertSame(['Accesorios › Con corbatas 1 pieza'], $this->textos($html, '//a[@data-lugar]'));
+        $this->assertSame(['/catalogo/accesorios/con-corbatas'], $this->atributos($html, '//a[@data-lugar]', 'href'));
+        $this->assertSame([], $this->textos($html, '//a[@data-encargo]'));
+
+        [, $html] = $this->get('/catalogo/buscar?q=accesorios');
+        $this->assertSame(['/catalogo/accesorios'], $this->atributos($html, '//a[@data-lugar]', 'href'));
+    }
+
+    public function testSinResultadosInvitaAUnEncargoYAMirarPorCategoria(): void
+    {
+        [$status, $html] = $this->get('/catalogo/buscar?q=mochila');
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('No encontré nada con', $html);
+        $this->assertSame(
+            [$this->whatsapp('¡Hola! Busqué «mochila» en el Catálogo de DICAS y no lo encontré. ¿Se podría hacer por encargo?')],
+            $this->atributos($html, '//a[@data-encargo]', 'href'),
+        );
+        $this->assertCount(8, $this->nodos($html, '//a[@data-categoria]'));
+    }
+
+    public function testBuscarNadaLlevaAlCatalogo(): void
+    {
+        $this->app = $this->app('/dicas');
+        foreach (['', '?q=', '?q=%20%20', '?q[]=collar'] as $query) {
+            $response = $this->app->handle((new ServerRequestFactory())->createServerRequest('GET', 'https://dicas.uy/dicas/catalogo/buscar' . $query));
+            $this->assertSame(302, $response->getStatusCode(), $query);
+            $this->assertSame('/dicas/catalogo', $response->getHeaderLine('Location'));
+        }
+    }
+
+    public function testLoBuscadoSeEscapaYUnTextoInvalidoNoRompe(): void
+    {
+        [, $html] = $this->get('/catalogo/buscar?q=' . rawurlencode('<b>"hola"</b>'));
+        $this->assertStringNotContainsString('<b>', $html);
+
+        $this->assertSame(200, $this->get('/catalogo/buscar?q=%FFabc')[0]);
+        $this->assertSame(200, $this->get('/catalogo/buscar?q=' . str_repeat('a%20', 500))[0]);
+    }
+
+    public function testElMenuTieneElBuscadorSalvoEnLosResultados(): void
+    {
+        [, $html] = $this->get('/catalogo/mesa');
+        // Uno para computadora y otro para celular
+        $this->assertSame(['/catalogo/buscar', '/catalogo/buscar'], $this->atributos($html, '//form[@data-buscador-menu]', 'action'));
+
+        [, $html] = $this->get('/catalogo/buscar?q=collar');
+        $this->assertCount(0, $this->nodos($html, '//form[@data-buscador-menu]'));
+    }
+
+    /** @return list<string> los nombres de los resultados */
+    private function buscar(string $texto): array
+    {
+        [, $html] = $this->get('/catalogo/buscar?q=' . rawurlencode($texto));
+
+        return $this->textos($html, '//*[@data-tarjeta]//*[@data-nombre]');
+    }
+
     private function crear(string $codigo, string $nombre, array $clasificacion, array $datos = []): int
     {
         return $this->catalogo->crear(

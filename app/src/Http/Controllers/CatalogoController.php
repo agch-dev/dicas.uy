@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Busqueda;
 use App\Catalogo;
+use App\Http\Redirect;
 use App\Landing\Contenido;
 use App\Landing\Feria;
 use App\Landing\Menu;
@@ -54,6 +56,25 @@ final class CatalogoController
             'categoria' => $categoria,
             'subcategoria' => $subcategoria,
             'creaciones' => $creaciones,
+        ] + $this->menu());
+    }
+
+    /** Los resultados de buscar `q` en el Catálogo. Sin nada que buscar, lleva al inicio del Catálogo. */
+    public function buscar(Request $request, Response $response): Response
+    {
+        $busqueda = new Busqueda($request->getQueryParams()['q'] ?? '');
+        if ($busqueda->texto === '') {
+            return Redirect::to($request, '/catalogo');
+        }
+
+        $creaciones = $this->catalogo->buscar($busqueda);
+
+        return $this->view->render($response, 'catalogo/buscar.twig', [
+            'busqueda' => $busqueda->texto,
+            'creaciones' => $creaciones,
+            'lugares' => $this->catalogo->buscarLugares($busqueda),
+            'categorias' => $creaciones === [] ? $this->catalogo->categorias() : [],
+            'whatsapp' => $this->sitio->whatsappUrl("¡Hola! Busqué «{$busqueda->texto}» en el Catálogo de DICAS y no lo encontré. ¿Se podría hacer por encargo?"),
         ] + $this->menu());
     }
 

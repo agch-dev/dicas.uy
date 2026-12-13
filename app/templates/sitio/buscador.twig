@@ -1,0 +1,8 @@
+{# El buscador del menú: se busca con Enter (sin JS). Recibe `clase` con su tamaño.
+   En el celular el texto es de 16px: con menos, iOS agranda la página al tocar el campo. #}
+<form action="{{ base }}/catalogo/buscar" role="search" data-buscador-menu
+      class="flex items-center gap-2.5 rounded-full bg-crema px-[18px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tinta {{ clase }}">
+  {{ icono('search') }}
+  <input type="search" name="q" required maxlength="80" enterkeyhint="search" aria-label="Buscar en el Catálogo" placeholder="Buscar en el Catálogo"
+         class="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-tinta-suave placeholder:opacity-100 lg:text-[15px]">
+</form>
