@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Importacion\TakeoutLocal;
 
+use App\Http\Middleware\RequireTakeoutToken;
 use CURLFile;
 
 /**
- * La API de la Importación de fotos por HTTP, con curl y `Authorization: Bearer <token>`. Abrir, pedir los hashes y
+ * La API de la Importación de fotos por HTTP, con curl y `X-Takeout-Token: <token>`. Abrir, pedir los hashes y
  * cerrar se vuelven a intentar si no hubo respuesta o fue un 5xx; subir no, porque manda archivos grandes y el script
  * corta ahí.
  */
@@ -85,7 +86,7 @@ final class ApiHttp implements Api
         curl_setopt_array($curl, [
             CURLOPT_CUSTOMREQUEST => $metodo,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => ["Authorization: Bearer {$this->token}", 'Accept: application/json'],
+            CURLOPT_HTTPHEADER => [RequireTakeoutToken::ENCABEZADO . ": {$this->token}", 'Accept: application/json'],
             CURLOPT_CONNECTTIMEOUT => 20,
             // Subir los archivos de una Creación puede tardar con una conexión lenta
             CURLOPT_TIMEOUT => 600,

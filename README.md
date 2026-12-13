@@ -85,7 +85,7 @@ Las miniaturas de lo que subió el Takeout, que espera fuera de `public/`, las s
 
 ### API del Takeout
 
-El script local de la Importación de fotos llama a `/admin/api/importaciones/takeout` con `Authorization: Bearer <takeoutToken>` (de `config.php`; en local, `dev-takeout`). Sin sesión ni CSRF. Responde JSON y los errores van en `error`.
+El script local de la Importación de fotos llama a `/admin/api/importaciones/takeout` con `X-Takeout-Token: <takeoutToken>` (de `config.php`; en local, `dev-takeout`). Sin sesión ni CSRF. Responde JSON y los errores van en `error`.
 
 | Pedido | Qué hace |
 |---|---|

@@ -503,7 +503,7 @@ final class TakeoutTest extends BaseDeDatosTestCase
             ->withParsedBody($campos)
             ->withUploadedFiles($archivos);
         if ($token !== null) {
-            $pedido = $pedido->withHeader('Authorization', "Bearer {$token}");
+            $pedido = $pedido->withHeader('X-Takeout-Token', $token);
         }
 
         return $this->app->handle($pedido);
