@@ -71,7 +71,7 @@ final class ApiEnProceso implements Api
             (new ServerRequestFactory())->createServerRequest($metodo, $ruta)
                 ->withParsedBody($campos)
                 ->withUploadedFiles($archivos)
-                ->withHeader('Authorization', "Bearer {$this->token}"),
+                ->withHeader('X-Takeout-Token', $this->token),
         );
         $datos = json_decode((string) $respuesta->getBody(), true, flags: JSON_THROW_ON_ERROR);
         if ($respuesta->getStatusCode() >= 400) {
