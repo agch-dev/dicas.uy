@@ -526,6 +526,26 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertSame(['1 / 2'], $this->textos($html, '//*[@data-galeria]//*[@aria-live="polite"]'));
     }
 
+    public function testElMarcoDeLaGaleriaSeExpandeConUnReelYElVideoVaEntero(): void
+    {
+        $conFotos = $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->catalogo->actualizar($conFotos, [], medios: [['tipo' => 'foto', 'archivo' => 'f1'], ['tipo' => 'reel', 'archivo' => 'r1']]);
+        $soloReel = $this->crear('ACC-011', 'Aro', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->catalogo->actualizar($soloReel, [], medios: [['tipo' => 'reel', 'archivo' => 'r2']]);
+
+        [, $collar] = $this->get('/catalogo/producto/collar');
+        [, $aro] = $this->get('/catalogo/producto/aro');
+
+        foreach (['//*[@data-tira]', '//*[@data-marco]'] as $marco) {
+            $this->assertCount(0, $this->nodos($collar, "{$marco}[@data-reel]"), 'Empieza con una foto');
+            $this->assertCount(1, $this->nodos($aro, "{$marco}[@data-reel]"), 'Empieza con un Reel');
+        }
+        $this->assertStringContainsString('reels: [false,true]', $this->atributos($collar, '//*[@data-galeria]', 'x-data')[0]);
+        foreach ($this->atributos($collar, '//*[@data-galeria]//video', 'class') as $clases) {
+            $this->assertStringContainsString('object-contain', $clases);
+        }
+    }
+
     public function testUnaCreacionSinReelsNoMuestraElIconoDePlay(): void
     {
         $id = $this->crear('ACC-010', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
