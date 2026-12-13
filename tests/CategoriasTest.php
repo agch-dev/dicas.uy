@@ -216,6 +216,7 @@ final class CategoriasTest extends BaseDeDatosTestCase
     public function testElSlugDeUnaCategoriaNuevaEsUnicoYNoEsUnaRutaReservada(): void
     {
         $this->assertSame('flores-2', $this->categorias->una($this->categorias->crear(['nombre' => 'Flores', 'intro' => '']))['slug']);
+        $this->assertSame('buscar-2', $this->categorias->una($this->categorias->crear(['nombre' => 'Buscar', 'intro' => '']))['slug']);
         $this->assertSame('producto-2', $this->categorias->una($this->categorias->crear(['nombre' => 'Producto', 'intro' => '']))['slug']);
         $this->assertSame('categoria', $this->categorias->una($this->categorias->crear(['nombre' => '¡!', 'intro' => '']))['slug']);
     }

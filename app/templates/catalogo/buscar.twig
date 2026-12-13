@@ -1,0 +1,76 @@
+{# Los resultados del buscador. Recibe `busqueda` (lo escrito), `creaciones` (Catalogo::buscar), `lugares`
+   (Catalogo::buscarLugares) y, si no hay Creaciones, `categorias` y `whatsapp` (el link para preguntar por un Encargo). #}
+{% extends 'layouts/sitio.twig' %}
+
+{% set sin_buscador = true %}
+{% set cantidad = creaciones|length %}
+{% set chip = 'flex items-center gap-2 rounded-full px-3.5 py-2.5 text-sm leading-snug font-semibold shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-tinta)_20%,transparent)] hover:bg-tinta/5 lg:px-4' %}
+
+{% block title %}«{{ busqueda }}» · Búsqueda · {{ sitio.nombre }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+  <div class="mx-auto box-content flex max-w-sitio flex-col gap-4 px-4 pt-5 pb-10 lg:gap-0 lg:px-(--margen) lg:pt-0 lg:pb-24">
+    <header class="flex flex-col gap-4 lg:gap-8 lg:pt-18 lg:pb-10">
+      {% include 'catalogo/encabezado.twig' with {
+        migas: [{ texto: 'Inicio', href: base ~ '/' }, { texto: 'Catálogo', href: base ~ '/catalogo' }, { texto: 'Búsqueda' }],
+        kicker: cantidad ? 'Encontré ' ~ cantidad ~ (cantidad == 1 ? ' pieza' : ' piezas') ~ ' con' : 'No encontré nada con',
+        titulo: '«' ~ busqueda ~ '»',
+      } only %}
+
+      <form action="{{ base }}/catalogo/buscar" role="search" data-buscador
+            class="flex h-[52px] max-w-[720px] items-center gap-2.5 rounded-full bg-polaroid pr-1.5 pl-[18px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-tinta)_20%,transparent)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acento lg:h-[60px] lg:gap-3.5 lg:pr-[7px] lg:pl-6">
+        <span class="hidden text-acento lg:block [&_.icono]:size-[22px]">{{ icono('search') }}</span>
+        {# La ✕ propia del navegador se esconde: «Borrar» hace lo mismo en todos #}
+        <input type="search" name="q" value="{{ busqueda }}" required maxlength="80" enterkeyhint="search" aria-label="Buscar en el Catálogo" placeholder="¿Qué estás buscando?"
+               class="h-full min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:font-normal placeholder:text-tinta-suave placeholder:opacity-100 lg:text-[17px] [&::-webkit-search-cancel-button]:hidden">
+        <a href="{{ base }}/catalogo" data-borrar aria-label="Borrar la búsqueda y volver al Catálogo" class="flex size-10 shrink-0 items-center justify-center rounded-full text-tinta-suave hover:text-tinta [&_.icono]:size-5">{{ icono('x') }}</a>
+        <button class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-acento text-[15px] font-semibold text-crema hover:bg-acento-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento lg:h-[46px] lg:w-auto lg:px-[26px] [&_.icono]:size-5 lg:[&_.icono]:hidden">
+          {{ icono('search') }}<span class="sr-only lg:not-sr-only">Buscar</span>
+        </button>
+      </form>
+
+      {% if lugares %}
+        <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 lg:border-t lg:border-linea lg:pt-5">
+          <p class="text-[13px] text-tinta-suave lg:text-sm">También podés mirar</p>
+          <ul class="flex flex-wrap gap-2 lg:gap-2.5">
+            {% for lugar in lugares %}
+              <li>
+                <a href="{{ base }}/catalogo/{{ lugar.categoria_slug }}{{ lugar.subcategoria_slug ? '/' ~ lugar.subcategoria_slug }}" data-lugar class="{{ chip }}">
+                  {{ lugar.categoria }}{{ lugar.subcategoria ? ' › ' ~ lugar.subcategoria }}
+                  <span class="text-[13px] font-normal whitespace-nowrap text-tinta-suave">{{ lugar.cantidad }} {{ lugar.cantidad == 1 ? 'pieza' : 'piezas' }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </header>
+
+    {% if creaciones %}
+      <ul class="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-x-8 lg:gap-y-14 lg:pt-6">
+        {% for creacion in creaciones %}
+          <li>{% include 'catalogo/tarjeta.twig' with { creacion: creacion } only %}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="grid gap-5 pt-4 lg:grid-cols-2 lg:gap-20 lg:pt-2">
+        <section class="flex flex-col items-start gap-3 lg:gap-[18px] lg:border-t lg:border-linea lg:pt-8">
+          <h2 class="text-2xl lg:text-3xl">¿Tenés algo en mente?</h2>
+          <p class="text-[15px] leading-[1.45] text-tinta-suave lg:text-[17px] lg:leading-[1.55]">Muchas piezas las hago por encargo, con las telas y colores que elijas. Contame qué buscás y vemos si se puede.</p>
+          <a data-encargo href="{{ whatsapp }}" target="_blank" rel="noopener" class="flex w-full items-center justify-center gap-2.5 rounded-full bg-whatsapp px-6 py-3.5 font-semibold text-white hover:bg-whatsapp-hover lg:w-auto [&_.icono]:size-5">
+            {{ icono('brand-whatsapp') }}Escribime por WhatsApp
+          </a>
+        </section>
+        <section class="flex flex-col gap-3 border-t border-linea pt-5 lg:gap-[18px] lg:pt-8">
+          <h2 class="text-2xl lg:text-3xl">O mirá por Categoría</h2>
+          <ul class="flex flex-wrap gap-2 lg:gap-2.5">
+            {% for categoria in categorias %}
+              <li><a href="{{ base }}/catalogo/{{ categoria.slug }}" data-categoria class="{{ chip }}">{{ categoria.nombre }}</a></li>
+            {% endfor %}
+          </ul>
+        </section>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

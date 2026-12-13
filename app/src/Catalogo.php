@@ -197,6 +197,74 @@ final class Catalogo
     }
 
     /**
+     * Las Creaciones Publicadas que tienen todas las palabras de la búsqueda en su nombre, su Código, sus descripciones
+     * o los nombres de las Categorías y Subcategorías donde aparecen (no las Subcategorías ocultas, que no se ven).
+     * Primero las que las tienen todas en el nombre o el Código; dentro de cada grupo, las Destacadas y las más recientes.
+     */
+    public function buscar(Busqueda $busqueda): array
+    {
+        if ($busqueda->palabras === []) {
+            return [];
+        }
+        [$enNombre, $patronesNombre] = $busqueda->condicion("CONCAT_WS(' ', c.nombre, c.codigo)");
+        [$enTodo, $patronesTodo] = $busqueda->condicion("CONCAT_WS(' ', c.nombre, c.codigo, c.descripcion_corta, c.descripcion_larga, lugares.nombres)");
+        $stmt = $this->db->prepare(
+            self::LISTADO . "
+             JOIN (
+                SELECT cl.creacion_id, GROUP_CONCAT(CONCAT_WS(' ', cat.nombre, sub.nombre) SEPARATOR ' ') AS nombres
+                FROM clasificaciones cl
+                JOIN categorias cat ON cat.id = cl.categoria_id
+                LEFT JOIN subcategorias sub ON sub.id = cl.subcategoria_id AND sub.visible
+                GROUP BY cl.creacion_id
+             ) lugares ON lugares.creacion_id = c.id
+             WHERE c.estado = 'publicada' AND {$enTodo}
+             ORDER BY {$enNombre} DESC, c.destacada DESC, c.created_at DESC, c.id DESC"
+        );
+        $stmt->execute([...$patronesTodo, ...$patronesNombre]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Las Categorías y Subcategorías visibles, con Creaciones Publicadas, cuyo nombre tiene todas las palabras de la
+     * búsqueda: primero las Categorías, en su orden. `subcategoria` y `subcategoria_slug` son null en una Categoría.
+     *
+     * @return list<array{categoria: string, categoria_slug: string, subcategoria: ?string, subcategoria_slug: ?string, cantidad: int}>
+     */
+    public function buscarLugares(Busqueda $busqueda): array
+    {
+        if ($busqueda->palabras === []) {
+            return [];
+        }
+        [$enCategoria, $patrones] = $busqueda->condicion('cat.nombre');
+        [$enSubcategoria] = $busqueda->condicion('sub.nombre');
+        $publicadas = "JOIN creaciones c ON c.id = cl.creacion_id AND c.estado = 'publicada'";
+        $stmt = $this->db->prepare(
+            "SELECT categoria, categoria_slug, subcategoria, subcategoria_slug, cantidad FROM (
+                SELECT cat.nombre AS categoria, cat.slug AS categoria_slug, NULL AS subcategoria, NULL AS subcategoria_slug,
+                    COUNT(DISTINCT c.id) AS cantidad, cat.orden AS orden, cat.id AS id, 0 AS orden_sub, 0 AS id_sub
+                FROM categorias cat
+                JOIN clasificaciones cl ON cl.categoria_id = cat.id
+                {$publicadas}
+                WHERE {$enCategoria}
+                GROUP BY cat.id
+                UNION ALL
+                SELECT cat.nombre, cat.slug, sub.nombre, sub.slug, COUNT(DISTINCT c.id), cat.orden, cat.id, sub.orden, sub.id
+                FROM subcategorias sub
+                JOIN categorias cat ON cat.id = sub.categoria_id
+                JOIN clasificaciones cl ON cl.subcategoria_id = sub.id
+                {$publicadas}
+                WHERE sub.visible AND {$enSubcategoria}
+                GROUP BY sub.id
+             ) lugares
+             ORDER BY subcategoria IS NOT NULL, orden, id, orden_sub, id_sub"
+        );
+        $stmt->execute([...$patrones, ...$patrones]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
      * Las que se recomiendan en el detalle de `$creacion`: hasta `$cuantas` Creaciones Publicadas de su Clasificación
      * principal, sin ella, al azar (distintas en cada llamada). Las Sin stock solo completan si las demás no alcanzan.
      * Con menos de MINIMO_PARECIDAS no se recomienda ninguna.

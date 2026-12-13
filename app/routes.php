@@ -25,9 +25,11 @@ return function (App $app): void {
     // Sitio público
     $app->get('/', [LandingController::class, 'index']);
     $app->get('/catalogo', [CatalogoController::class, 'index']);
+    // `buscar` también queda reservado: no es una Categoría
+    $app->get('/catalogo/buscar', [CatalogoController::class, 'buscar']);
     // `producto` queda reservado para el detalle (/catalogo/producto/{slug}): no es una Categoría
     $app->get('/catalogo/producto/{slug:[a-z0-9-]+}', [CatalogoController::class, 'creacion']);
-    $app->get('/catalogo/{categoria:(?!producto(?:/|$))[a-z0-9-]+}[/{subcategoria:[a-z0-9-]+}]', [CatalogoController::class, 'categoria']);
+    $app->get('/catalogo/{categoria:(?!(?:producto|buscar)(?:/|$))[a-z0-9-]+}[/{subcategoria:[a-z0-9-]+}]', [CatalogoController::class, 'categoria']);
     $app->get('/feria.ics', [FeriaController::class, 'calendario']);
 
     // Admin (los middleware corren de abajo hacia arriba: sesión → CSRF → marco → login).
