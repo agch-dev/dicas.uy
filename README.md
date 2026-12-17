@@ -67,6 +67,24 @@ También son editables el título del sitio (`sitio.titulo`: la pestaña y lo qu
 
 Se editan en el admin, en **Creaciones** (`/admin/creaciones`): el listado se busca por nombre o Código y se filtra por Categoría, Disponibilidad y los chips (Publicadas, Ocultas, Destacadas, «Sin stock y Publicadas» y «Publicadas sin fotos»). Cada Creación tiene su página por id (`/admin/creaciones/{id}`), porque el Código se puede cambiar; «Nueva Creación» abre la misma página vacía. No se borran: se ocultan. El precio es texto libre de una o varias líneas («1 x $300», «5 x $250 c/u»): el detalle las muestra como están y las listas (tarjetas, listado del admin) en una sola, separadas con « / » (filtro `en_una_linea`). Cada guardado registra un Cambio de origen admin (`App\Creaciones`, en la misma transacción) y después regenera el snapshot de la landing, que cuenta las Publicadas de cada Categoría. La pestaña Historial (`/admin/creaciones/{id}/historial`) muestra sus Cambios del más nuevo al más viejo, con su origen (y el link a la Importación de la que vinieron) y cada valor anterior y nuevo, legible: la Clasificación como lista y los medios como miniaturas. Es solo lectura. En la tarjeta Fotos y Reels, «Hay fotos hechas con IA» (apagado por defecto) muestra un aviso debajo de las fotos en el detalle.
 
+### Fotos y miniaturas
+
+De cada foto se guardan dos WebP en `public/uploads/`, las dos con la foto entera: `{nombre}.webp` (lado mayor hasta 1600 px) y `{nombre}-thumb.webp` (la que entra en 600×800). No se recortan, no se rellenan ni se agrandan. El marco 3:4 del listado y del detalle, y el color de lo que sobra (`papel`), los pone el CSS. Solo los recuadros chicos de referencia (miniaturas de la galería, Subcategorías, admin) se llenan recortando.
+
+Las miniaturas de antes eran un recorte 3:4 hecho en el archivo. Se rehacen desde `{nombre}.webp` con `POST /_miniaturas`, protegido con `X-Migrate-Token` como las migraciones. **El deploy lo corre solo**, después de las migraciones: no hay que hacer nada a mano.
+
+- Va por tandas de unos 10 segundos: cada respuesta trae `regeneradas`, `al_dia`, `fallidas` y `siguiente`, que se manda en `?desde=` hasta que da `null`.
+- Se puede repetir: una miniatura que ya es la foto entera se reconoce por sus medidas y no se toca. Si se corta, se vuelve a correr y sigue con las que faltan. Cada una se reemplaza de una sola vez.
+- Si una foto falla (falta la grande o está rota), conserva su miniatura, sale en `fallidas` y como aviso en el deploy, y las demás siguen.
+- Solo mira las fotos de las Creaciones: no toca los Reels ni las imágenes de la landing o de las Categorías.
+- Las páginas del Catálogo piden cada miniatura con la fecha del archivo (`?v=…`, función `miniatura()` de Twig), así el navegador no muestra la anterior de su caché.
+
+Para volver a correrlo sin cambios de código: Actions → «Deploy por FTP» → Run workflow. Hace falta, por ejemplo, si después del deploy se aplica una Importación de fotos que se había subido con el script anterior (sus miniaturas llegan recortadas). En local:
+
+```sh
+curl -X POST -H 'X-Migrate-Token: dev-token' 'http://localhost:8080/_miniaturas?desde=0'
+```
+
 ### Buscador del Catálogo
 
 El menú de todo el sitio tiene un buscador, sin JS: un formulario GET a `/catalogo/buscar?q=…`. Encuentra las Creaciones Publicadas que tienen todas las palabras en su nombre, Código, descripciones o los nombres de sus Categorías y Subcategorías (no las ocultas), sin importar tildes, mayúsculas ni plurales (`App\Busqueda`, `Catalogo::buscar`). Primero van las que coinciden en el nombre o el Código. Si la búsqueda coincide con una Categoría o Subcategoría, también la linkea. Sin resultados, invita a un Encargo por WhatsApp y a mirar por Categoría.
@@ -117,7 +135,7 @@ TAKEOUT_URL=http://localhost:8080 TAKEOUT_TOKEN=dev-takeout php app/bin/importar
 - Solo cuentan los álbumes `CAT_<Código>` y, en ellos, los archivos con `f<n>` (foto) o `r<n>` (Reel) en la descripción. Un índice repetido o un álbum sin archivos con descripción dejan esa Creación sin tocar, con el error en el informe.
 - Si el álbum trae la versión editada en Google Photos de una foto (`…-editado.jpg`, también con otra extensión que la original), se usa esa, y su hash es el de la editada: cuenta como una foto nueva. Si hay varias, se usa la original con un aviso. Las HEIC se pasan a JPG con `sips` (macOS) o `ffmpeg`.
 - En una Live Photo (foto y video con el mismo nombre), `f<n>` toma la foto y `r<n>` el video.
-- Fotos: WebP de 1600 px y miniatura 3:4 de 600×800. Reels: 720p por debajo de 15 MB, con póster; el que no entra se saltea con un aviso.
+- Fotos: WebP de 1600 px y miniatura de hasta 600×800, las dos con la foto entera (sin recortar, rellenar ni agrandar). Reels: 720p por debajo de 15 MB, con póster; el que no entra se saltea con un aviso.
 - Una Creación que no entra en un pedido (64 MB o 100 archivos) se sube en varios.
 - Si el servidor rechaza el conjunto de una Creación (422), queda como error de ese álbum y sigue. Cualquier otro error de la API (token, Importación cerrada, red) corta el script ahí; abrir, pedir los hashes y cerrar se reintentan hasta 3 veces si no hay respuesta o es un 5xx.
 

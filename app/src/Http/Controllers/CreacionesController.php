@@ -221,7 +221,7 @@ final class CreacionesController
     }
 
     /**
-     * Procesa una foto apenas se elige (la grande y la miniatura 3:4, ver ImageStore::store) y la anota en la sesión
+     * Procesa una foto apenas se elige (la grande y la miniatura, ver ImageStore::store) y la anota en la sesión
      * para el conjunto de esa Creación, que la usa recién cuando se guarda. Antes borra las subidas de esta sesión
      * que llevan más de VIDA_SUBIDA sin guardarse. Responde JSON: `archivo` y `miniatura` (201), o `error` (422).
      */

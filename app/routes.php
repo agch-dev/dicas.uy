@@ -82,6 +82,7 @@ return function (App $app): void {
         $takeout->post('/{id:[0-9]+}/cerrar', [TakeoutController::class, 'cerrar']);
     })->add(RequireTakeoutToken::class);
 
-    // Lo llama el workflow de deploy después de subir los archivos
+    // Los llama el workflow de deploy después de subir los archivos
     $app->post('/_migrate', [MigrateController::class, 'run']);
+    $app->post('/_miniaturas', [MigrateController::class, 'miniaturas']);
 };

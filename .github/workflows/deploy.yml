@@ -81,3 +81,18 @@ jobs:
           MIGRATE_TOKEN: ${{ secrets.MIGRATE_TOKEN }}
         run: |
           curl --fail-with-body -X POST -H "X-Migrate-Token: $MIGRATE_TOKEN" "$SITE_URL/_migrate"
+
+      # Rehace las que todavía son un recorte 3:4, por tandas; si no queda ninguna, no hace nada (ver README)
+      - name: Miniaturas de las fotos
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          MIGRATE_TOKEN: ${{ secrets.MIGRATE_TOKEN }}
+        run: |
+          desde=0
+          while [ "$desde" != null ]; do
+            curl --fail-with-body --silent --show-error --max-time 120 --retry 3 --retry-all-errors -o tanda.json \
+              -X POST -H "X-Migrate-Token: $MIGRATE_TOKEN" "$SITE_URL/_miniaturas?desde=$desde" || { cat tanda.json; exit 1; }
+            jq -c '{regeneradas, al_dia, siguiente}' tanda.json
+            jq -r '.fallidas[] | "::warning::Miniatura de \(.codigo) (\(.archivo)): \(.error)"' tanda.json
+            desde=$(jq '.siguiente' tanda.json)
+          done

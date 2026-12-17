@@ -81,6 +81,7 @@ $container->set(Twig::class, fn (Container $c) => Vistas::crear(
     $c->get(Sitio::class),
     $basePath,
     $settings->debug ? false : __DIR__ . '/cache/twig',
+    $publicDir . '/uploads',
 ));
 
 AppFactory::setContainer($container);

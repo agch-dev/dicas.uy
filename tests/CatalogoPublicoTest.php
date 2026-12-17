@@ -771,6 +771,33 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertSame('/catalogo/producto/mantel-sin-stock', $this->atributos($html, '//a[@data-tarjeta]', 'href')[0]);
     }
 
+    public function testLasFotosDelListadoYDelDetalleSeVenEnterasSobreElFondo(): void
+    {
+        $id = $this->crear('MESA-001', 'Mantel', [['mesa', null]]);
+        $this->catalogo->actualizar($id, [], medios: [['tipo' => 'foto', 'archivo' => 'f1'], ['tipo' => 'foto', 'archivo' => 'f2']]);
+
+        $clases = [
+            ...$this->atributos($this->get('/catalogo/mesa')[1], '//*[@data-tarjeta]//img', 'class'),
+            ...$this->atributos($this->get('/catalogo/producto/mantel')[1], '//img[@data-grande]', 'class'),
+        ];
+
+        $this->assertCount(5, $clases);
+        foreach ($clases as $clase) {
+            $this->assertStringContainsString('bg-papel object-contain', $clase);
+        }
+    }
+
+    public function testLaMiniaturaLlevaLaFechaDelArchivoParaQueElNavegadorPidaLaRehecha(): void
+    {
+        mkdir("{$this->dir}/uploads", recursive: true);
+        touch("{$this->dir}/uploads/f1-thumb.webp", 1700000000);
+        $miniatura = Vistas::crear(SitioTest::sitio(), base: '/dicas', cache: false, uploads: "{$this->dir}/uploads")
+            ->getEnvironment()->getFunction('miniatura')->getCallable();
+
+        $this->assertSame('/dicas/uploads/f1-thumb.webp?v=1700000000', $miniatura(['tipo' => 'foto', 'archivo' => 'f1']));
+        $this->assertSame('/dicas/uploads/f2-thumb.webp', $miniatura(['tipo' => 'foto', 'archivo' => 'f2']), 'Sin archivo, sin versión');
+    }
+
     public function testLaTarjetaMuestraElPrecioDeVariasLineasEnUnaSeparadasConBarras(): void
     {
         $this->crear('MESA-001', 'Fajín bordado', [['mesa', null]], ['precio' => "1: \$450 \n2: \$850"]);
