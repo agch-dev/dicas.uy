@@ -5,7 +5,7 @@
 /* Identidad visual de DICAS (la de css/landing.css de dicas.uy): cambiando estos tokens cambia todo el sitio */
 @theme {
   --color-dorado: #D6B36F;        /* menú, pie, recuadro "Dónde" */
-  --color-dorado-suave: #EFDDB4;  /* etiqueta de la portada, franja de aviso */
+  --color-dorado-suave: #EFDDB4;  /* etiqueta de la portada, aviso de la Feria */
   --color-crema: #FBF6EC;         /* fondo general y paneles */
   --color-papel: #F4EADA;         /* recuadro de horarios, círculos de íconos */
   --color-tinta: #2F261D;         /* texto principal */
