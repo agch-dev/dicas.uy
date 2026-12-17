@@ -469,7 +469,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertSame('application/json', $headers['Content-Type'][0]);
         $subida = json_decode($json, true);
         $this->assertSame("/uploads/{$subida['archivo']}-thumb.webp", $subida['miniatura']);
-        $this->assertSame([600, 800], array_slice(getimagesize("{$this->dir}/uploads/{$subida['archivo']}-thumb.webp"), 0, 2));
+        $this->assertSame([600, 300], array_slice(getimagesize("{$this->dir}/uploads/{$subida['archivo']}-thumb.webp"), 0, 2));
         $this->assertFileExists("{$this->dir}/uploads/{$subida['archivo']}.webp");
         $this->assertSame([], $this->catalogo->porId($id)['medios'], 'Se guarda con el conjunto.');
     }
@@ -520,7 +520,7 @@ final class AdminCreacionesTest extends BaseDeDatosTestCase
         $this->assertMatchesRegularExpression('#class="etiqueta-medio">.*Reel</span>#s', $html);
         $this->assertMatchesRegularExpression('#<input type="file" accept="image/\*" multiple#', $html);
         $this->assertStringContainsString('Sacar o subir', $html);
-        $this->assertStringContainsString('Las fotos se achican solas (1600 px y miniatura 3:4). Cambiar las fotos queda en el historial como un solo Cambio.', $html);
+        $this->assertStringContainsString('Las fotos se achican solas (1600 px y una miniatura), sin recortarlas. Cambiar las fotos queda en el historial como un solo Cambio.', $html);
     }
 
     public function testListoGuardaElConjuntoBorraLoQueDejaDeUsarseYActualizaElSitio(): void

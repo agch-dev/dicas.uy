@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\Images;
 
+use Intervention\Image\Geometry\Rectangle;
 use Intervention\Image\ImageManager;
 use Psr\Http\Message\UploadedFileInterface;
+use RuntimeException;
 
 /**
  * Guarda cada foto en dos versiones WebP livianas, sin importar cuánto pese la original:
  *   {nombre}.webp        grande, para el detalle de la Creación
- *   {nombre}-thumb.webp  3:4 (600×800, recortada), para las grillas y el admin
+ *   {nombre}-thumb.webp  la misma foto entera, reducida para entrar en 600×800, para las grillas y el admin
+ * Ninguna se recorta, se rellena ni se agranda: el marco 3:4 y su fondo los pone el CSS.
  * Las imágenes de la landing usan solo la grande (storeLarge), y el folleto y la foto para compartir
  * también en {nombre}.jpg, porque og:image no siempre acepta WebP.
- * Un recorte (storeRecorte, la imagen 5:2 de una Categoría) no tiene miniatura 3:4:
+ * Un recorte (storeRecorte, la imagen 5:2 de una Categoría) no tiene miniatura:
  *   {nombre}.webp        hasta 1600 de ancho
  *   {nombre}-chica.webp  hasta 800 de ancho, para el celular
  */
@@ -23,10 +26,12 @@ final class ImageStore
     public const LARGE_SIZE = 1600;
     public const LARGE_QUALITY = 80;
     public const THUMB_QUALITY = 75;
-    /** La miniatura 3:4 de cada foto de una Creación; el script del Takeout la recorta igual. */
+    /** Hasta cuánto mide la miniatura de cada foto de una Creación; el script del Takeout la achica igual. */
     public const THUMB_WIDTH = 600;
     public const THUMB_HEIGHT = 800;
     private const RECORTE_CHICO = 800;
+    /** La terminación de una miniatura a medio escribir: el .htaccess de uploads/ no la sirve */
+    private const TEMPORAL = '.tmp';
 
     /** Más que esto no se decodifica: una imagen chica en bytes puede pedirle a GD gigas de memoria */
     public const MAX_PIXELS = 40_000_000;
@@ -53,7 +58,7 @@ final class ImageStore
 
         try {
             $this->manager->read($original)
-                ->cover(self::THUMB_WIDTH, self::THUMB_HEIGHT)
+                ->scaleDown(self::THUMB_WIDTH, self::THUMB_HEIGHT)
                 ->toWebp(quality: self::THUMB_QUALITY)
                 ->save("{$this->dir}/{$name}-thumb.webp");
         } catch (\Throwable $e) {
@@ -134,7 +139,64 @@ final class ImageStore
     }
 
     /**
-     * El archivo de la miniatura de un medio de una Creación: la 3:4 de una foto o el póster de un Reel del Takeout.
+     * Rehace la miniatura de una foto desde la grande ({nombre}.webp) si no es la foto entera: las de antes eran
+     * un recorte 3:4. Se sabe por sus medidas, así que repetirlo no hace nada. La reemplaza de una sola vez: si se
+     * corta en el medio, queda la anterior.
+     *
+     * @return bool si hubo que rehacerla
+     * @throws RuntimeException si falta la grande, no se puede leer o no se puede guardar la miniatura
+     *         (también ImagenDemasiadoGrande y las de Intervention)
+     */
+    public function regenerarMiniatura(string $name): bool
+    {
+        if (!$this->exists($name)) {
+            throw new RuntimeException("Falta {$name}.webp");
+        }
+        $grande = @getimagesize("{$this->dir}/{$name}.webp");
+        if ($grande === false) {
+            throw new RuntimeException("{$name}.webp no es una imagen");
+        }
+
+        $miniatura = "{$this->dir}/{$name}-thumb.webp";
+        $esperada = (new Rectangle($grande[0], $grande[1]))->scaleDown(self::THUMB_WIDTH, self::THUMB_HEIGHT);
+        $actual = is_file($miniatura) ? @getimagesize($miniatura) : false;
+        // La que se hizo desde el original puede diferir en un píxel, por el redondeo de la grande
+        if ($actual !== false && abs($actual[0] - $esperada->width()) <= 1 && abs($actual[1] - $esperada->height()) <= 1) {
+            return false;
+        }
+
+        $original = (string) file_get_contents("{$this->dir}/{$name}.webp");
+        $this->revisarTamano($original);
+        $webp = (string) $this->manager->read($original)
+            ->scaleDown(self::THUMB_WIDTH, self::THUMB_HEIGHT)
+            ->toWebp(quality: self::THUMB_QUALITY);
+
+        $temporal = "{$miniatura}." . bin2hex(random_bytes(4)) . self::TEMPORAL;
+        try {
+            if (@file_put_contents($temporal, $webp) !== strlen($webp) || !@rename($temporal, $miniatura)) {
+                throw new RuntimeException("No se pudo guardar {$name}-thumb.webp");
+            }
+        } finally {
+            if (is_file($temporal)) {
+                unlink($temporal);
+            }
+        }
+
+        return true;
+    }
+
+    /** Borra lo que dejó a medio escribir una regeneración que se cortó hace más de una hora (no una que esté corriendo). */
+    public function borrarTemporales(): void
+    {
+        foreach (glob("{$this->dir}/*" . self::TEMPORAL) ?: [] as $temporal) {
+            if (filemtime($temporal) < time() - 3600) {
+                unlink($temporal);
+            }
+        }
+    }
+
+    /**
+     * El archivo de la miniatura de un medio de una Creación: la de una foto o el póster de un Reel del Takeout.
      *
      * @param string $tipo `foto` o `reel`
      */

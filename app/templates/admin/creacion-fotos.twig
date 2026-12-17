@@ -18,7 +18,7 @@
   <form id="fotos" method="post" action="{{ base }}/admin/creaciones/{{ creacion.id }}/fotos" class="pantalla-medios">
     <input type="hidden" name="_csrf" value="{{ csrf }}">
     {% include 'admin/creacion/medios.twig' with { subir: 'Sacar o subir', camara: true } %}
-    <p class="nota-medios">{{ icono('info-circle') }}<span>Las fotos se achican solas (1600 px y miniatura 3:4). Cambiar las fotos queda en el historial como un solo Cambio.</span></p>
+    <p class="nota-medios">{{ icono('info-circle') }}<span>Las fotos se achican solas (1600 px y una miniatura), sin recortarlas. Cambiar las fotos queda en el historial como un solo Cambio.</span></p>
   </form>
 {% endblock %}
 

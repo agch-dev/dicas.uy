@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\TakeoutLocal;
 
 use App\Importacion\TakeoutLocal\Procesador;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
+use Tests\Images\ImageStoreTest;
 
 /** El procesado del script local: las fotos a WebP y los Reels con ffmpeg. */
 final class ProcesadorTest extends TestCase
@@ -23,14 +25,26 @@ final class ProcesadorTest extends TestCase
         exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
-    public function testUnaFotoQuedaEnUnWebpDe1600YUnaMiniatura3x4De600x800(): void
+    public function testUnaFotoQuedaEnUnWebpDe1600YUnaMiniaturaDe600(): void
     {
         $ruta = $this->jpg(4080, 3072);
 
         $foto = (new Procesador($this->dir))->foto($ruta);
 
         $this->assertSame([1600, 1205, IMAGETYPE_WEBP], self::medidas($foto['grande']));
-        $this->assertSame([600, 800, IMAGETYPE_WEBP], self::medidas($foto['miniatura']));
+        $this->assertSame([600, 452, IMAGETYPE_WEBP], self::medidas($foto['miniatura']));
+    }
+
+    #[DataProviderExternal(ImageStoreTest::class, 'fotosDeCadaProporcion')]
+    public function testLaMiniaturaEsLaFotoEnteraSinRecortarNiAgrandar(array $foto, array $miniatura): void
+    {
+        // La mitad izquierda es roja y la derecha negra
+        $ruta = (new Procesador($this->dir))->foto($this->jpg(...$foto))['miniatura'];
+
+        $this->assertSame([...$miniatura, IMAGETYPE_WEBP], self::medidas($ruta));
+        $imagen = imagecreatefromwebp($ruta);
+        $this->assertGreaterThan(150, imagecolorat($imagen, 2, 2) >> 16 & 0xFF);
+        $this->assertLessThan(60, imagecolorat($imagen, $miniatura[0] - 3, $miniatura[1] - 3) >> 16 & 0xFF);
     }
 
     public function testUnaFotoChicaNoSeAgranda(): void
