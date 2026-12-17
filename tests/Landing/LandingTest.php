@@ -325,6 +325,33 @@ final class LandingTest extends TestCase
         $this->assertMatchesRegularExpression('#<a href="https://wa.me/[^"]*"[^>]*>\s*<svg.*?</svg>WhatsApp 098 796918</a>\s*<a href="https://www.instagram.com/dicas.uy/"[^>]*>\s*<svg.*?</svg>@dicas.uy</a>#s', $sinFeria);
     }
 
+    public function testLosTextosDelSitioSalenDelContenido(): void
+    {
+        [, $html] = $this->get('/', [
+            'sitio' => ['titulo' => 'DICAS & <flores>'],
+            'creaciones' => ['antetitulo' => 'lo que hago', 'titulo' => 'De todo & más.'],
+            'cuadro_contacto' => ['titulo' => 'Hablemos.', 'texto' => 'Te respondo <b>hoy</b>.'],
+            'encabezado_preguntas' => ['antetitulo' => '¿algo más?'],
+            'pie' => ['titulo' => 'Hecho en casa.', 'lema' => 'Una por una'],
+        ]);
+
+        $this->assertStringContainsString('<title>DICAS &amp; &lt;flores&gt;</title>', $html);
+        $this->assertStringContainsString('<meta property="og:title" content="DICAS &amp; &lt;flores&gt;">', $html);
+        $this->assertMatchesRegularExpression('#<p[^>]*>lo que hago</p>\s*<h2[^>]*>De todo &amp; más.</h2>#', $this->seccionCreaciones($html));
+        $this->assertMatchesRegularExpression('#<h2[^>]*>Hablemos.</h2>\s*<p[^>]*>Te respondo &lt;b&gt;hoy&lt;/b&gt;.</p>#', $html);
+        $this->assertMatchesRegularExpression('#<p[^>]*>¿algo más\?</p>\s*<h2[^>]*>Preguntas frecuentes</h2>#', $html);
+        $this->assertMatchesRegularExpression('#<footer.*<strong[^>]*>Hecho en casa.</strong>Montevideo, Uruguay.* DICAS · Una por una</p>#s', $html);
+    }
+
+    public function testUnSnapshotDeAntesDeLosTextosDelSitioSeVeIgual(): void
+    {
+        [$status, $html] = $this->get('/', documento: DocumentoDePrueba::sinTextosDelSitio());
+        [, $completo] = $this->get('/');
+
+        $this->assertSame(200, $status);
+        $this->assertSame($completo, $html);
+    }
+
     public function testLasSeccionesVanEnOrden(): void
     {
         [, $conFeria] = $this->get('/', ['modo' => 'feria']);
@@ -461,10 +488,13 @@ final class LandingTest extends TestCase
         return json_decode($m[1], true, flags: JSON_THROW_ON_ERROR);
     }
 
-    /** @return array{int, string, string} estado, cuerpo y Content-Type */
-    private function get(string $path, array $cambios = [], bool $admin = false): array
+    /**
+     * @param ?array $documento el del snapshot, antes de los $cambios; por defecto, el válido
+     * @return array{int, string, string} estado, cuerpo y Content-Type
+     */
+    private function get(string $path, array $cambios = [], bool $admin = false, ?array $documento = null): array
     {
-        $documento = DocumentoDePrueba::valido();
+        $documento ??= DocumentoDePrueba::valido();
         $documento['creaciones']['categorias'] = [self::tarjeta('accesorios', 'Accesorios', 'Collares y bolsos.', null, 0)];
         foreach ($cambios as $clave => $valor) {
             $documento[$clave] = is_array($valor) && !array_is_list($valor) ? [...$documento[$clave], ...$valor] : $valor;

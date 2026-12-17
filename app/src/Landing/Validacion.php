@@ -37,6 +37,7 @@ final class Validacion
     public const ESQUEMA = [
         'modo' => 'modo',
         'sitio' => [
+            'titulo' => 'texto',
             'descripcion' => 'texto',
             'foto_compartir' => 'imagen',
         ],
@@ -72,6 +73,8 @@ final class Validacion
             'texto' => 'texto',
         ],
         'creaciones' => [
+            'antetitulo' => 'texto',
+            'titulo' => 'texto',
             'intro' => 'texto',
             'categorias' => ['lista' => [1, null], 'de' => ['categoria' => 'categoria', 'texto' => 'texto']],
             'mas_antetitulo' => 'texto',
@@ -81,13 +84,30 @@ final class Validacion
         'cuadro_contacto' => [
             'antetitulo_feria' => 'texto',
             'antetitulo_sin_feria' => 'texto',
+            'titulo' => 'texto',
+            'texto' => 'texto',
+        ],
+        'encabezado_preguntas' => [
+            'antetitulo' => 'texto',
         ],
         'preguntas' => ['lista' => [0, null], 'de' => ['pregunta' => 'texto', 'respuesta' => 'texto']],
         'catalogo' => [
+            'antetitulo' => 'texto',
+            'intro' => 'texto',
+            'oportunidades' => 'texto',
+            'ayuda_whatsapp' => 'texto',
+            'ayuda_sin_stock' => 'texto',
             'entrega' => 'texto',
+            'artesanal' => 'texto',
             'fotos_con_ia' => 'texto',
             'whatsapp_creacion' => 'plantilla',
             'whatsapp_sin_stock' => 'plantilla',
+            'sin_resultados_titulo' => 'texto',
+            'sin_resultados_texto' => 'texto',
+        ],
+        'pie' => [
+            'titulo' => 'texto',
+            'lema' => 'texto',
         ],
     ];
 

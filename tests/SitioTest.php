@@ -68,7 +68,6 @@ final class SitioTest extends TestCase
         return new Sitio(
             url: 'https://dicas.uy',
             nombre: $nombre,
-            titulo: 'DICAS · Creaciones artesanales hechas a mano en Montevideo',
             instagram: 'dicas.uy',
             whatsappNumero: '59898796918',
             telefonoVisible: '098 796918',

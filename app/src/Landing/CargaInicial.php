@@ -53,6 +53,7 @@ final class CargaInicial
         return [
             'modo' => $viejo['modo'],
             'sitio' => [
+                'titulo' => $viejo['sitio']['titulo'],
                 'descripcion' => $viejo['sitio']['descripcion'],
                 'foto_compartir' => $imagen($viejo['sitio']['foto_compartir']),
             ],
@@ -85,6 +86,8 @@ final class CargaInicial
             ],
             'sobre' => SobreMisCreaciones::POR_DEFECTO,
             'creaciones' => [
+                'antetitulo' => $c['antetitulo'],
+                'titulo' => $c['titulo'],
                 'intro' => $c['intro'],
                 'categorias' => array_map(
                     fn (array $categoria) => ['nombre' => $categoria['nombre'], 'texto' => $categoria['texto'], 'foto' => $imagen($categoria['foto'])],
@@ -97,9 +100,17 @@ final class CargaInicial
             'cuadro_contacto' => [
                 'antetitulo_feria' => $viejo['cuadro_contacto']['antetitulo_feria'],
                 'antetitulo_sin_feria' => $viejo['cuadro_contacto']['antetitulo_sin_feria'],
+                'titulo' => $viejo['cuadro_contacto']['titulo'],
+                'texto' => $viejo['cuadro_contacto']['texto'],
             ],
+            'encabezado_preguntas' => TextosDelSitio::POR_DEFECTO['encabezado_preguntas'],
             'preguntas' => [],
             'catalogo' => TextosDelCatalogo::POR_DEFECTO,
+            'pie' => [
+                'titulo' => $viejo['pie']['frase'],
+                // "DICAS · Creaciones artesanales…": el nombre del negocio va aparte
+                'lema' => TextosDelSitio::POR_DEFECTO['pie']['lema'],
+            ],
         ];
     }
 

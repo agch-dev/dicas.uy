@@ -85,13 +85,21 @@ final class TextosDelCatalogoTest extends TestCase
         $this->assertSame([], TextosDelCatalogo::marcadoresDesconocidos('Llaves sueltas { } y {} no son marcadores'));
     }
 
-    public function testPorDefectoTraeLaEntregaYLasPlantillasDelTicket(): void
+    public function testLosValoresPorDefecto(): void
     {
         $this->assertSame([
+            'antetitulo' => 'Piezas hechas a mano, una por una.',
+            'intro' => 'Aclaración: No hay carrito de compras: elegí lo que te guste y escribime por WhatsApp.',
+            'oportunidades' => 'Piezas para liberar',
+            'ayuda_whatsapp' => 'Escribime para confirmar disponibilidad y coordinar compra.',
+            'ayuda_sin_stock' => 'Ahora no hay, pero escribime y te aviso cuando vuelva o vemos de hacer una por encargo.',
             'entrega' => 'Retiro en Malvín o envío a todo el país',
+            'artesanal' => 'Cada pieza es artesanal y puede variar',
             'fotos_con_ia' => 'Algunas fotos están hechas con inteligencia artificial para mostrar cómo se usa. Las fotos en las que se ve solo el producto no están retocadas.',
             'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
             'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',
+            'sin_resultados_titulo' => '¿Tenés algo en mente?',
+            'sin_resultados_texto' => 'Muchas piezas las hago por encargo, con las telas y colores que elijas. Contame qué buscás y vemos si se puede.',
         ], TextosDelCatalogo::POR_DEFECTO);
     }
 

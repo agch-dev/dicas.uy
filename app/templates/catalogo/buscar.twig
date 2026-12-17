@@ -1,5 +1,6 @@
 {# Los resultados del buscador. Recibe `busqueda` (lo escrito), `creaciones` (Catalogo::buscar), `lugares`
-   (Catalogo::buscarLugares) y, si no hay Creaciones, `categorias` y `whatsapp` (el link para preguntar por un Encargo). #}
+   (Catalogo::buscarLugares) y, si no hay Creaciones, `categorias`, `whatsapp` (el link para preguntar por un Encargo)
+   y `textos` (Contenido::textosDelCatalogo). #}
 {% extends 'layouts/sitio.twig' %}
 
 {% set sin_buscador = true %}
@@ -56,8 +57,8 @@
     {% else %}
       <div class="grid gap-5 pt-4 lg:grid-cols-2 lg:gap-20 lg:pt-2">
         <section class="flex flex-col items-start gap-3 lg:gap-[18px] lg:border-t lg:border-linea lg:pt-8">
-          <h2 class="text-2xl lg:text-3xl">¿Tenés algo en mente?</h2>
-          <p class="text-[15px] leading-[1.45] text-tinta-suave lg:text-[17px] lg:leading-[1.55]">Muchas piezas las hago por encargo, con las telas y colores que elijas. Contame qué buscás y vemos si se puede.</p>
+          <h2 class="text-2xl lg:text-3xl">{{ textos.sin_resultados_titulo }}</h2>
+          <p class="text-[15px] leading-[1.45] text-tinta-suave lg:text-[17px] lg:leading-[1.55]">{{ textos.sin_resultados_texto }}</p>
           <a data-encargo href="{{ whatsapp }}" target="_blank" rel="noopener" class="flex w-full items-center justify-center gap-2.5 rounded-full bg-whatsapp px-6 py-3.5 font-semibold text-white hover:bg-whatsapp-hover lg:w-auto [&_.icono]:size-5">
             {{ icono('brand-whatsapp') }}Escribime por WhatsApp
           </a>

@@ -1,3 +1,4 @@
+{# El inicio del Catálogo. Recibe `categorias` (Catalogo::categorias) y `textos` (Contenido::textosDelCatalogo). #}
 {% extends 'layouts/sitio.twig' %}
 
 {% block title %}Catálogo · {{ sitio.nombre }}{% endblock %}
@@ -7,9 +8,9 @@
     <header class="flex flex-col gap-4 lg:gap-8 lg:pt-18 lg:pb-10">
       {% include 'catalogo/encabezado.twig' with {
         migas: [{ texto: 'Inicio', href: base ~ '/' }, { texto: 'Catálogo' }],
-        kicker: 'Hecho a mano en Malvín',
+        kicker: textos.antetitulo,
         titulo: 'Catálogo',
-        intro: 'Piezas hechas a mano, una por una. No hay compra online: elegí lo que te guste y escribime por WhatsApp.',
+        intro: textos.intro,
       } only %}
     </header>
     <div class="lg:pt-6">

@@ -28,6 +28,7 @@ final class CatalogoController
     {
         return $this->view->render($response, 'catalogo/index.twig', [
             'categorias' => $this->catalogo->categorias(),
+            'textos' => $this->contenido->textosDelCatalogo(),
         ] + $this->menu());
     }
 
@@ -75,6 +76,7 @@ final class CatalogoController
             'lugares' => $this->catalogo->buscarLugares($busqueda),
             'categorias' => $creaciones === [] ? $this->catalogo->categorias() : [],
             'whatsapp' => $this->sitio->whatsappUrl("¡Hola! Busqué «{$busqueda->texto}» en el Catálogo de DICAS y no lo encontré. ¿Se podría hacer por encargo?"),
+            'textos' => $this->contenido->textosDelCatalogo(),
         ] + $this->menu());
     }
 
@@ -99,16 +101,19 @@ final class CatalogoController
         ] + $this->menu());
     }
 
-    /** Los links del menú a las secciones de la landing, como en la landing; sin contenido, ninguno de los opcionales */
+    /**
+     * Lo del menú y el pie: los links a las secciones de la landing, como en la landing (sin contenido, ninguno de los
+     * opcionales) y los textos del pie (sin contenido, los de por defecto).
+     */
     private function menu(): array
     {
         try {
             $documento = $this->contenido->documento();
         } catch (SinContenido) {
-            return [];
+            return ['pie' => $this->contenido->pie()];
         }
         $feria = new Feria($documento['feria'], $this->sitio);
 
-        return Menu::variables($documento, $feria->menuHoy($documento['modo'], new \DateTimeImmutable()));
+        return Menu::variables($documento, $feria->menuHoy($documento['modo'], new \DateTimeImmutable())) + ['pie' => $documento['pie']];
     }
 }

@@ -66,6 +66,16 @@ final class Contenido
         }
     }
 
+    /** Los textos del pie, que sale en todas las páginas; sin documento, los de por defecto */
+    public function pie(): array
+    {
+        try {
+            return $this->documento()['pie'];
+        } catch (SinContenido) {
+            return TextosDelSitio::POR_DEFECTO['pie'];
+        }
+    }
+
     /**
      * Guardar es publicar: valida, guarda en la base y reescribe el snapshot.
      * @param list<string> $vacios rutas obligatorias que se aceptan vacías: solo para la carga inicial (CargaInicial::VACIOS)
@@ -90,13 +100,13 @@ final class Contenido
     }
 
     /**
-     * Un documento guardado antes de que existieran «Sobre mis creaciones» o los textos del Catálogo los toma por
-     * defecto. Uno de antes de las Preguntas frecuentes empieza con su «Cómo comprar», al que reemplazan, como primera
+     * Un documento guardado antes de que existieran «Sobre mis creaciones», los textos del Catálogo o los del sitio
+     * (TextosDelSitio) los toma por defecto. Uno de antes de las Preguntas frecuentes empieza con su «Cómo comprar», al que reemplazan, como primera
      * pregunta.
      */
     private static function completar(array $documento): array
     {
-        $documento = SobreMisCreaciones::completar($documento);
+        $documento = TextosDelSitio::completar(SobreMisCreaciones::completar($documento));
         $comoComprar = $documento['catalogo']['como_comprar'] ?? '';
         unset($documento['catalogo']['como_comprar']);
         $documento['preguntas'] ??= trim($comoComprar) === '' ? [] : [['pregunta' => self::COMO_COMPRAR, 'respuesta' => $comoComprar]];

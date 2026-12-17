@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Catalogo;
 use App\Landing\Contenido;
+use App\Landing\TextosDelCatalogo;
 use App\Sitio;
 use App\Vistas;
 use DI\Container;
@@ -411,6 +412,93 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         );
         // No lo regenera: la base sigue sin documento
         $this->assertFileDoesNotExist("{$this->dir}/var/landing.php");
+    }
+
+    public function testLosTextosDelCatalogoSalenDelContenido(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $textos = [
+            'antetitulo' => 'Hecho <b>acá</b>.',
+            'intro' => 'Mirá & elegí.',
+            'oportunidades' => 'Últimas',
+            'ayuda_whatsapp' => 'Escribime & coordinamos.',
+            'ayuda_sin_stock' => 'Se terminó & vuelve.',
+            'artesanal' => 'No hay dos iguales',
+            'sin_resultados_titulo' => '¿No está?',
+            'sin_resultados_texto' => 'Lo hago & te aviso.',
+        ];
+        $documento['catalogo'] = [...$documento['catalogo'], ...$textos];
+        $documento['pie'] = ['titulo' => 'Hecho en casa.', 'lema' => 'Una por una'];
+        $this->contenido->guardar($documento);
+        $this->crear('MESA-001', 'Mantel', [['mesa', null]]);
+        $this->crear('MESA-002', 'Camino', [['mesa', null]], ['disponibilidad' => 'sin_stock']);
+
+        $this->assertTextosDelCatalogo($textos);
+        foreach (['/catalogo', '/catalogo/mesa', '/catalogo/producto/mantel', '/catalogo/buscar?q=mochila'] as $pagina) {
+            $this->assertPie('Hecho en casa.', 'Una por una', $pagina);
+        }
+    }
+
+    public function testSinContenidoNiCamposNuevosElCatalogoYElPieTienenLosTextosPorDefecto(): void
+    {
+        $this->crear('MESA-001', 'Mantel', [['mesa', null]]);
+        $this->crear('MESA-002', 'Camino', [['mesa', null]], ['disponibilidad' => 'sin_stock']);
+        $this->crear('ACC-001', 'Collar', [['accesorios', 'con-corbatas']]);
+        $snapshot = "{$this->dir}/var/landing.php";
+        $casos = [
+            'snapshot viejo' => fn () => file_put_contents($snapshot, '<?php return ' . var_export(DocumentoDePrueba::sinTextosDelSitio(), true) . ';'),
+            'sin documento' => function () use ($snapshot): void {
+                $this->db->exec('DELETE FROM landing_contenido');
+                unlink($snapshot);
+            },
+        ];
+
+        foreach ($casos as $preparar) {
+            $preparar();
+            $this->assertTextosDelCatalogo(TextosDelCatalogo::POR_DEFECTO);
+            // Todas las páginas del Catálogo, cada una con su plantilla
+            foreach (['/catalogo', '/catalogo/mesa', '/catalogo/accesorios', '/catalogo/accesorios/con-corbatas', '/catalogo/producto/mantel', '/catalogo/buscar?q=mochila'] as $pagina) {
+                $this->assertPie('Accesorios, flores y más.', 'Creaciones artesanales con identidad propia', $pagina);
+            }
+        }
+    }
+
+    public function testElEncabezadoDelCatalogoPorDefectoNoRepiteLaFrase(): void
+    {
+        $this->db->exec('DELETE FROM landing_contenido');
+        unlink("{$this->dir}/var/landing.php");
+
+        [, $html] = $this->get('/catalogo');
+
+        $this->assertSame(1, substr_count($html, 'Piezas hechas a mano, una por una'));
+        $this->assertSame(['Aclaración: No hay carrito de compras: elegí lo que te guste y escribime por WhatsApp.'], $this->textos($html, '//*[@data-intro]'));
+        $this->assertStringNotContainsString('Hecho a mano en Malvín', $html);
+    }
+
+    /** Cada texto en su página; hace falta una Creación Disponible (mantel) y una Sin stock (camino) */
+    private function assertTextosDelCatalogo(array $textos): void
+    {
+        [, $inicio] = $this->get('/catalogo');
+        [, $disponible] = $this->get('/catalogo/producto/mantel');
+        [, $sinStock] = $this->get('/catalogo/producto/camino');
+        [, $sinResultados] = $this->get('/catalogo/buscar?q=mochila');
+
+        $this->assertSame([$textos['antetitulo'], $textos['intro']], $this->textos($inicio, '//main//header//p'));
+        $this->assertContains("{$textos['oportunidades']} · 0 piezas", $this->textos($inicio, '//*[@data-bajada]'));
+        $this->assertSame([$textos['ayuda_whatsapp']], $this->textos($disponible, '//*[@data-ayuda-whatsapp]'));
+        $this->assertSame([$textos['ayuda_sin_stock']], $this->textos($sinStock, '//*[@data-ayuda-whatsapp]'));
+        $this->assertStringStartsWith($textos['artesanal'], $this->textos($disponible, '//*[@data-artesanal]')[0]);
+        $this->assertSame($textos['sin_resultados_titulo'], $this->textos($sinResultados, '//main//section[1]/h2')[0]);
+        $this->assertSame([$textos['sin_resultados_texto']], $this->textos($sinResultados, '//main//section[1]/p'));
+    }
+
+    private function assertPie(string $titulo, string $lema, string $pagina): void
+    {
+        [$status, $html] = $this->get($pagina);
+
+        $this->assertSame(200, $status, $pagina);
+        $this->assertSame([$titulo], $this->textos($html, '//footer//strong'), $pagina);
+        $this->assertStringEndsWith(" · {$lema}", $this->textos($html, '//footer')[0], $pagina);
     }
 
     public function testElLinkDelMensajeEsElDelSitioDondeSeAbre(): void

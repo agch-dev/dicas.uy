@@ -1,7 +1,7 @@
 {# Preguntas frecuentes: cada una se abre y se cierra sola (<details>, sin JS); la primera empieza abierta #}
 <section id="preguntas" class="{{ panel }} flex flex-col gap-6 lg:flex-row lg:gap-[clamp(40px,5.5vw,80px)]">
   <div class="lg:w-[36%] lg:shrink-0">
-    <p class="{{ antetitulo_panel }}">¿tenés dudas?</p>
+    <p class="{{ antetitulo_panel }}">{{ contenido.encabezado_preguntas.antetitulo }}</p>
     <h2 class="{{ titulo_panel }}">Preguntas frecuentes</h2>
   </div>
   <div class="min-w-0 flex-1 border-t border-linea">

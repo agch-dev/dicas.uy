@@ -1,8 +1,8 @@
 {# Creaciones: las tarjetas de las Categorías elegidas, cada una un link a su Categoría del Catálogo, y el cierre al Catálogo.
    El nombre, la imagen y la cantidad de cada tarjeta salen de su Categoría (ver Contenido: llegan en el snapshot). #}
 <section id="creaciones" class="{{ panel }}">
-  <p class="{{ antetitulo_panel }}">Dicas y sus productos</p>
-  <h2 class="{{ titulo_panel }}">Un poco de todo, hecho por mí.</h2>
+  <p class="{{ antetitulo_panel }}">{{ contenido.creaciones.antetitulo }}</p>
+  <h2 class="{{ titulo_panel }}">{{ contenido.creaciones.titulo }}</h2>
   <p class="mt-5 max-w-[640px] text-[16px] leading-[25px] text-tinta-suave lg:text-[18px] lg:leading-[28px]">{{ contenido.creaciones.intro }}</p>
   <hr class="my-8 border-linea lg:my-12">
 

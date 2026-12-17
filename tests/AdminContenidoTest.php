@@ -84,7 +84,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/admin/contenido');
 
         preg_match_all('#<a href="\#([a-z-]+)" class="indice-item[^"]*"[^>]*>([^<]+)</a>#', $html, $m);
-        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Sobre mis creaciones', 'Creaciones', 'Cuadro de contacto', 'Preguntas frecuentes', 'Sitio (compartir)', 'Catálogo'], $m[2]);
+        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Sobre mis creaciones', 'Creaciones', 'Cuadro de contacto', 'Preguntas frecuentes', 'Sitio (compartir)', 'Catálogo', 'Pie de página'], $m[2]);
         foreach ($m[1] as $id) {
             $this->assertMatchesRegularExpression('#<details id="' . $id . '" class="tarjeta-plegable"#', $html);
         }
@@ -166,6 +166,71 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $formulario);
         $this->assertSame(422, $status);
         $this->assertStringContainsString('<p id="sobre-texto-error" class="campo-error">Obligatorio.</p>', $html);
+    }
+
+    public function testLosTextosDelSitioYDelCatalogoSeEditan(): void
+    {
+        $cambios = [
+            'sitio' => ['titulo' => 'DICAS, hecho a mano'],
+            'creaciones' => ['antetitulo' => 'lo que hago', 'titulo' => 'De todo.'],
+            'cuadro_contacto' => ['titulo' => 'Hablemos.', 'texto' => 'Te respondo hoy.'],
+            'encabezado_preguntas' => ['antetitulo' => '¿algo más?'],
+            'catalogo' => [
+                'antetitulo' => 'Hecho acá.',
+                'intro' => 'Mirá y elegí.',
+                'oportunidades' => 'Últimas',
+                'ayuda_whatsapp' => 'Escribime.',
+                'ayuda_sin_stock' => 'Se terminó.',
+                'artesanal' => 'No hay dos iguales',
+                'sin_resultados_titulo' => '¿No está?',
+                'sin_resultados_texto' => 'Lo hago.',
+            ],
+            'pie' => ['titulo' => 'Hecho en casa.', 'lema' => 'Una por una'],
+        ];
+        $post = array_replace_recursive(DocumentoDePrueba::valido(), $cambios);
+
+        [$status] = $this->post($post);
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(302, $status);
+        $this->assertSame($post, $this->contenido()->deLaBase());
+        foreach ($cambios as $seccion => $textos) {
+            foreach ($textos as $campo => $valor) {
+                // El valor está en su campo, sea de una línea o de varias
+                $this->assertMatchesRegularExpression('#name="' . preg_quote("{$seccion}[{$campo}]", '#') . '"[^>]*(value="|>)' . preg_quote($valor, '#') . '["<]#', $html);
+            }
+        }
+    }
+
+    public function testUnTextoDelSitioVacioSeMarcaYAbreSuTarjeta(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['pie']['lema'] = ' ';
+        $post['encabezado_preguntas']['antetitulo'] = '';
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('<p id="pie-lema-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertStringContainsString('<p id="encabezado_preguntas-antetitulo-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertMatchesRegularExpression('#<details id="pie" class="tarjeta-plegable" open#', $html);
+        $this->assertMatchesRegularExpression('#<details id="preguntas" class="tarjeta-plegable" open#', $html);
+        $this->assertMatchesRegularExpression('#<details id="catalogo" class="tarjeta-plegable">#', $html);
+    }
+
+    public function testUnSnapshotSinLosTextosNuevosLosTraePorDefectoYSeGuarda(): void
+    {
+        $viejo = DocumentoDePrueba::sinTextosDelSitio();
+        file_put_contents($this->snapshot, '<?php return ' . var_export($viejo, true) . ';');
+
+        [, $html] = $this->get('/admin/contenido');
+        // Lo que manda el formulario sin tocar nada
+        [$status] = $this->post(Formulario::documento($this->contenido()->documento()));
+
+        $this->assertStringContainsString('name="catalogo[antetitulo]" value="Piezas hechas a mano, una por una."', $html);
+        $this->assertStringContainsString('name="pie[titulo]" value="Accesorios, flores y más."', $html);
+        $this->assertSame(302, $status);
+        $this->assertSame('Creaciones artesanales con identidad propia', (require $this->snapshot)['pie']['lema']);
     }
 
     public function testLasPreguntasSeAgreganYReordenanYSePublicanEnEseOrden(): void
@@ -511,6 +576,9 @@ Escribime.", $preguntas[1]['respuesta']);
         $this->assertStringNotContainsString('portada_sin_feria[polaroids][3]', $html);
         $this->assertStringNotContainsString('creaciones[categorias][0]', $html);
         $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $html);
+        $this->assertStringContainsString('name="creaciones[titulo]" value="Un poco de todo, hecho por mí."', $html);
+        $this->assertStringContainsString('name="creaciones[mas_boton]" value=""', $html);
+        $this->assertStringContainsString('name="pie[lema]" value="Creaciones artesanales con identidad propia"', $html);
     }
 
     public function testSinContenidoGuardarPublicaElPrimero(): void

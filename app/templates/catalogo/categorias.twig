@@ -1,5 +1,5 @@
 {# Grilla de las Categorías con su imagen 5:2 del inicio del Catálogo. El placeholder también lo usa la landing.
-   Recibe `categorias` (Catalogo::categorias). Sin imagen se ve la arpillera con el nombre (catalogo/placeholder.twig). #}
+   Recibe `categorias` (Catalogo::categorias) y `textos` (Contenido::textosDelCatalogo). Sin imagen se ve la arpillera con el nombre (catalogo/placeholder.twig). #}
 <ul class="grid gap-4 lg:grid-cols-2 lg:gap-x-8 lg:gap-y-12">
   {% for categoria in categorias %}
     <li>
@@ -15,7 +15,7 @@
             <span data-nombre class="font-titulos text-xl font-medium lg:text-[28px]">{{ categoria.nombre }}</span>
             {% set piezas = categoria.cantidad ~ (categoria.cantidad == 1 ? ' pieza' : ' piezas') %}
             {% if categoria.slug == constant('App\\Catalogo::OPORTUNIDADES') %}
-              <span data-bajada class="text-[13px] font-semibold text-acento lg:text-sm">Piezas para liberar · {{ piezas }}</span>
+              <span data-bajada class="text-[13px] font-semibold text-acento lg:text-sm">{{ textos.oportunidades }} · {{ piezas }}</span>
             {% else %}
               <span data-bajada class="text-[13px] text-tinta-suave lg:text-sm">{{ piezas }}</span>
             {% endif %}

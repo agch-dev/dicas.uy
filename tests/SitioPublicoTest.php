@@ -134,6 +134,9 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
         $this->assertStringContainsString('<body class="sitio ', $html);
         $this->assertStringContainsString('Sitio en preparación', $html);
         $this->assertStringContainsString('<a href="/catalogo"', $html);
+        $this->assertStringContainsString('<title>DICAS · Creaciones artesanales hechas a mano en Montevideo</title>', $html);
+        $this->assertStringContainsString('Accesorios, flores y más.</strong>', $html);
+        $this->assertStringContainsString(' DICAS · Creaciones artesanales con identidad propia</p>', $html);
     }
 
     public function testSinContenidoElCalendarioDeLaFeriaNoExiste(): void

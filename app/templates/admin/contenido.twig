@@ -119,12 +119,13 @@
   { id: 'sobre', texto: 'Sobre mis creaciones', clave: 'sobre' },
   { id: 'creaciones', texto: 'Creaciones', clave: 'creaciones' },
   { id: 'contacto', texto: 'Cuadro de contacto', clave: 'cuadro_contacto' },
-  { id: 'preguntas', texto: 'Preguntas frecuentes', clave: 'preguntas' },
+  { id: 'preguntas', texto: 'Preguntas frecuentes', clave: 'preguntas', clave_encabezado: 'encabezado_preguntas' },
   { id: 'sitio', texto: 'Sitio (compartir)', clave: 'sitio' },
   { id: 'catalogo', texto: 'Catálogo', clave: 'catalogo' },
+  { id: 'pie', texto: 'Pie de página', clave: 'pie' },
 ] %}
 {# Las tarjetas con errores se abren y se marcan en el índice #}
-{% set con_errores = secciones|reduce((acc, s) => acc|merge({ (s.id): errores|keys|filter(r => r == s.clave or r starts with s.clave ~ '.')|length > 0 }), {}) %}
+{% set con_errores = secciones|reduce((acc, s) => acc|merge({ (s.id): errores|keys|filter(r => r|split('.')|first in [s.clave, s.clave_encabezado ?? null])|length > 0 }), {}) %}
 {# El índice marca la primera sección con errores o, si no hay, la primera; después sigue a la tarjeta que se abre #}
 {% set actual = (con_errores|filter(v => v)|keys|first) ?: 'modo' %}
 
@@ -256,6 +257,8 @@
 
       {% set c = d.creaciones %}
       {{ f.tarjeta_abre('creaciones', 'Creaciones', null, con_errores['creaciones']) }}
+        {{ f.texto('creaciones.antetitulo', 'Antetítulo', c.antetitulo, errores) }}
+        {{ f.texto('creaciones.titulo', 'Título', c.titulo, errores) }}
         {{ f.texto('creaciones.intro', 'Intro', c.intro, errores, 'textarea') }}
         <fieldset class="campo">
           <legend>Categorías</legend>
@@ -277,9 +280,12 @@
       {{ f.tarjeta_abre('contacto', 'Cuadro de contacto', null, con_errores['contacto']) }}
         {{ f.texto('cuadro_contacto.antetitulo_feria', 'Antetítulo con Feria', d.cuadro_contacto.antetitulo_feria, errores) }}
         {{ f.texto('cuadro_contacto.antetitulo_sin_feria', 'Antetítulo sin Feria', d.cuadro_contacto.antetitulo_sin_feria, errores) }}
+        {{ f.texto('cuadro_contacto.titulo', 'Título', d.cuadro_contacto.titulo, errores) }}
+        {{ f.texto('cuadro_contacto.texto', 'Texto', d.cuadro_contacto.texto, errores, 'textarea') }}
       {{ f.tarjeta_cierra() }}
 
       {{ f.tarjeta_abre('preguntas', 'Preguntas frecuentes', 'Al final de la landing, en este orden. Sin ninguna, la sección no se muestra.', con_errores['preguntas']) }}
+        {{ f.texto('encabezado_preguntas.antetitulo', 'Antetítulo', d.encabezado_preguntas.antetitulo, errores) }}
         <p class="campo-ayuda">En las respuestas, una línea en blanco separa párrafos.</p>
         <div class="flex flex-col gap-1.5" data-lista>
           {% for i, pregunta in d.preguntas %}
@@ -291,20 +297,49 @@
       {{ f.tarjeta_cierra() }}
 
       {{ f.tarjeta_abre('sitio', 'Sitio (compartir)', 'Lo que se ve al compartir dicas.uy en WhatsApp o redes.', con_errores['sitio']) }}
+        {{ f.texto('sitio.titulo', 'Título (también en la pestaña del navegador)', d.sitio.titulo, errores) }}
         {{ f.texto('sitio.descripcion', 'Descripción', d.sitio.descripcion, errores, 'textarea') }}
         {{ f.imagen('sitio.foto_compartir', 'Foto para compartir', d.sitio.foto_compartir, errores, 'apaisada') }}
       {{ f.tarjeta_cierra() }}
 
       {# Un aviso también abre la tarjeta: si no, no se ve #}
       {% set c = d.catalogo %}
-      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos del detalle de cada Creación.', con_errores['catalogo'] or avisos|length > 0) }}
-        {{ f.texto('catalogo.entrega', 'Entrega (en el detalle de cada Creación)', c.entrega, errores) }}
-        {{ f.texto('catalogo.fotos_con_ia', 'Aviso de fotos con IA (en las Creaciones que lo tienen prendido)', c.fotos_con_ia, errores, 'textarea', 3) }}
-        <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}" data-marcadores="{{ marcadores|json_encode }}">
-          <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>
-          {{ f.plantilla('catalogo.whatsapp_creacion', 'Mensaje de WhatsApp de una Creación (también Por encargo)', c.whatsapp_creacion, errores, avisos, marcadores, vista_previa.whatsapp_creacion) }}
-          {{ f.plantilla('catalogo.whatsapp_sin_stock', 'Mensaje de WhatsApp de «Consultar si vuelve a haber» (Sin stock)', c.whatsapp_sin_stock, errores, avisos, marcadores, vista_previa.whatsapp_sin_stock) }}
-        </div>
+      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos del inicio del Catálogo, del detalle de cada Creación y de una búsqueda sin resultados.', con_errores['catalogo'] or avisos|length > 0) }}
+        <fieldset class="campo not-first:mt-3">
+          <legend class="text-[15px] text-tinta">Inicio del Catálogo</legend>
+          <div class="flex flex-col gap-3.5">
+            {{ f.texto('catalogo.antetitulo', 'Antetítulo', c.antetitulo, errores) }}
+            {{ f.texto('catalogo.intro', 'Intro', c.intro, errores, 'textarea') }}
+            {{ f.texto('catalogo.oportunidades', 'Texto debajo de Oportunidades', c.oportunidades, errores) }}
+          </div>
+        </fieldset>
+        <fieldset class="campo not-first:mt-3">
+          <legend class="text-[15px] text-tinta">Detalle de cada Creación</legend>
+          <div class="flex flex-col gap-3.5">
+            {{ f.texto('catalogo.ayuda_whatsapp', 'Ayuda debajo del botón de WhatsApp (también Por encargo)', c.ayuda_whatsapp, errores, 'textarea') }}
+            {{ f.texto('catalogo.ayuda_sin_stock', 'Ayuda debajo del botón de WhatsApp (Sin stock)', c.ayuda_sin_stock, errores, 'textarea', 3) }}
+            {{ f.texto('catalogo.entrega', 'Entrega', c.entrega, errores) }}
+            {{ f.texto('catalogo.artesanal', 'Nota al pie del detalle', c.artesanal, errores) }}
+            {{ f.texto('catalogo.fotos_con_ia', 'Aviso de fotos con IA (en las Creaciones que lo tienen prendido)', c.fotos_con_ia, errores, 'textarea', 3) }}
+            <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}" data-marcadores="{{ marcadores|json_encode }}">
+              <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>
+              {{ f.plantilla('catalogo.whatsapp_creacion', 'Mensaje de WhatsApp de una Creación (también Por encargo)', c.whatsapp_creacion, errores, avisos, marcadores, vista_previa.whatsapp_creacion) }}
+              {{ f.plantilla('catalogo.whatsapp_sin_stock', 'Mensaje de WhatsApp de «Consultar si vuelve a haber» (Sin stock)', c.whatsapp_sin_stock, errores, avisos, marcadores, vista_previa.whatsapp_sin_stock) }}
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="campo not-first:mt-3">
+          <legend class="text-[15px] text-tinta">Búsqueda sin resultados</legend>
+          <div class="flex flex-col gap-3.5">
+            {{ f.texto('catalogo.sin_resultados_titulo', 'Título', c.sin_resultados_titulo, errores) }}
+            {{ f.texto('catalogo.sin_resultados_texto', 'Texto', c.sin_resultados_texto, errores, 'textarea', 3) }}
+          </div>
+        </fieldset>
+      {{ f.tarjeta_cierra() }}
+
+      {{ f.tarjeta_abre('pie', 'Pie de página', 'Sale abajo de todo, en todas las páginas del sitio.', con_errores['pie']) }}
+        {{ f.texto('pie.titulo', 'Título (al lado del logo)', d.pie.titulo, errores) }}
+        {{ f.texto('pie.lema', 'Lema (después del año y DICAS)', d.pie.lema, errores) }}
       {{ f.tarjeta_cierra() }}
     </form>
   </div>
