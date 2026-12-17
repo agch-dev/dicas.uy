@@ -235,7 +235,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/catalogo/producto/collar-de-flores');
 
         $this->assertSame(
-            ['disponibilidad', 'codigo', 'nombre', 'descripcion-corta', 'descripcion-larga', 'precio', 'whatsapp', 'medidas', 'entrega'],
+            ['disponibilidad', 'nombre', 'codigo', 'descripcion-corta', 'descripcion-larga', 'precio', 'whatsapp', 'medidas', 'entrega'],
             $this->atributos($html, '//*[@data-campo]', 'data-campo'),
         );
         $this->assertSame(['Disponible'], $this->textos($html, '//*[@data-campo="disponibilidad"]'));
@@ -296,7 +296,7 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/catalogo/producto/collar');
 
         $this->assertSame(
-            ['disponibilidad', 'codigo', 'nombre', 'whatsapp', 'entrega'],
+            ['disponibilidad', 'nombre', 'codigo', 'whatsapp', 'entrega'],
             $this->atributos($html, '//*[@data-campo]', 'data-campo'),
         );
     }
@@ -688,6 +688,18 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->crear('MESA-001', 'Fajín bordado', [['mesa', null]], ['precio' => "1: \$450 \n2: \$850"]);
 
         $this->assertSame(['1: $450 / 2: $850'], $this->textos($this->get('/catalogo/mesa')[1], '//*[@data-tarjeta]//*[@data-precio]'));
+    }
+
+    public function testLaTarjetaEsUnSoloLinkConMasInfoAunqueNoTengaPrecio(): void
+    {
+        $this->crear('MESA-001', 'Con precio', [['mesa', null]], ['precio' => '$890']);
+        $this->crear('MESA-002', 'Sin precio', [['mesa', null]]);
+
+        [, $html] = $this->get('/catalogo/mesa');
+
+        $this->assertSame(['Más info', 'Más info'], $this->textos($html, '//a[@data-tarjeta]//span[@data-mas-info]'));
+        $this->assertCount(0, $this->nodos($html, '//a[@data-tarjeta]//a'));
+        $this->assertCount(0, $this->nodos($html, '//a[@data-tarjeta]//*[contains(@class, "boton-flecha")]'));
     }
 
     /** @param list<array{0: string, 1: ?string}> $clasificacion pares de slugs Categoría, Subcategoría */

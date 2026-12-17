@@ -20,8 +20,9 @@
     <span data-clasificacion class="text-[10px] font-semibold tracking-[0.8px] text-tinta-suave uppercase lg:text-xs lg:tracking-[1.2px]">{{ clasificacion }}</span>
     <span data-nombre class="font-titulos text-[17px] leading-tight font-medium group-hover:underline lg:text-[22px]">{{ creacion.nombre }}</span>
   </span>
-  <span class="flex items-center justify-between gap-3">
+  {# «Más info» no es otro link: toda la tarjeta lo es. En celular las tarjetas van de a dos y le sacaría lugar al precio #}
+  <span class="flex items-baseline justify-between gap-3">
     <span data-precio class="min-w-0 text-[15px] leading-snug font-semibold wrap-anywhere lg:text-lg lg:leading-snug">{{ creacion.precio|en_una_linea }}</span>
-    <span class="boton-flecha hidden size-9 shrink-0 lg:flex">{{ icono('arrow-right') }}</span>
+    <span data-mas-info class="hidden shrink-0 font-semibold text-acento group-hover:underline lg:block">Más info</span>
   </span>
 </a>
