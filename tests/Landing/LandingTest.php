@@ -198,12 +198,12 @@ final class LandingTest extends TestCase
         $this->assertStringContainsString('Nuevas flores</p>', $html);
     }
 
-    public function testSinFeriaLaFranjaAvisaQueLaFeriaVuelve(): void
+    public function testSinFeriaElAvisoDiceQueLaFeriaVuelve(): void
     {
         [, $html] = $this->get('/', ['modo' => 'sin feria']);
 
         $this->assertMatchesRegularExpression('#<strong[^>]*>La Feria vuelve en noviembre.</strong>#', $html);
-        $this->assertStringContainsString('<span>Seguime en Instagram.</span>', $html);
+        $this->assertMatchesRegularExpression('#<span>Seguime en Instagram.</span>\s*<a href="https://www.instagram.com/dicas.uy/"[^>]*>@dicas.uy</a>#', $html);
     }
 
     public function testCadaTarjetaDeCreacionesEsUnLinkASuCategoriaConSuCantidad(): void
@@ -331,7 +331,7 @@ final class LandingTest extends TestCase
         [, $sinFeria] = $this->get('/', ['modo' => 'sin feria']);
 
         $this->assertMatchesRegularExpression('#</h1>.*id="sobre".*id="creaciones".*id="feria".*id="contacto".*id="preguntas"#s', $conFeria);
-        $this->assertMatchesRegularExpression('#</h1>.*La Feria vuelve en noviembre.*id="sobre".*id="creaciones".*id="contacto".*id="preguntas"#s', $sinFeria);
+        $this->assertMatchesRegularExpression('#</h1>.*id="sobre".*id="creaciones".*La Feria vuelve en noviembre.*id="contacto".*id="preguntas"#s', $sinFeria);
     }
 
     public function testLasPreguntasFrecuentesVanEnOrdenConLaPrimeraAbierta(): void
