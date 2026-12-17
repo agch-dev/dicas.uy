@@ -5,7 +5,6 @@
 return [
     'url' => 'https://dicas.uy',
     'nombre' => 'DICAS',
-    'titulo' => 'DICAS · Creaciones artesanales hechas a mano en Montevideo',
     'instagram' => 'dicas.uy',
     'whatsappNumero' => '59898796918',
     'telefonoVisible' => '098 796918',

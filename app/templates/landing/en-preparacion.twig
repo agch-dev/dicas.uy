@@ -1,6 +1,8 @@
 {# Lo que muestra / mientras todavía no hay contenido de la landing (se carga desde el admin). El Catálogo ya funciona. #}
 {% extends 'layouts/sitio.twig' %}
 
+{% block title %}{{ titulo }}{% endblock %}
+
 {% block meta %}
   <meta name="robots" content="noindex">
 {% endblock %}

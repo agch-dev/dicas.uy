@@ -104,10 +104,18 @@ final class ValidacionTest extends TestCase
             'sobre.antetitulo' => 'Obligatorio.',
             'sobre.titulo' => 'Obligatorio.',
             'sobre.texto' => 'Obligatorio.',
+            'catalogo.antetitulo' => 'Obligatorio.',
+            'catalogo.intro' => 'Obligatorio.',
+            'catalogo.oportunidades' => 'Obligatorio.',
+            'catalogo.ayuda_whatsapp' => 'Obligatorio.',
+            'catalogo.ayuda_sin_stock' => 'Obligatorio.',
             'catalogo.entrega' => 'Obligatorio.',
+            'catalogo.artesanal' => 'Obligatorio.',
             'catalogo.fotos_con_ia' => 'Obligatorio.',
             'catalogo.whatsapp_creacion' => 'Obligatorio.',
             'catalogo.whatsapp_sin_stock' => 'Obligatorio.',
+            'catalogo.sin_resultados_titulo' => 'Obligatorio.',
+            'catalogo.sin_resultados_texto' => 'Obligatorio.',
         ], Validacion::errores($documento));
     }
 

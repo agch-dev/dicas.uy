@@ -14,7 +14,11 @@ final class DocumentoDePrueba
     {
         return [
             'modo' => 'auto',
-            'sitio' => ['descripcion' => 'Accesorios, flores y más.', 'foto_compartir' => 'ban-flor'],
+            'sitio' => [
+                'titulo' => 'DICAS · Creaciones artesanales hechas a mano en Montevideo',
+                'descripcion' => 'Accesorios, flores y más.',
+                'foto_compartir' => 'ban-flor',
+            ],
             'feria' => [
                 'titulo' => 'Feria Navideña',
                 'dias' => [
@@ -54,6 +58,8 @@ final class DocumentoDePrueba
                 'texto' => "Cada pieza es única.\n\nLas fotos son representativas.",
             ],
             'creaciones' => [
+                'antetitulo' => 'Dicas y sus productos',
+                'titulo' => 'Un poco de todo, hecho por mí.',
                 'intro' => 'Cada material abre una posibilidad.',
                 'categorias' => [['categoria' => 'accesorios', 'texto' => 'Collares y bolsos.']],
                 'mas_antetitulo' => '…y hay mucho más',
@@ -63,18 +69,45 @@ final class DocumentoDePrueba
             'cuadro_contacto' => [
                 'antetitulo_feria' => '¿No podés venir a la feria?',
                 'antetitulo_sin_feria' => '¿No pudiste venir a la feria?',
+                'titulo' => 'Escribime y lo coordinamos.',
+                'texto' => 'Encargos y colores personalizados: respondo por WhatsApp e Instagram.',
             ],
+            'encabezado_preguntas' => ['antetitulo' => '¿tenés dudas?'],
             'preguntas' => [
                 ['pregunta' => '¿Cómo compro una creación?', 'respuesta' => "Consultá por WhatsApp.\n\nCoordinamos el pago."],
                 ['pregunta' => '¿Hacen envíos?', 'respuesta' => 'A todo el país.'],
             ],
             'catalogo' => [
+                'antetitulo' => 'Piezas hechas a mano, una por una.',
+                'intro' => 'Elegí lo que te guste y escribime.',
+                'oportunidades' => 'Piezas para liberar',
+                'ayuda_whatsapp' => 'Escribime para coordinar.',
+                'ayuda_sin_stock' => 'Ahora no hay, pero escribime.',
                 'entrega' => 'Retiro en Malvín o envío a todo el país',
+                'artesanal' => 'Cada pieza es artesanal y puede variar',
                 'fotos_con_ia' => 'Algunas fotos están hechas con IA.',
                 'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
                 'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',
+                'sin_resultados_titulo' => '¿Tenés algo en mente?',
+                'sin_resultados_texto' => 'Contame qué buscás.',
             ],
+            'pie' => ['titulo' => 'Accesorios, flores y más.', 'lema' => 'Creaciones artesanales con identidad propia'],
         ];
+    }
+
+    /** El documento como se guardaba antes de que los textos del sitio y los nuevos del Catálogo fueran editables */
+    public static function sinTextosDelSitio(): array
+    {
+        $documento = self::valido();
+        unset($documento['encabezado_preguntas'], $documento['pie'], $documento['sitio']['titulo']);
+        unset($documento['creaciones']['antetitulo'], $documento['creaciones']['titulo']);
+        unset($documento['cuadro_contacto']['titulo'], $documento['cuadro_contacto']['texto']);
+        $documento['catalogo'] = array_intersect_key(
+            $documento['catalogo'],
+            array_flip(['entrega', 'fotos_con_ia', 'whatsapp_creacion', 'whatsapp_sin_stock']),
+        );
+
+        return $documento;
     }
 
     /** El documento válido con ese modo y la Feria y la Portada con Feria vacías: con `sin feria`, también es válido */

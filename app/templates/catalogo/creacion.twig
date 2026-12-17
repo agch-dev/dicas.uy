@@ -91,7 +91,7 @@
             {{ icono('brand-whatsapp') }}{{ sinStock ? 'Consultar si vuelve a haber' : 'Consultar por WhatsApp' }}
           </a>
           <p data-ayuda-whatsapp class="text-center text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            {{- sinStock ? 'Ahora no hay, pero escribime y te aviso cuando vuelva o vemos de hacer una por encargo.' : 'Escribime para confirmar disponibilidad y coordinar compra.' -}}
+            {{- sinStock ? textos.ayuda_sin_stock : textos.ayuda_whatsapp -}}
           </p>
         </div>
 
@@ -112,7 +112,7 @@
             </div>
           </div>
           <p data-artesanal class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            Cada pieza es artesanal y puede variar{% if sobre.texto|trim is not empty %} · <a href="{{ base }}/#sobre" class="whitespace-nowrap hover:underline">{{ sobre.titulo }} →</a>{% endif %}
+            {{ textos.artesanal }}{% if sobre.texto|trim is not empty %} · <a href="{{ base }}/#sobre" class="whitespace-nowrap hover:underline">{{ sobre.titulo }} →</a>{% endif %}
           </p>
         </div>
       </div>

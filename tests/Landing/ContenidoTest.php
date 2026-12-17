@@ -9,6 +9,7 @@ use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
 use App\Landing\SobreMisCreaciones;
 use App\Landing\TextosDelCatalogo;
+use App\Landing\TextosDelSitio;
 use Tests\BaseDeDatosTestCase;
 
 final class ContenidoTest extends BaseDeDatosTestCase
@@ -163,6 +164,43 @@ final class ContenidoTest extends BaseDeDatosTestCase
 
         $this->assertSame(TextosDelCatalogo::POR_DEFECTO['whatsapp_sin_stock'], $catalogo['whatsapp_sin_stock']);
         $this->assertSame(DocumentoDePrueba::valido()['catalogo']['whatsapp_creacion'], $catalogo['whatsapp_creacion']);
+    }
+
+    public function testUnDocumentoDeAntesDeLosTextosDelSitioLosTomaPorDefectoYSePuedeGuardar(): void
+    {
+        $this->guardarSinValidar(DocumentoDePrueba::sinTextosDelSitio());
+
+        // Del snapshot viejo y de la base
+        foreach ([$this->contenido()->documento(), $this->contenido()->deLaBase()] as $documento) {
+            foreach (TextosDelSitio::POR_DEFECTO as $seccion => $textos) {
+                $this->assertSame($textos, array_intersect_key($documento[$seccion], $textos), $seccion);
+            }
+            // Lo que ya tenía no cambia
+            $this->assertSame('Cada material abre una posibilidad.', $documento['creaciones']['intro']);
+            $this->assertSame('Retiro en Malvín o envío a todo el país', $documento['catalogo']['entrega']);
+        }
+        $this->assertSame(TextosDelSitio::POR_DEFECTO['pie'], $this->contenido()->pie());
+
+        // Y se puede volver a guardar tal cual
+        $this->contenido()->guardar($this->contenido()->deLaBase());
+        $this->assertSame(TextosDelSitio::POR_DEFECTO['pie'], (require $this->snapshot)['pie']);
+    }
+
+    public function testUnTextoDelSitioYaGuardadoNoVuelveAlValorPorDefecto(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['pie'] = ['titulo' => 'Hecho en casa.'];
+        $this->guardarSinValidar($documento);
+
+        $this->assertSame(
+            ['titulo' => 'Hecho en casa.', 'lema' => 'Creaciones artesanales con identidad propia'],
+            $this->contenido()->pie(),
+        );
+    }
+
+    public function testSinDocumentoElPieTieneLosTextosPorDefecto(): void
+    {
+        $this->assertSame(TextosDelSitio::POR_DEFECTO['pie'], $this->contenido()->pie());
     }
 
     public function testElTextoQueEstabaEnElCatalogoPasaASobreMisCreaciones(): void

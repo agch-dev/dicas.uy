@@ -22,8 +22,9 @@ final class Formulario
 
     /**
      * El documento del que parte el formulario cuando todavía no hay contenido: todo vacío, cada lista con su mínimo
-     * de filas vacías, sin Feria y con «Sobre mis creaciones» y los textos del Catálogo por defecto. Las tarjetas
-     * de Creaciones empiezan sin ninguna: cada una elige una Categoría del Catálogo, que puede no tener todavía.
+     * de filas vacías, sin Feria y con los textos que tienen un valor por defecto (los de «Sobre mis creaciones»,
+     * el sitio y el Catálogo). Las tarjetas de Creaciones empiezan sin ninguna: cada una elige una Categoría del
+     * Catálogo, que puede no tener todavía.
      */
     public static function vacio(): array
     {
@@ -32,7 +33,7 @@ final class Formulario
         $documento['sobre'] = SobreMisCreaciones::POR_DEFECTO;
         $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
 
-        return $documento;
+        return array_replace_recursive($documento, TextosDelSitio::POR_DEFECTO);
     }
 
     /** @return array<string, string> las imágenes del documento por ruta ("feria.folleto" => nombre base) */

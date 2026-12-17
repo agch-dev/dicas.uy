@@ -10,6 +10,7 @@ use App\Landing\DatosEstructurados;
 use App\Landing\Feria;
 use App\Landing\Menu;
 use App\Landing\SinContenido;
+use App\Landing\TextosDelSitio;
 use App\Landing\Validacion;
 use App\Sitio;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -31,7 +32,10 @@ final class LandingController
             $documento = $this->contenido->documento();
         } catch (SinContenido) {
             // Todavía no se cargó el contenido desde el admin
-            return $this->view->render($response->withStatus(503)->withHeader('Retry-After', '3600'), 'landing/en-preparacion.twig');
+            return $this->view->render($response->withStatus(503)->withHeader('Retry-After', '3600'), 'landing/en-preparacion.twig', [
+                'titulo' => TextosDelSitio::POR_DEFECTO['sitio']['titulo'],
+                'pie' => $this->contenido->pie(),
+            ]);
         }
         $feria = new Feria($documento['feria'], $this->sitio);
         $modo = $this->modo($request, $documento['modo']);
@@ -44,6 +48,7 @@ final class LandingController
 
         return $this->view->render($response, 'landing/index.twig', [
             'contenido' => $documento,
+            'pie' => $documento['pie'],
             'con_feria' => $conFeria,
             'feria_incompleta' => $feriaIncompleta,
             'og_image' => DatosEstructurados::imagenJpg($this->sitio, $conFeria ? $feria->folleto() : $documento['sitio']['foto_compartir']),
