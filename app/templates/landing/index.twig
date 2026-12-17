@@ -28,13 +28,13 @@
     <p role="status" class="bg-tinta px-6 py-3 text-center text-[14px] text-crema">La Feria no está completa: la vista previa se muestra sin Feria.</p>
   {% endif %}
   {% include 'landing/portada.twig' %}
-  {% if not con_feria %}
-    {% include 'landing/aviso-feria.twig' %}
-  {% endif %}
 
   {# Las secciones de abajo van en paneles color crema sobre la arpillera. El espacio entre paneles y el padding
      de cada uno se definen solo acá: las secciones no ponen márgenes ni padding propios. #}
-  {% set panel = 'relative mx-auto w-full max-w-sitio rounded-lg bg-crema px-5 py-8 shadow-panel lg:p-14' %}
+  {% set caja = 'relative mx-auto w-full max-w-sitio rounded-lg shadow-panel' %}
+  {% set panel = caja ~ ' bg-crema px-5 py-8 lg:p-14' %}
+  {# El aviso de la Feria es la misma caja, más baja y en dorado suave #}
+  {% set panel_aviso = caja ~ ' bg-dorado-suave px-5 py-6 lg:px-14 lg:py-7' %}
   {# El antetítulo y el título de cada panel, iguales en todos; Contacto los lleva más chicos: es un llamado corto, no una sección #}
   {% set antetitulo_panel = 'mb-2 font-mano text-[26px] leading-[1.2] text-acento lg:mb-3.5 lg:text-[32px]' %}
   {% set titulo_panel = 'text-[34px] leading-[1.06] tracking-[-1px] lg:text-[clamp(40px,3.9vw,56px)]' %}
@@ -45,6 +45,8 @@
     {% include 'landing/creaciones.twig' %}
     {% if con_feria %}
       {% include 'landing/feria.twig' %}
+    {% else %}
+      {% include 'landing/aviso-feria.twig' %}
     {% endif %}
     {% include 'landing/contacto.twig' %}
     {% if contenido.preguntas %}
