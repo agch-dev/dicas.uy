@@ -20,6 +20,10 @@ _Avoid_: Sección
 A group inside a Categoría (e.g. Accesorios → Bolsos y carteras).
 _Avoid_: Subsección
 
+**Intro**:
+The optional text under the title of a Categoría's or Subcategoría's page in the Catálogo. Most are empty, and an empty one shows nothing. Each Categoría and Subcategoría has its own; the Catálogo's start page has another, in the site content.
+_Avoid_: descripción, texto introductorio
+
 **Clasificación**:
 The ordered list of places a Creación appears in, each a Categoría with an optional Subcategoría. The first one is its Clasificación principal; the order expresses relevance.
 

@@ -144,6 +144,52 @@ final class Categorias
     }
 
     /**
+     * Cambia solo la intro de una Categoría o, con `$subcategoria`, la de una de sus Subcategorías. Vacía (o solo
+     * espacios) la quita: en el Catálogo no se muestra nada.
+     * @return bool false si no existe (o la Subcategoría no es de esa Categoría), sin tocar nada
+     */
+    public function cambiarIntro(int $categoria, ?int $subcategoria, string $intro): bool
+    {
+        if ($this->lugar($categoria, $subcategoria) === null) {
+            return false;
+        }
+
+        if ($subcategoria === null) {
+            $this->db->prepare('UPDATE categorias SET intro = ? WHERE id = ?')->execute([self::texto($intro), $categoria]);
+        } else {
+            $this->db->prepare('UPDATE subcategorias SET intro = ? WHERE id = ? AND categoria_id = ?')
+                ->execute([self::texto($intro), $subcategoria, $categoria]);
+        }
+
+        return true;
+    }
+
+    /**
+     * La Categoría (o, con `$subcategoria`, una de sus Subcategorías) cuya intro se edita: `categoria` con su nombre y
+     * slug, y `subcategoria` (null si es la de la Categoría) con su nombre, slug y visible; `intro` es la de la elegida.
+     * Null si no existe o la Subcategoría no es de esa Categoría.
+     * @return ?array{categoria: array, subcategoria: ?array, intro: ?string}
+     */
+    public function lugar(int $categoria, ?int $subcategoria): ?array
+    {
+        $stmt = $this->db->prepare('SELECT id, nombre, slug, intro FROM categorias WHERE id = ?');
+        $stmt->execute([$categoria]);
+        $cat = $stmt->fetch();
+        if ($cat === false) {
+            return null;
+        }
+        if ($subcategoria === null) {
+            return ['categoria' => $cat, 'subcategoria' => null, 'intro' => $cat['intro']];
+        }
+
+        $stmt = $this->db->prepare('SELECT id, nombre, slug, visible, intro FROM subcategorias WHERE id = ? AND categoria_id = ?');
+        $stmt->execute([$subcategoria, $categoria]);
+        $sub = $stmt->fetch();
+
+        return $sub === false ? null : ['categoria' => $cat, 'subcategoria' => $sub, 'intro' => $sub['intro']];
+    }
+
+    /**
      * Lo que impide guardar (o crear, con `$id` null) la Categoría, por ruta del campo: "nombre",
      * "subcategorias.2.nombre" o "subcategorias.2" (la Subcategoría entera, por ejemplo si no se puede borrar).
      * Las Subcategorías se cuentan por su posición en la lista.

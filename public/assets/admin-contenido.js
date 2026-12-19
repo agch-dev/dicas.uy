@@ -149,4 +149,14 @@
   document.querySelectorAll('.tarjeta-plegable > summary').forEach((resumen) => resumen.addEventListener('click', () => {
     if (!resumen.parentElement.open) marcar(resumen.parentElement.id);
   }));
+
+  // Al llegar a algo de una tarjeta (#intros, como después de guardar una intro), la tarjeta se abre
+  const destino = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  const tarjeta = destino?.closest('.tarjeta-plegable');
+  if (tarjeta) {
+    tarjeta.open = true;
+    marcar(tarjeta.id);
+    // Después de la carga: el navegador ya saltó al #hash cuando la tarjeta estaba cerrada
+    window.addEventListener('load', () => destino.scrollIntoView(), { once: true });
+  }
 })();

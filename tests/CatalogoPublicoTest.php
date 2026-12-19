@@ -749,6 +749,21 @@ final class CatalogoPublicoTest extends BaseDeDatosTestCase
         $this->assertSame([], $this->textos($this->get('/catalogo/mesa')[1], '//*[@data-intro]'));
     }
 
+    public function testLaIntroDeUnaSubcategoriaVaDebajoDelTituloEnParrafos(): void
+    {
+        $this->crear('ACC-001', 'Cartera', [['accesorios', 'bolsos-y-carteras']]);
+        $this->crear('ACC-002', 'Collar', [['accesorios', 'collares-gargantillas-y-panuelos']]);
+        $this->db->exec("UPDATE subcategorias SET intro = 'De tela & cuero.\n\nCada una distinta.\nA mano.' WHERE slug = 'bolsos-y-carteras'");
+
+        [, $html] = $this->get('/catalogo/accesorios/bolsos-y-carteras');
+
+        $this->assertSame(['De tela & cuero.', 'Cada una distinta. A mano.'], $this->textos($html, '//header//*[@data-intro]/p'));
+        $this->assertCount(1, $this->nodos($html, '//header//h1/following-sibling::*[1][@data-intro]'), 'justo debajo del título');
+        $this->assertCount(1, $this->nodos($html, '//*[@data-intro]//br'));
+        $this->assertSame([], $this->textos($this->get('/catalogo/accesorios/collares-gargantillas-y-panuelos')[1], '//*[@data-intro]'), 'vacía no deja contenedor');
+        $this->assertSame([], $this->textos($this->get('/catalogo/accesorios')[1], '//*[@data-intro]'), 'la de la Categoría es otra');
+    }
+
     public function testLaTarjetaMuestraLaDisponibilidadSoloSiNoEsDisponibleYAtenuaLaFotoSinStock(): void
     {
         foreach (['disponible' => 'MESA-001', 'por_encargo' => 'MESA-002', 'sin_stock' => 'MESA-003'] as $disponibilidad => $codigo) {

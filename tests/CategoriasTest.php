@@ -285,6 +285,60 @@ final class CategoriasTest extends BaseDeDatosTestCase
         $this->assertNull($this->categorias->una($id)['imagen']);
     }
 
+    public function testCambiarLaIntroDeUnaCategoriaNoTocaNadaMas(): void
+    {
+        $id = $this->id('accesorios');
+        $antes = $this->categorias->una($id);
+
+        $this->assertTrue($this->categorias->cambiarIntro($id, null, "  Collares, bolsos y más.\r\n\r\nTodo a mano.  "));
+
+        $despues = $this->categorias->una($id);
+        $this->assertSame("Collares, bolsos y más.\n\nTodo a mano.", $despues['intro']);
+        $despues['intro'] = $antes['intro'];
+        $this->assertSame($antes, $despues, 'solo cambia la intro');
+    }
+
+    public function testCambiarLaIntroDeUnaSubcategoriaYQuitarla(): void
+    {
+        $id = $this->id('accesorios');
+        $bolsos = $this->subcategoria($id, 'bolsos-y-carteras');
+
+        $this->assertTrue($this->categorias->cambiarIntro($id, $bolsos, 'De tela y cuero.'));
+        $this->assertSame('De tela y cuero.', $this->categorias->lugar($id, $bolsos)['intro']);
+        $this->assertNull($this->categorias->una($id)['intro'], 'la de la Categoría no cambia');
+
+        $this->assertTrue($this->categorias->cambiarIntro($id, $bolsos, " \n "));
+        $this->assertNull($this->categorias->lugar($id, $bolsos)['intro'], 'vacía es sin intro');
+    }
+
+    public function testNoCambiaLaIntroDeLoQueNoExisteNiDeUnaSubcategoriaDeOtraCategoria(): void
+    {
+        $flores = $this->id('flores');
+        $bolsos = $this->subcategoria($this->id('accesorios'), 'bolsos-y-carteras');
+
+        $this->assertFalse($this->categorias->cambiarIntro(9999, null, 'Algo'));
+        $this->assertFalse($this->categorias->cambiarIntro($flores, $bolsos, 'Algo'));
+        $this->assertNull($this->categorias->lugar($flores, $bolsos));
+        $this->assertNull($this->categorias->lugar($this->id('accesorios'), $bolsos)['intro']);
+    }
+
+    public function testElLugarDeUnaIntroTraeLaCategoriaYLaSubcategoria(): void
+    {
+        $id = $this->id('accesorios');
+        $bolsos = $this->subcategoria($id, 'bolsos-y-carteras');
+
+        $lugar = $this->categorias->lugar($id, $bolsos);
+
+        $this->assertSame(['Accesorios', 'accesorios'], [$lugar['categoria']['nombre'], $lugar['categoria']['slug']]);
+        $this->assertSame(['Bolsos y carteras', 'bolsos-y-carteras'], [$lugar['subcategoria']['nombre'], $lugar['subcategoria']['slug']]);
+        $this->assertNull($this->categorias->lugar($id, null)['subcategoria']);
+    }
+
+    private function subcategoria(int $categoria, string $slug): int
+    {
+        return (int) array_column($this->categorias->una($categoria)['subcategorias'], 'id', 'slug')[$slug];
+    }
+
     private function id(string $slug): int
     {
         return (int) array_column($this->categorias->todas(), 'id', 'slug')[$slug];
