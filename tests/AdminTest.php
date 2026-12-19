@@ -265,7 +265,7 @@ final class AdminTest extends BaseDeDatosTestCase
         mkdir($dir);
         file_put_contents("{$dir}/landing.php", '<?php return ' . var_export(DocumentoDePrueba::valido(), true) . ';');
 
-        return new ContenidoController($twig, new Contenido(fn () => throw new \LogicException('sin base'), "{$dir}/landing.php"), new ImageStore("{$dir}/uploads"), SitioTest::sitio(), fn () => []);
+        return new ContenidoController($twig, new Contenido(fn () => throw new \LogicException('sin base'), "{$dir}/landing.php"), new ImageStore("{$dir}/uploads"), SitioTest::sitio(), fn () => [], fn () => []);
     }
 
     /** @return array{int, string, array<string, list<string>>} */

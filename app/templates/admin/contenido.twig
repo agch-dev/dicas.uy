@@ -4,7 +4,8 @@
   "feria.extras.0.titulo"), avisos (Validacion::avisos, igual que errores pero no impiden guardar), iconos, derivado
   (fechas, menu y hoy; null si los días tienen errores, y fechas y menu null si no hay días), categorias (las Categorías del Catálogo por slug, con su imagen;
   cada tarjeta de Creaciones elige una), ejemplo (la Creación de la vista previa de las plantillas,
-  con su link), marcadores (TextosDelCatalogo::MARCADORES) y vista_previa (cada plantilla completada con esa Creación).
+  con su link), marcadores (TextosDelCatalogo::MARCADORES), vista_previa (cada plantilla completada con esa Creación) e
+  intros (Categorias::todas: cada Categoría y Subcategoría lleva a la página de su intro, que se guarda aparte).
   Los campos se llaman como su ruta en el documento ("feria[extras][0][titulo]"); las imágenes nuevas llegan en
   archivo[<ruta>]. En las listas, las filas nuevas usan una clave inventada: el servidor respeta el orden, no la clave.
 #}
@@ -90,6 +91,24 @@
       {% if error %}<p id="{{ id }}-error" class="campo-error">{{ error }}</p>{% endif %}
     </div>
   </div>
+{% endmacro %}
+
+{#
+  Una Categoría o Subcategoría (`sub`) en la lista de intros: lleva a la página de su intro (IntrosController).
+  Las que tienen intro muestran el comienzo; las vacías, «Sin intro».
+#}
+{% macro intro(categoria, sub = null) %}
+  {% import 'admin/componentes.twig' as ui %}
+  {% set lugar = sub ?? categoria %}
+  {% set texto = (lugar.intro ?? '')|trim %}
+  <a href="{{ base }}/admin/contenido/intros/{{ categoria.id }}{{ sub ? '/' ~ sub.id }}" data-intro-estado="{{ texto ? 'con' : 'sin' }}" class="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-tinta/5 [&_.icono]:size-4 [&_.icono]:shrink-0 [&_.icono]:text-tinta-suave">
+    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span class="text-sm{{ sub ? '' : ' font-semibold' }}">{{ lugar.nombre }}{% if sub and not sub.visible %}<span class="font-normal text-tinta-suave"> · Oculta</span>{% endif %}</span>
+      <span class="truncate text-xs text-tinta-suave">{{ texto ?: 'Sin intro' }}</span>
+    </span>
+    {% if texto %}{{ ui.pill('Con intro', 'verde') }}{% endif %}
+    {{ icono('chevron-right') }}
+  </a>
 {% endmacro %}
 
 {# Una tarjeta plegable por sección; abierta si se pide o si tiene errores #}
@@ -304,7 +323,7 @@
 
       {# Un aviso también abre la tarjeta: si no, no se ve #}
       {% set c = d.catalogo %}
-      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos del inicio del Catálogo, del detalle de cada Creación y de una búsqueda sin resultados.', con_errores['catalogo'] or avisos|length > 0) }}
+      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos del inicio del Catálogo, de cada Categoría, del detalle de cada Creación y de una búsqueda sin resultados.', con_errores['catalogo'] or avisos|length > 0) }}
         <fieldset class="campo not-first:mt-3">
           <legend class="text-[15px] text-tinta">Inicio del Catálogo</legend>
           <div class="flex flex-col gap-3.5">
@@ -312,6 +331,25 @@
             {{ f.texto('catalogo.intro', 'Intro', c.intro, errores, 'textarea') }}
             {{ f.texto('catalogo.oportunidades', 'Texto debajo de Oportunidades', c.oportunidades, errores) }}
           </div>
+        </fieldset>
+        {# Las intros se guardan en cada Categoría y Subcategoría, no en el documento: cada una tiene su página #}
+        {% set lugares = intros|reduce((todos, cat) => todos|merge([cat])|merge(cat.subcategorias), []) %}
+        {% set con_intro = lugares|filter(l => (l.intro ?? '')|trim)|length %}
+        <fieldset id="intros" class="campo not-first:mt-3">
+          <legend class="text-[15px] text-tinta">Intro de cada Categoría</legend>
+          <p class="campo-ayuda" data-intros-resumen>{{ con_intro }} de {{ lugares|length }} con intro. Va debajo del título de la página de la Categoría o Subcategoría; si está vacía, no se muestra nada. Cada intro se guarda aparte: guardá antes lo que hayas cambiado en esta página.</p>
+          <ul class="flex flex-col">
+            {% for categoria in intros %}
+              <li class="border-b border-linea last:border-b-0">
+                {{ f.intro(categoria) }}
+                {% if categoria.subcategorias %}
+                  <ul class="flex flex-col pb-1 pl-5">
+                    {% for sub in categoria.subcategorias %}<li>{{ f.intro(categoria, sub) }}</li>{% endfor %}
+                  </ul>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
         </fieldset>
         <fieldset class="campo not-first:mt-3">
           <legend class="text-[15px] text-tinta">Detalle de cada Creación</legend>

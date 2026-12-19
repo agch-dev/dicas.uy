@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Admin\Navegacion;
 use App\Catalogo;
+use App\Categorias;
 use App\Http\Controllers\ContenidoController;
 use App\Images\ImageStore;
 use App\Landing\Contenido;
@@ -751,6 +752,7 @@ Escribime.", $preguntas[1]['respuesta']);
             $this->imagenes,
             SitioTest::sitio(),
             fn () => (new Catalogo($this->db))->categorias(),
+            fn () => (new Categorias($this->db))->todas(),
         ));
 
         AppFactory::setContainer($container);

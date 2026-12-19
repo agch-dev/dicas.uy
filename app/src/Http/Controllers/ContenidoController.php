@@ -42,6 +42,8 @@ final class ContenidoController
     /**
      * @param ImageStore $imagenes la de public/uploads/landing
      * @param Closure(): list<array{nombre: string, slug: string, imagen: ?string}> $categorias las del Catálogo
+     * @param Closure(): list<array> $intros todas las Categorías con todas sus Subcategorías, en el orden del admin
+     *        (Categorias::todas): la subsección de intros del Catálogo elige una
      */
     public function __construct(
         private Twig $view,
@@ -49,6 +51,7 @@ final class ContenidoController
         private ImageStore $imagenes,
         private Sitio $sitio,
         private Closure $categorias,
+        private Closure $intros,
     ) {
     }
 
@@ -140,6 +143,7 @@ final class ContenidoController
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
             'categorias' => $this->categoriasPorSlug(),
+            'intros' => ($this->intros)(),
         ] + ($error !== null ? ['error' => $error] : []) + ($aviso !== null ? ['aviso' => $aviso] : []));
     }
 

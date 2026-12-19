@@ -55,6 +55,7 @@ $container->set(ContenidoController::class, fn (Container $c) => new ContenidoCo
     new ImageStore($publicDir . '/uploads/landing'),
     $c->get(Sitio::class),
     fn () => $c->get(Catalogo::class)->categorias(),
+    fn () => $c->get(Categorias::class)->todas(),
 ));
 // La imagen 5:2 de cada Categoría (imagen_categoria() en las vistas)
 $container->set(CategoriasController::class, fn (Container $c) => new CategoriasController(

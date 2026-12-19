@@ -10,6 +10,7 @@ use App\Http\Controllers\ContenidoController;
 use App\Http\Controllers\CreacionesController;
 use App\Http\Controllers\FeriaController;
 use App\Http\Controllers\ImportacionController;
+use App\Http\Controllers\IntrosController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MigrateController;
 use App\Http\Controllers\TakeoutController;
@@ -70,6 +71,9 @@ return function (App $app): void {
             $private->post('/categorias/{id:[0-9]+}', [CategoriasController::class, 'guardar'])->setName('admin.categorias.guardar');
             $private->get('/contenido', [ContenidoController::class, 'editar'])->setName('admin.contenido');
             $private->post('/contenido', [ContenidoController::class, 'guardar'])->setName('admin.contenido.guardar');
+            // La intro de una Categoría, o de una de sus Subcategorías, que se elige en Contenido del sitio → Catálogo
+            $private->get('/contenido/intros/{categoria:[0-9]+}[/{subcategoria:[0-9]+}]', [IntrosController::class, 'editar'])->setName('admin.contenido.intro');
+            $private->post('/contenido/intros/{categoria:[0-9]+}[/{subcategoria:[0-9]+}]', [IntrosController::class, 'guardar'])->setName('admin.contenido.intro.guardar');
             $private->get('/muestrario', [AdminController::class, 'muestrario'])->setName('admin.muestrario');
         })->add(RequireAdmin::class);
     })->add(MarcoAdmin::class)->add(CsrfMiddleware::class)->add(SessionMiddleware::class);
