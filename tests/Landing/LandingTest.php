@@ -198,26 +198,94 @@ final class LandingTest extends TestCase
         $this->assertStringContainsString('Nuevas flores</p>', $html);
     }
 
-    public function testSinFeriaLaFranjaAvisaQueLaFeriaVuelve(): void
+    public function testSinFeriaElAvisoDiceQueLaFeriaVuelve(): void
     {
         [, $html] = $this->get('/', ['modo' => 'sin feria']);
 
         $this->assertMatchesRegularExpression('#<strong[^>]*>La Feria vuelve en noviembre.</strong>#', $html);
-        $this->assertStringContainsString('<span>Seguime en Instagram.</span>', $html);
+        $this->assertMatchesRegularExpression('#<span>Seguime en Instagram.</span>\s*<a href="https://www.instagram.com/dicas.uy/"[^>]*>@dicas.uy</a>#', $html);
     }
 
-    public function testCreacionesMuestraLasCategoriasYElCierreAInstagram(): void
+    public function testCadaTarjetaDeCreacionesEsUnLinkASuCategoriaConSuCantidad(): void
     {
         [, $html] = $this->get('/', ['modo' => 'sin feria', 'creaciones' => ['categorias' => [
-            ['nombre' => 'Accesorios', 'texto' => 'Collares y bolsos.', 'foto' => 'ban-acc'],
-            ['nombre' => 'Flores', 'texto' => 'De tela y de papel.', 'foto' => 'ban-flor'],
+            self::tarjeta('accesorios', 'Accesorios', 'Collares y bolsos.', 'acc52', 38),
+            self::tarjeta('flores', 'Flores', 'De tela y de papel.', null, 0),
+            self::tarjeta('mesa', 'Mesa', 'Individuales.', null, 1),
         ]]]);
+        $seccion = $this->seccionCreaciones($html);
 
-        $this->assertMatchesRegularExpression('#<p[^>]*>Dicas y sus productos</p>\s*<h2[^>]*>Un poco de todo, hecho por mí.</h2>\s*<p[^>]*>Cada material abre una posibilidad.</p>#', $html);
-        $this->assertSame(2, substr_count($html, '<article'));
-        $this->assertMatchesRegularExpression('#<img src="/uploads/landing/ban-flor.webp" alt="Flores" width="632" height="250" loading="lazy"[^>]*>\s*<h3[^>]*>Flores</h3>\s*<p[^>]*>De tela y de papel.</p>#', $html);
-        $this->assertMatchesRegularExpression('#<p[^>]*>…y hay mucho más</p>\s*<p[^>]*>Esto es solo una muestra.</p>#', $html);
-        $this->assertMatchesRegularExpression('#<a href="https://www.instagram.com/dicas.uy/"[^>]*>\s*<svg.*?</svg>Ver catálogo completo<svg.*?</svg></a>\s*<p[^>]*>en @dicas.uy</p>#s', $html);
+        $this->assertMatchesRegularExpression('#<p[^>]*>Dicas y sus productos</p>\s*<h2[^>]*>Un poco de todo, hecho por mí.</h2>\s*<p[^>]*>Cada material abre una posibilidad.</p>#', $seccion);
+        $this->assertSame(3, substr_count($seccion, '<article'));
+        $this->assertMatchesRegularExpression('#<a href="/catalogo/accesorios"[^>]*>\s*<img src="/uploads/categorias/acc52.webp" srcset="/uploads/categorias/acc52-chica.webp 800w, /uploads/categorias/acc52.webp 1600w" sizes="[^"]+" alt="" width="1600" height="640" loading="lazy"[^>]*>\s*<h3[^>]*>Accesorios</h3>\s*<p[^>]*>Collares y bolsos.</p>\s*<span[^>]*text-acento[^>]*>Ver en el Catálogo · 38 piezas<svg.*?</svg></span>\s*</a>#s', $seccion);
+        // Sin imagen, el placeholder de arpillera con el nombre, como en /catalogo; con 0 piezas, sin la cantidad
+        $this->assertMatchesRegularExpression('#<a href="/catalogo/flores"[^>]*>\s*<span class="fondo-placeholder[^"]*">\s*<span data-placeholder[^>]*>Flores</span>\s*</span>\s*<h3[^>]*>Flores</h3>.*?>Ver en el Catálogo<svg.*?</svg></span>\s*</a>#s', $seccion);
+        $this->assertStringContainsString('>Ver en el Catálogo · 1 pieza<svg', $seccion);
+    }
+
+    public function testUnaTarjetaSinMigrarSeVeComoAntesDe40(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'sin feria', 'creaciones' => ['categorias' => [
+            self::tarjeta('flores', 'Flores', 'De tela.', null, 3),
+            ['nombre' => 'Cemento', 'texto' => 'Portavelas.', 'foto' => 'ban-cem'],
+        ]]]);
+        $seccion = $this->seccionCreaciones($html);
+
+        $this->assertSame(2, substr_count($seccion, '<article'));
+        $this->assertSame(1, substr_count($seccion, '<a href="/catalogo/'));
+        $this->assertMatchesRegularExpression('#<article>\s*<img src="/uploads/landing/ban-cem.webp" alt="Cemento"[^>]*>\s*<h3[^>]*>Cemento</h3>\s*<p[^>]*>Portavelas.</p>\s*</article>#', $seccion);
+    }
+
+    public function testElCierreDeCreacionesLlevaAlCatalogoYNoAInstagram(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'sin feria']);
+        $seccion = $this->seccionCreaciones($html);
+
+        $this->assertMatchesRegularExpression('#<p[^>]*>…y hay mucho más</p>\s*<p[^>]*>Esto es solo una muestra.</p>#', $seccion);
+        $this->assertMatchesRegularExpression('#<a href="/catalogo"[^>]*>\s*<svg.*?</svg>Ver catálogo completo<svg.*?</svg></a>#s', $seccion);
+        $this->assertStringNotContainsString('instagram', $seccion);
+        $this->assertStringNotContainsString('@dicas.uy', $seccion);
+    }
+
+    public function testElMenuLinkeaAlCatalogoYALasSeccionesDeLaLanding(): void
+    {
+        [, $conFeria] = $this->get('/', ['modo' => 'feria']);
+        [, $sinFeria] = $this->get('/', ['modo' => 'sin feria']);
+
+        // Computadora y celular
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#sobre' => 'Sobre mis creaciones', '/#feria' => 'Feria 2026', '/#contacto' => 'Contacto', '/#preguntas' => 'Preguntas frecuentes']), $this->menu($conFeria));
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#sobre' => 'Sobre mis creaciones', '/#contacto' => 'Contacto', '/#preguntas' => 'Preguntas frecuentes']), $this->menu($sinFeria));
+        $this->assertStringNotContainsString('/#creaciones', $conFeria);
+    }
+
+    public function testElMenuNoLinkeaASeccionesQueNoSeMuestran(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'sin feria', 'sobre' => ['texto' => " \n "], 'preguntas' => []]);
+
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#contacto' => 'Contacto']), $this->menu($html));
+    }
+
+    public function testElMenuNombraSobreMisCreacionesConSuTitulo(): void
+    {
+        [, $html] = $this->get('/', ['modo' => 'sin feria', 'sobre' => ['titulo' => 'Hecho por mí']]);
+
+        $this->assertContains('/#sobre Hecho por mí', $this->menu($html));
+    }
+
+    public function testSobreMisCreaciones(): void
+    {
+        [, $html] = $this->get('/', ['sobre' => ['titulo' => 'Hecho por mí', 'texto' => "Una por una.\nEn Malvín.\n\n<b>Ninguna</b> es igual."]]);
+
+        $this->assertMatchesRegularExpression('#<section id="sobre"[^>]*>\s*<div>\s*<p[^>]*>de mi taller a tus manos</p>\s*<h2[^>]*>Hecho por mí</h2>#', $html);
+        $this->assertMatchesRegularExpression('#<p>Una por una.<br />\s*En Malvín.</p><p>&lt;b&gt;Ninguna&lt;/b&gt; es igual.</p>#', $html);
+    }
+
+    public function testSinTextoNoHaySobreMisCreaciones(): void
+    {
+        [, $html] = $this->get('/', ['sobre' => ['texto' => " \n "]]);
+
+        $this->assertStringNotContainsString('id="sobre"', $html);
+        $this->assertStringContainsString('id="creaciones"', $html);
     }
 
     public function testLaSeccionFeriaMuestraHorariosDondeYExtras(): void
@@ -257,13 +325,110 @@ final class LandingTest extends TestCase
         $this->assertMatchesRegularExpression('#<a href="https://wa.me/[^"]*"[^>]*>\s*<svg.*?</svg>WhatsApp 098 796918</a>\s*<a href="https://www.instagram.com/dicas.uy/"[^>]*>\s*<svg.*?</svg>@dicas.uy</a>#s', $sinFeria);
     }
 
+    public function testLosTextosDelSitioSalenDelContenido(): void
+    {
+        [, $html] = $this->get('/', [
+            'sitio' => ['titulo' => 'DICAS & <flores>'],
+            'creaciones' => ['antetitulo' => 'lo que hago', 'titulo' => 'De todo & más.'],
+            'cuadro_contacto' => ['titulo' => 'Hablemos.', 'texto' => 'Te respondo <b>hoy</b>.'],
+            'encabezado_preguntas' => ['antetitulo' => '¿algo más?'],
+            'pie' => ['titulo' => 'Hecho en casa.', 'lema' => 'Una por una'],
+        ]);
+
+        $this->assertStringContainsString('<title>DICAS &amp; &lt;flores&gt;</title>', $html);
+        $this->assertStringContainsString('<meta property="og:title" content="DICAS &amp; &lt;flores&gt;">', $html);
+        $this->assertMatchesRegularExpression('#<p[^>]*>lo que hago</p>\s*<h2[^>]*>De todo &amp; más.</h2>#', $this->seccionCreaciones($html));
+        $this->assertMatchesRegularExpression('#<h2[^>]*>Hablemos.</h2>\s*<p[^>]*>Te respondo &lt;b&gt;hoy&lt;/b&gt;.</p>#', $html);
+        $this->assertMatchesRegularExpression('#<p[^>]*>¿algo más\?</p>\s*<h2[^>]*>Preguntas frecuentes</h2>#', $html);
+        $this->assertMatchesRegularExpression('#<footer.*<strong[^>]*>Hecho en casa.</strong>Montevideo, Uruguay.* DICAS · Una por una</p>#s', $html);
+    }
+
+    public function testUnSnapshotDeAntesDeLosTextosDelSitioSeVeIgual(): void
+    {
+        [$status, $html] = $this->get('/', documento: DocumentoDePrueba::sinTextosDelSitio());
+        [, $completo] = $this->get('/');
+
+        $this->assertSame(200, $status);
+        $this->assertSame($completo, $html);
+    }
+
     public function testLasSeccionesVanEnOrden(): void
     {
         [, $conFeria] = $this->get('/', ['modo' => 'feria']);
         [, $sinFeria] = $this->get('/', ['modo' => 'sin feria']);
 
-        $this->assertMatchesRegularExpression('#</h1>.*id="creaciones".*id="feria".*id="contacto"#s', $conFeria);
-        $this->assertMatchesRegularExpression('#</h1>.*La Feria vuelve en noviembre.*id="creaciones".*id="contacto"#s', $sinFeria);
+        $this->assertMatchesRegularExpression('#</h1>.*id="sobre".*id="creaciones".*id="feria".*id="contacto".*id="preguntas"#s', $conFeria);
+        $this->assertMatchesRegularExpression('#</h1>.*id="sobre".*id="creaciones".*La Feria vuelve en noviembre.*id="contacto".*id="preguntas"#s', $sinFeria);
+    }
+
+    public function testLasPreguntasFrecuentesVanEnOrdenConLaPrimeraAbierta(): void
+    {
+        [, $html] = $this->get('/', ['preguntas' => [
+            ['pregunta' => '¿Cómo compro una creación?', 'respuesta' => "Consultá por WhatsApp.\n\nCoordinamos el pago."],
+            ['pregunta' => '¿Hacen <b>envíos</b>?', 'respuesta' => 'A todo el país.'],
+        ]]);
+
+        preg_match_all('#<details[^>]*?( open)?>.*?<h3[^>]*>(.*?)</h3>.*?</summary>\s*<div[^>]*>\s*(.*?)\s*</div>#s', $html, $m);
+        $this->assertSame([' open', ''], $m[1]);
+        $this->assertSame(['¿Cómo compro una creación?', '¿Hacen &lt;b&gt;envíos&lt;/b&gt;?'], $m[2]);
+        $this->assertSame(['<p>Consultá por WhatsApp.</p><p>Coordinamos el pago.</p>', '<p>A todo el país.</p>'], $m[3]);
+    }
+
+    public function testSinPreguntasNoHaySeccion(): void
+    {
+        [, $html] = $this->get('/', ['preguntas' => []]);
+
+        $this->assertStringContainsString('id="contacto"', $html);
+        $this->assertStringNotContainsString('Preguntas frecuentes', $html);
+    }
+
+    public function testSinFeriaConLaFeriaSinCompletarLaLandingSeVeSinFeria(): void
+    {
+        [$status, $html] = $this->get('/', self::feriaVacia());
+
+        $this->assertSame(200, $status);
+        $this->assertStringNotContainsString('id="feria"', $html);
+        $this->assertStringContainsString('La Feria vuelve en noviembre.', $html);
+        $this->assertSame(['@context' => 'https://schema.org', '@graph' => [self::NEGOCIO]], $this->jsonLd($html));
+        $this->assertSame($this->links(['/catalogo' => 'Catálogo', '/#sobre' => 'Sobre mis creaciones', '/#contacto' => 'Contacto', '/#preguntas' => 'Preguntas frecuentes']), $this->menu($html));
+    }
+
+    public function testLaVistaPreviaConFeriaSinLaFeriaCompletaAvisaYMuestraLaLandingSinFeria(): void
+    {
+        [$status, $html] = $this->get('/?modo=feria', self::feriaVacia(), admin: true);
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('La Feria no está completa: la vista previa se muestra sin Feria.', $html);
+        $this->assertStringNotContainsString('id="feria"', $html);
+        $this->assertSame(['@context' => 'https://schema.org', '@graph' => [self::NEGOCIO]], $this->jsonLd($html));
+    }
+
+    public function testLaVistaPreviaConFeriaCompletaNoAvisa(): void
+    {
+        [, $html] = $this->get('/?modo=feria', ['modo' => 'sin feria'], admin: true);
+
+        $this->assertStringNotContainsString('La Feria no está completa', $html);
+    }
+
+    public function testFueraDeLaVistaPreviaLaFeriaNoSeRevisa(): void
+    {
+        // Un documento guardado con Feria siempre la tiene completa; aunque no lo estuviera, al público se le muestra
+        $incompleta = ['modo' => 'feria', 'portada_feria' => ['bajada' => '']];
+
+        [, $publico] = $this->get('/', $incompleta);
+        [, $admin] = $this->get('/', $incompleta, admin: true);
+
+        $this->assertStringContainsString('id="feria"', $publico);
+        $this->assertStringContainsString('id="feria"', $admin);
+        $this->assertStringNotContainsString('La Feria no está completa', $admin);
+    }
+
+    /** Los cambios al documento para dejar la Feria sin completar, con el modo `sin feria` */
+    private static function feriaVacia(): array
+    {
+        $documento = DocumentoDePrueba::conFeriaVacia();
+
+        return ['modo' => 'sin feria', 'feria' => $documento['feria'], 'portada_feria' => $documento['portada_feria']];
     }
 
     private const NEGOCIO = [
@@ -280,6 +445,42 @@ final class LandingTest extends TestCase
         'sameAs' => ['https://www.instagram.com/dicas.uy/'],
     ];
 
+    /** Una tarjeta de Creaciones tal como queda en el snapshot (ver Contenido) */
+    private static function tarjeta(string $slug, string $nombre, string $texto, ?string $imagen, int $cantidad): array
+    {
+        return ['categoria' => $slug, 'texto' => $texto, 'nombre' => $nombre, 'slug' => $slug, 'imagen' => $imagen, 'cantidad' => $cantidad];
+    }
+
+    private function seccionCreaciones(string $html): string
+    {
+        $this->assertSame(1, preg_match('#<section id="creaciones".*?</section>#s', $html, $m));
+
+        return $m[0];
+    }
+
+    /** @return list<string> "href texto" de los links de las dos barras del menú (computadora y celular) */
+    private function menu(string $html): array
+    {
+        preg_match_all('#<nav[^>]*aria-label="Secciones"[^>]*>(.*?)</nav>#s', $html, $navs);
+        $links = [];
+        foreach ($navs[1] as $nav) {
+            preg_match_all('#<a href="([^"]*)"[^>]*>([^<]*)</a>#', $nav, $m, PREG_SET_ORDER);
+            foreach ($m as [, $href, $texto]) {
+                $links[] = "{$href} {$texto}";
+            }
+        }
+
+        return $links;
+    }
+
+    /** @return list<string> los links esperados, una vez por barra */
+    private function links(array $links): array
+    {
+        $una = array_map(fn ($href, $texto) => "{$href} {$texto}", array_keys($links), $links);
+
+        return [...$una, ...$una];
+    }
+
     private function jsonLd(string $html): array
     {
         $this->assertSame(1, preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $html, $m));
@@ -287,12 +488,16 @@ final class LandingTest extends TestCase
         return json_decode($m[1], true, flags: JSON_THROW_ON_ERROR);
     }
 
-    /** @return array{int, string, string} estado, cuerpo y Content-Type */
-    private function get(string $path, array $cambios = [], bool $admin = false): array
+    /**
+     * @param ?array $documento el del snapshot, antes de los $cambios; por defecto, el válido
+     * @return array{int, string, string} estado, cuerpo y Content-Type
+     */
+    private function get(string $path, array $cambios = [], bool $admin = false, ?array $documento = null): array
     {
-        $documento = DocumentoDePrueba::valido();
+        $documento ??= DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = [self::tarjeta('accesorios', 'Accesorios', 'Collares y bolsos.', null, 0)];
         foreach ($cambios as $clave => $valor) {
-            $documento[$clave] = is_array($valor) ? [...$documento[$clave], ...$valor] : $valor;
+            $documento[$clave] = is_array($valor) && !array_is_list($valor) ? [...$documento[$clave], ...$valor] : $valor;
         }
         file_put_contents($this->snapshot, '<?php return ' . var_export($documento, true) . ';');
 

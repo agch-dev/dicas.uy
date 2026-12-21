@@ -35,6 +35,7 @@ final class ValoresTest extends BaseDeDatosTestCase
                 'estado' => 'publicada',
                 'disponibilidad' => 'disponible',
                 'destacada' => true,
+                'fotos_con_ia' => false,
                 'clasificacion' => [['accesorios', 'con-corbatas'], ['oportunidades', null]],
                 'medios' => [
                     ['tipo' => 'foto', 'hash' => 'aaaa'],
@@ -52,9 +53,35 @@ final class ValoresTest extends BaseDeDatosTestCase
         $this->assertSame(
             [
                 'nombre', 'descripcion_corta', 'descripcion_larga', 'medidas', 'precio',
-                'estado', 'disponibilidad', 'destacada', 'clasificacion', 'medios',
+                'estado', 'disponibilidad', 'destacada', 'fotos_con_ia', 'clasificacion', 'medios',
             ],
             Valores::importables(),
         );
+    }
+
+    public function testCadaValorSeLeeComoEnElAdmin(): void
+    {
+        $lugares = ['accesorios' => ['texto' => 'Accesorios', 'corto' => 'Accesorios'], 'accesorios/collares' => ['texto' => 'Accesorios › Collares', 'corto' => 'Collares']];
+
+        $this->assertSame('Sí', Valores::texto('destacada', true));
+        $this->assertSame('No', Valores::texto('destacada', false));
+        $this->assertSame('Sí', Valores::texto('fotos_con_ia', true));
+        $this->assertSame('Oculta', Valores::texto('estado', 'oculta'));
+        $this->assertSame('Por encargo', Valores::texto('disponibilidad', 'por_encargo'));
+        $this->assertSame('—', Valores::texto('precio', null));
+        $this->assertSame('$ 900', Valores::texto('precio', '$ 900'));
+        $this->assertSame('Accesorios › Collares, Accesorios', Valores::texto('clasificacion', [['accesorios', 'collares'], ['accesorios', null]], $lugares));
+        $this->assertSame('—', Valores::texto('clasificacion', [], $lugares));
+        $this->assertSame('2 fotos y 1 Reel', Valores::texto('medios', [['tipo' => 'foto'], ['tipo' => 'reel'], ['tipo' => 'foto']]));
+        $this->assertSame('sin fotos', Valores::texto('medios', null));
+    }
+
+    public function testUnLugarQueYaNoExisteSeNombraConLoQueQuedaYSusSlugs(): void
+    {
+        $lugares = ['accesorios' => ['texto' => 'Accesorios', 'corto' => 'Accesorios']];
+
+        $this->assertSame('Accesorios', Valores::lugar(['accesorios', null], $lugares));
+        $this->assertSame('Accesorios › vieja', Valores::lugar(['accesorios', 'vieja'], $lugares));
+        $this->assertSame('mesa › vieja', Valores::lugar(['mesa', 'vieja'], $lugares));
     }
 }

@@ -6,7 +6,6 @@ namespace Tests;
 
 use App\Landing\CargaInicial;
 use App\Landing\Contenido;
-use App\Landing\TextosDelCatalogo;
 use App\Settings;
 use DI\Container;
 use PDO;
@@ -29,7 +28,8 @@ final class CargaDeTextosWebTest extends BaseDeDatosTestCase
         $this->dir = sys_get_temp_dir() . '/carga-textos-web-' . bin2hex(random_bytes(4));
         $this->contenido = new Contenido(fn () => $this->db, "{$this->dir}/var/landing.php");
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
+        $documento['sobre']['texto'] = '';
+        $documento['preguntas'] = [];
         $this->contenido->guardar($documento, vacios: CargaInicial::VACIOS);
     }
 
@@ -44,10 +44,11 @@ final class CargaDeTextosWebTest extends BaseDeDatosTestCase
 
         $this->assertSame(200, $status);
         $this->assertContains('Accesorios', $informe['cargados']);
-        $this->assertContains('Sobre nuestras creaciones', $informe['cargados']);
+        $this->assertContains('Sobre mis creaciones', $informe['cargados']);
         $this->assertSame([], $informe['no_encontrados']);
         $this->assertSame([], $informe['sin_contenido']);
-        $this->assertTrue(TextosDelCatalogo::completos($this->contenido->textosDelCatalogo()));
+        $this->assertNotSame('', $this->contenido->sobre()['texto']);
+        $this->assertCount(1, $this->contenido->preguntas());
     }
 
     public function testLlamarloDeNuevoNoCargaNada(): void
@@ -65,7 +66,8 @@ final class CargaDeTextosWebTest extends BaseDeDatosTestCase
         $this->assertSame(403, $this->post('otro')[0]);
         $this->assertSame(403, $this->post('', configurado: '')[0]);
 
-        $this->assertFalse(TextosDelCatalogo::completos($this->contenido->textosDelCatalogo()));
+        $this->assertSame('', $this->contenido->sobre()['texto']);
+        $this->assertSame([], $this->contenido->preguntas());
     }
 
     /** @return array{int, ?array} el estado y el JSON de la respuesta */

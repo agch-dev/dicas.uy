@@ -5,19 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Admin\Mensajes;
-use App\Catalogo;
 use App\Http\Redirect;
 use App\Images\ImageStore;
-use App\Images\ImagenDemasiadoGrande;
 use App\Landing\Contenido;
 use App\Landing\DocumentoInvalido;
 use App\Landing\Feria;
 use App\Landing\Formulario;
+use App\Landing\SinContenido;
 use App\Landing\TextosDelCatalogo;
 use App\Landing\Validacion;
 use App\Sitio;
 use Closure;
-use Intervention\Image\Exceptions\DecoderException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\UploadedFileInterface;
@@ -35,9 +33,17 @@ final class ContenidoController
     /** La Creación con la que se muestra la vista previa de las plantillas de WhatsApp */
     private const CREACION_DE_EJEMPLO = ['nombre' => 'Collar de flores', 'codigo' => 'ACC-010', 'slug' => 'collar-de-flores'];
 
+    /** Sin contenido (el hosting no tiene SSH para la carga inicial), el primero se carga acá */
+    private const SIN_CONTENIDO = 'Todavía no hay contenido cargado: completalo y guardá para publicar la landing.'
+        . ' Las tarjetas de Creaciones eligen Categorías del Catálogo: si no hay ninguna, creala primero en Categorías.';
+
+    private ?array $categoriasPorSlug = null;
+
     /**
      * @param ImageStore $imagenes la de public/uploads/landing
      * @param Closure(): list<array{nombre: string, slug: string, imagen: ?string}> $categorias las del Catálogo
+     * @param Closure(): list<array> $intros todas las Categorías con todas sus Subcategorías, en el orden del admin
+     *        (Categorias::todas): la subsección de intros del Catálogo elige una
      */
     public function __construct(
         private Twig $view,
@@ -45,17 +51,21 @@ final class ContenidoController
         private ImageStore $imagenes,
         private Sitio $sitio,
         private Closure $categorias,
+        private Closure $intros,
     ) {
     }
 
     public function editar(Request $request, Response $response): Response
     {
-        return $this->formulario($request, $response, $this->contenido->documento());
+        $publicado = $this->publicado();
+
+        return $this->formulario($request, $response, $publicado ?? Formulario::vacio(), aviso: $publicado === null ? self::SIN_CONTENIDO : null);
     }
 
     public function guardar(Request $request, Response $response): Response
     {
-        $anterior = $this->contenido->documento();
+        $publicado = $this->publicado();
+        $anterior = $publicado ?? Formulario::vacio();
         $documento = Formulario::documento((array) $request->getParsedBody());
         $subidas = $request->getUploadedFiles()['archivo'] ?? [];
 
@@ -78,13 +88,20 @@ final class ContenidoController
             }
 
             if ($erroresDeSubida) {
-                throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento));
+                throw new DocumentoInvalido($erroresDeSubida + Validacion::errores($documento, categorias: array_keys($this->categoriasPorSlug())));
             }
             $this->contenido->guardar($documento);
         } catch (DocumentoInvalido $e) {
             // Las imágenes recién subidas vuelven en el formulario para no tener que elegirlas de nuevo.
             // Si no se vuelve a guardar, quedan en uploads/landing sin que nada las use (ver README).
-            return $this->formulario($request, $response->withStatus(422), $documento, $e->errores, 'No se publicó: revisá los campos marcados.');
+            return $this->formulario(
+                $request,
+                $response->withStatus(422),
+                $documento,
+                $e->errores,
+                'No se publicó: revisá los campos marcados.',
+                $publicado === null ? self::SIN_CONTENIDO : null,
+            );
         } catch (\Throwable $e) {
             // No se publicó y no hay formulario que las muestre: no tienen que quedar
             foreach ($nuevas as $nueva) {
@@ -103,20 +120,19 @@ final class ContenidoController
         return Redirect::to($request, '/admin/contenido');
     }
 
-    /** @param array<string, string> $errores los de Validacion::errores */
-    private function formulario(Request $request, Response $response, array $documento, array $errores = [], ?string $error = null): Response
+    /** El documento publicado, o null si todavía no hay contenido */
+    private function publicado(): ?array
     {
-        // Hasta #40 la tarjeta solo tiene el nombre: se busca su Categoría por slug y, si no, por nombre
-        $categorias = [];
-        foreach (($this->categorias)() as $categoria) {
-            $categorias[$categoria['slug']] = $categoria;
-            $categorias[mb_strtolower($categoria['nombre'])] ??= $categoria;
+        try {
+            return $this->contenido->documento();
+        } catch (SinContenido) {
+            return null;
         }
-        $imagenesDeTarjetas = array_map(
-            fn (array $tarjeta) => ($categorias[Catalogo::slug($tarjeta['nombre'])] ?? $categorias[mb_strtolower($tarjeta['nombre'])] ?? null)['imagen'] ?? null,
-            $documento['creaciones']['categorias'],
-        );
+    }
 
+    /** @param array<string, string> $errores los de Validacion::errores */
+    private function formulario(Request $request, Response $response, array $documento, array $errores = [], ?string $error = null, ?string $aviso = null): Response
+    {
         return $this->view->render($response, 'admin/contenido.twig', [
             'documento' => $documento,
             'errores' => $errores,
@@ -126,8 +142,15 @@ final class ContenidoController
             'vista_previa' => $this->vistaPrevia($documento['catalogo'], $ejemplo),
             'iconos' => Validacion::ICONOS,
             'derivado' => $this->derivado($documento),
-            'imagenes_de_tarjetas' => $imagenesDeTarjetas,
-        ] + ($error !== null ? ['error' => $error] : []));
+            'categorias' => $this->categoriasPorSlug(),
+            'intros' => ($this->intros)(),
+        ] + ($error !== null ? ['error' => $error] : []) + ($aviso !== null ? ['aviso' => $aviso] : []));
+    }
+
+    /** Las Categorías del Catálogo por slug, con su imagen: cada tarjeta de Creaciones elige una. Se piden una vez por pedido. */
+    private function categoriasPorSlug(): array
+    {
+        return $this->categoriasPorSlug ??= array_column(($this->categorias)(), null, 'slug');
     }
 
     /** La Creación de ejemplo con su `link` (en este sitio, como el del detalle), para la vista previa de las plantillas */
@@ -147,7 +170,7 @@ final class ContenidoController
         return $vistaPrevia;
     }
 
-    /** Lo que se arma solo a partir de los días y el modo, o null si los días tienen errores */
+    /** Lo que se arma solo a partir de los días y el modo, o null si los días tienen errores; sin días, fechas y menu son null */
     private function derivado(array $documento): ?array
     {
         foreach (array_keys(Validacion::errores($documento)) as $ruta) {
@@ -157,10 +180,12 @@ final class ContenidoController
         }
 
         $feria = new Feria($documento['feria'], $this->sitio);
+        // Sin Feria puede no haber días: no hay fechas ni menú que mostrar
+        $hayDias = $documento['feria']['dias'] !== [];
 
         return [
-            'fechas' => $feria->fechasEnTexto(),
-            'menu' => $feria->menu(),
+            'fechas' => $hayDias ? $feria->fechasEnTexto() : null,
+            'menu' => $hayDias ? $feria->menu() : null,
             'hoy' => Formulario::hoySeVe($documento, $this->sitio, new \DateTimeImmutable()),
         ];
     }
@@ -168,18 +193,8 @@ final class ContenidoController
     /** @throws SubidaFallida con el mensaje para mostrar junto al campo */
     private function subir(UploadedFileInterface $subida, bool $conJpg): string
     {
-        if ($subida->getError() !== UPLOAD_ERR_OK) {
-            throw new SubidaFallida('No se pudo subir la imagen. Probá con una más liviana.');
-        }
+        SubidaFallida::recibida($subida);
 
-        try {
-            return $this->imagenes->storeLarge((string) $subida->getStream(), withJpg: $conJpg);
-        } catch (ImagenDemasiadoGrande) {
-            throw new SubidaFallida('La imagen es demasiado grande (más de ' . ImageStore::MAX_PIXELS / 1_000_000 . ' megapíxeles).');
-        } catch (DecoderException) {
-            throw new SubidaFallida('No es una imagen.');
-        } catch (\Exception) {
-            throw new SubidaFallida('No se pudo procesar la imagen.');
-        }
+        return SubidaFallida::alProcesar(fn () => $this->imagenes->storeLarge((string) $subida->getStream(), withJpg: $conJpg));
     }
 }

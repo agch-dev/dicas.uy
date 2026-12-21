@@ -10,14 +10,12 @@ use Intervention\Image\ImageManager;
 use RuntimeException;
 
 /**
- * Procesa los originales del Takeout como los espera la API: cada foto en un WebP grande y una miniatura 3:4, con
- * la misma calidad que ImageStore y girada según su EXIF; cada Reel con ffmpeg a 720p, por debajo de Takeout::MAX_BYTES_REEL,
+ * Procesa los originales del Takeout como los espera la API: cada foto en un WebP grande y una miniatura, las
+ * dos con la foto entera y la misma calidad que ImageStore, y girada según su EXIF; cada Reel con ffmpeg a 720p, por debajo de Takeout::MAX_BYTES_REEL,
  * con un póster WebP de su primer cuadro.
  */
 final class Procesador
 {
-    public const MINIATURA_ANCHO = 600;
-    public const MINIATURA_ALTO = 800;
     /** El lado menor de un Reel. */
     public const REEL_LADO = 720;
     private const AUDIO_KBPS = 96;
@@ -47,7 +45,7 @@ final class Procesador
         $base = "{$this->temporal}/" . bin2hex(random_bytes(8));
         (clone $imagen)->scaleDown(ImageStore::LARGE_SIZE, ImageStore::LARGE_SIZE)
             ->toWebp(quality: ImageStore::LARGE_QUALITY)->save("{$base}.webp");
-        $imagen->cover(self::MINIATURA_ANCHO, self::MINIATURA_ALTO)
+        $imagen->scaleDown(ImageStore::THUMB_WIDTH, ImageStore::THUMB_HEIGHT)
             ->toWebp(quality: ImageStore::THUMB_QUALITY)->save("{$base}-thumb.webp");
         if ($original !== $ruta) {
             unlink($original);

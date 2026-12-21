@@ -15,7 +15,7 @@
   {% set enCategoria = base ~ '/catalogo/' ~ principal.categoria_slug %}
 
   <div class="mx-auto box-content max-w-sitio pb-10 lg:px-(--margen) lg:pt-12 lg:pb-24">
-    {# En escritorio: Inicio › Catálogo › Categoría › Creación. En celular: Categoría › Subcategoría. #}
+    {# En escritorio: Inicio › Catálogo › Categoría › Subcategoría › Creación. En celular: Categoría › Subcategoría. #}
     <nav aria-label="Migas" class="px-4 py-3.5 text-[13px] text-tinta-suave lg:px-0 lg:pt-0 lg:pb-8 lg:text-sm">
       <ol class="flex flex-wrap items-center gap-2">
         <li class="hidden items-center gap-2 lg:flex"><a href="{{ base }}/" class="hover:underline">Inicio</a></li>
@@ -23,7 +23,7 @@
         <li class="flex items-center gap-2">{{ separadorEscritorio }}<a href="{{ enCategoria }}" class="hover:underline">{{ principal.categoria }}</a></li>
         {# Una Subcategoría oculta no sale en el Catálogo: queda solo la Categoría, como en la tarjeta #}
         {% if principal.subcategoria_slug and principal.subcategoria_visible %}
-          <li class="flex items-center gap-2 lg:hidden">
+          <li class="flex items-center gap-2">
             {{ separador }}<a href="{{ enCategoria }}/{{ principal.subcategoria_slug }}" class="hover:underline">{{ principal.subcategoria }}</a>
           </li>
         {% endif %}
@@ -32,51 +32,87 @@
     </nav>
 
     <div class="lg:grid lg:grid-cols-[minmax(0,700fr)_minmax(0,508fr)] lg:items-start lg:gap-18">
-      {% include 'catalogo/galeria.twig' %}
+      <div>
+        {% include 'catalogo/galeria.twig' %}
+        {# En escritorio, alineado con la foto grande, a la derecha de las miniaturas #}
+        {% if creacion.fotos_con_ia and creacion.medios is not empty %}
+          <p data-fotos-con-ia class="px-4 pt-2.5 text-[13px] leading-[1.4] text-tinta-suave lg:px-0 lg:pt-3.5 lg:text-sm{{ creacion.medios|length > 1 ? ' lg:pl-[104px]' }}">{{ textos.fotos_con_ia|nl2br }}</p>
+        {% endif %}
+      </div>
 
       <div class="flex flex-col gap-3.5 px-4 pt-5 pb-2 lg:gap-7 lg:p-0 lg:pt-2">
         <div class="flex flex-col gap-3.5 lg:gap-3">
           <p data-campo="disponibilidad" class="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-[5px] text-xs font-semibold lg:px-3 lg:py-1.5 lg:text-[13px] bg-current/10 {{ disponibilidad.clase }}">
             <span class="size-[7px] rounded-full bg-current" aria-hidden="true"></span>{{ disponibilidad.etiqueta }}
           </p>
-          <h1 data-campo="nombre" class="text-[34px] leading-[1.1] lg:text-[52px] lg:leading-[1.05] lg:tracking-[-1px]">{{ creacion.nombre }}</h1>
-          {% if creacion.descripcion_corta|trim is not empty %}
-            <p data-campo="descripcion-corta" class="leading-[1.45] text-tinta-suave lg:text-[19px]">{{ creacion.descripcion_corta }}</p>
-          {% endif %}
+          <div class="flex flex-col gap-1.5 lg:gap-2">
+            <h1 data-campo="nombre" class="text-[34px] leading-[1.1] lg:text-[52px] lg:leading-[1.05] lg:tracking-[-1px]">{{ creacion.nombre }}</h1>
+            <p data-campo="codigo" class="text-xs text-tinta-suave lg:text-[13px]">Código {{ creacion.codigo }}</p>
+          </div>
         </div>
 
-        <div class="flex flex-col gap-3 rounded-[10px] bg-papel p-[18px] lg:gap-4 lg:rounded-lg lg:p-6">
+        {% set conCorta = creacion.descripcion_corta|trim is not empty %}
+        {% set conLarga = creacion.descripcion_larga|trim is not empty %}
+        {% if conCorta or conLarga %}
+          {% set larga %}
+            <div data-campo="descripcion-larga" class="flex flex-col gap-2.5">
+              {% for parrafo in (creacion.descripcion_larga ?? '')|parrafos %}<p>{{ parrafo|nl2br }}</p>{% endfor %}
+            </div>
+          {% endset %}
+          <div class="flex flex-col gap-2.5 leading-[1.45] wrap-anywhere text-tinta-suave lg:text-lg lg:leading-[1.6]">
+            {% if conCorta %}<p data-campo="descripcion-corta">{{ creacion.descripcion_corta }}</p>{% endif %}
+            {% if conCorta and conLarga %}
+              {# Sin JS. Abierta, «Leer menos» va debajo del texto; si el navegador no puede reordenar <details>, queda arriba #}
+              <details data-leer-mas class="group open:flex open:flex-col open:gap-2.5">
+                <summary class="order-last flex w-fit cursor-pointer list-none items-center gap-1.5 py-1 leading-normal font-semibold text-acento hover:text-acento-hover focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-acento lg:text-base [&::-webkit-details-marker]:hidden [&_.icono]:size-[18px]">
+                  <span class="group-open:hidden">Leer más</span>
+                  <span class="hidden group-open:inline">Leer menos</span>
+                  <span class="group-open:rotate-180">{{ icono('chevron-down') }}</span>
+                </summary>
+                {{ larga }}
+              </details>
+            {% elseif conLarga %}
+              {# Sin descripción corta no hay nada que ampliar: la larga va a la vista #}
+              {{ larga }}
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div class="flex flex-col gap-3 lg:gap-5">
           {% if creacion.precio|trim is not empty %}
             <div data-campo="precio" class="flex flex-col gap-3 lg:gap-0.5">
               <p class="text-[13px] text-tinta-suave lg:text-sm">Precio</p>
               <p data-texto class="text-[30px] leading-[1.3] font-bold whitespace-pre-line lg:font-titulos lg:text-[40px] lg:leading-[1.22] lg:font-medium">{{ creacion.precio|trim }}</p>
+              <p class="text-[13px] leading-[1.4] text-tinta-suave lg:mt-[18px] lg:text-sm lg:leading-normal">(Precios en pesos uruguayos).</p>
             </div>
           {% endif %}
           <a data-campo="whatsapp" href="{{ whatsapp }}" target="_blank" rel="noopener"
              class="flex h-[52px] items-center justify-center gap-2.5 rounded-full font-semibold lg:h-auto lg:gap-3 lg:px-7 lg:py-5 lg:text-lg [&_.icono]:size-5 lg:[&_.icono]:size-[22px] {{ sinStock ? 'text-whatsapp-hover shadow-[inset_0_0_0_2px_var(--color-whatsapp)] hover:bg-whatsapp/10' : 'bg-whatsapp text-white hover:bg-whatsapp-hover' }}">
             {{ icono('brand-whatsapp') }}{{ sinStock ? 'Consultar si vuelve a haber' : 'Consultar por WhatsApp' }}
           </a>
-          {# Sin los textos del Catálogo, sus anclas en /catalogo no existen: el texto va sin link #}
-          <p data-campo="entrega" class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            {{ textos.entrega }}{% if textos_completos %} · <a href="{{ base }}/catalogo#como-comprar" class="whitespace-nowrap hover:underline">Cómo comprar →</a>{% endif %}
+          <p data-ayuda-whatsapp class="text-center text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
+            {{- sinStock ? textos.ayuda_sin_stock : textos.ayuda_whatsapp -}}
           </p>
         </div>
 
-        {% if creacion.descripcion_larga|trim is not empty %}
-          <div data-campo="descripcion-larga" class="flex flex-col gap-[1lh] text-[15px] leading-[1.55] text-tinta-suave lg:text-lg lg:leading-[1.6]">
-            {% for parrafo in creacion.descripcion_larga|parrafos %}<p>{{ parrafo|nl2br }}</p>{% endfor %}
-          </div>
-        {% endif %}
-
         <div class="flex flex-col gap-3">
-          {% if creacion.medidas|trim is not empty %}
-            <div data-campo="medidas" class="flex flex-col gap-1 border-y border-linea py-3 lg:flex-row lg:gap-6 lg:border-t-0 lg:py-3.5">
-              <p class="text-sm font-semibold lg:w-[120px] lg:shrink-0 lg:text-base">Medidas</p>
-              <p data-texto class="text-sm whitespace-pre-line text-tinta-suave lg:text-base">{{ creacion.medidas|trim }}</p>
+          <div>
+            {% if creacion.medidas|trim is not empty %}
+              <div data-campo="medidas" class="flex flex-col gap-1 border-b border-linea py-3 lg:flex-row lg:gap-6 lg:py-3.5">
+                <p class="text-sm font-semibold lg:w-[120px] lg:shrink-0 lg:text-base">Medidas</p>
+                <p data-texto class="text-sm whitespace-pre-line text-tinta-suave lg:text-base">{{ creacion.medidas|trim }}</p>
+              </div>
+            {% endif %}
+            <div data-campo="entrega" class="flex flex-col gap-1 border-b border-linea py-3 lg:flex-row lg:gap-6 lg:py-3.5">
+              <p class="text-sm font-semibold lg:w-[120px] lg:shrink-0 lg:text-base">Entrega</p>
+              {# Sin Preguntas frecuentes, su sección de la landing no existe: el texto va sin link #}
+              <p data-texto class="text-sm text-tinta-suave lg:text-base">
+                {{ textos.entrega }}{% if hay_preguntas %} · <a href="{{ base }}/#preguntas" class="whitespace-nowrap hover:underline">Preguntas frecuentes →</a>{% endif %}
+              </p>
             </div>
-          {% endif %}
+          </div>
           <p data-artesanal class="text-[13px] leading-[1.4] text-tinta-suave lg:text-sm lg:leading-normal">
-            Cada pieza es artesanal y puede variar{% if textos_completos %} · <a href="{{ base }}/catalogo#sobre" class="whitespace-nowrap hover:underline">Sobre nuestras creaciones →</a>{% endif %}
+            {{ textos.artesanal }}{% if sobre.texto|trim is not empty %} · <a href="{{ base }}/#sobre" class="whitespace-nowrap hover:underline">{{ sobre.titulo }} →</a>{% endif %}
           </p>
         </div>
       </div>
@@ -85,9 +121,11 @@
     {% if parecidas %}
       {# Las Subcategorías no visibles no tienen lista propia: «Ver más» va a su Categoría #}
       {% set conSubcategoria = principal.subcategoria_slug and principal.subcategoria_visible %}
+      {# Las Oportunidades no tienen por qué parecerse entre ellas: no se presentan como un gusto en común #}
+      {% set esOportunidad = principal.categoria_slug == constant('App\\Catalogo::OPORTUNIDADES') %}
       <section data-parecidas class="flex flex-col gap-3.5 px-4 pt-6 lg:gap-7 lg:px-0 lg:pt-24">
         <div class="flex flex-col gap-1 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-          <h2 class="text-[26px] leading-tight lg:text-4xl">También te puede gustar</h2>
+          <h2 class="text-[26px] leading-tight lg:text-4xl">{{ esOportunidad ? 'Otras oportunidades' : 'También te puede gustar' }}</h2>
           <a data-ver-mas href="{{ enCategoria }}{{ conSubcategoria ? '/' ~ principal.subcategoria_slug }}"
              class="flex items-center gap-2 text-[15px] font-semibold text-acento hover:underline lg:text-base [&_.icono]:size-[18px]">
             Ver más en {{ conSubcategoria ? principal.subcategoria : principal.categoria }}{{ icono('arrow-right') }}

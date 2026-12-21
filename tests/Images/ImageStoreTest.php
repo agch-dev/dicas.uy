@@ -6,7 +6,9 @@ namespace Tests\Images;
 
 use App\Images\ImageStore;
 use App\Images\ImagenDemasiadoGrande;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Slim\Psr7\UploadedFile;
 
 final class ImageStoreTest extends TestCase
 {
@@ -37,6 +39,49 @@ final class ImageStoreTest extends TestCase
 
         $this->assertSame(["{$nombre}.jpg", "{$nombre}.webp"], $this->archivos());
         $this->assertSame([632, 250, IMAGETYPE_JPEG], array_slice(getimagesize("{$this->dir}/{$nombre}.jpg"), 0, 3));
+    }
+
+    public function testUnaFotoDeUnaCreacionGuardaLaGrandeYUnaMiniatura(): void
+    {
+        $nombre = (new ImageStore($this->dir))->store($this->subida($this->png(2400, 1200)));
+
+        $this->assertSame(["{$nombre}-thumb.webp", "{$nombre}.webp"], $this->archivos());
+        $this->assertSame([1600, 800, IMAGETYPE_WEBP], array_slice(getimagesize("{$this->dir}/{$nombre}.webp"), 0, 3));
+        $this->assertSame([600, 300, IMAGETYPE_WEBP], array_slice(getimagesize("{$this->dir}/{$nombre}-thumb.webp"), 0, 3));
+    }
+
+    /** @return array<string, array{array{int, int}, array{int, int}}> las medidas de la foto y las de su miniatura */
+    public static function fotosDeCadaProporcion(): array
+    {
+        return [
+            'cuadrada' => [[1500, 1500], [600, 600]],
+            '4:5' => [[1600, 2000], [600, 750]],
+            '3:4' => [[1500, 2000], [600, 800]],
+            'apaisada' => [[2000, 1500], [600, 450]],
+            'chica' => [[300, 200], [300, 200]],
+        ];
+    }
+
+    #[DataProvider('fotosDeCadaProporcion')]
+    public function testLaMiniaturaEsLaFotoEnteraSinRecortarNiAgrandar(array $foto, array $miniatura): void
+    {
+        $nombre = (new ImageStore($this->dir))->store($this->subida($this->png(...$foto, partida: true)));
+
+        $ruta = "{$this->dir}/{$nombre}-thumb.webp";
+        $this->assertSame($miniatura, array_slice(getimagesize($ruta), 0, 2));
+        // Los dos bordes siguen ahí: rojo a la izquierda, azul a la derecha, sin relleno
+        $imagen = imagecreatefromwebp($ruta);
+        [$izquierda, $derecha] = [imagecolorat($imagen, 2, 2), imagecolorat($imagen, $miniatura[0] - 3, $miniatura[1] - 3)];
+        $this->assertGreaterThan(200, $izquierda >> 16 & 0xFF);
+        $this->assertGreaterThan(200, $derecha & 0xFF);
+    }
+
+    private function subida(string $bytes): UploadedFile
+    {
+        $ruta = tempnam(sys_get_temp_dir(), 'subida-');
+        file_put_contents($ruta, $bytes);
+
+        return new UploadedFile($ruta, 'foto.png', 'image/png', strlen($bytes), UPLOAD_ERR_OK);
     }
 
     private function archivos(): array

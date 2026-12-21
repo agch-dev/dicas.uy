@@ -42,9 +42,13 @@
   <span class="pill {{ tono ?? tonos[texto] ?? 'neutra' }}">{{ texto }}</span>
 {% endmacro %}
 
-{# Chip de filtro con su contador, en una fila de filtros (Creaciones): { texto, cantidad, href, activo } #}
+{#
+  Chip de filtro con su contador, en una fila de filtros (Creaciones): { texto, cantidad, href, activo }.
+  Con `corto`, el celular muestra ese texto en lugar de `texto`.
+#}
 {% macro chip(c) %}
-  <a href="{{ c.href }}" class="chip"{% if c.activo ?? false %} aria-current="true"{% endif %}>{{ c.texto }} <span class="chip-cantidad">{{ c.cantidad }}</span></a>
+  <a href="{{ c.href }}" class="chip"{% if c.activo ?? false %} aria-current="true"{% endif %}>
+    {%- if c.corto ?? false %}<span class="lg:hidden">{{ c.corto }}</span><span class="max-lg:hidden">{{ c.texto }}</span>{% else %}{{ c.texto }}{% endif %} <span class="chip-cantidad">{{ c.cantidad }}</span></a>
 {% endmacro %}
 
 {#

@@ -8,12 +8,13 @@ use PDO;
 
 /**
  * La carga inicial de la hoja «Textos web» de la planilla (app/seeds/textos_web.php), una sola vez y sin pasar por
- * la Importación: las intros de Categorías y Subcategorías, por nombre, y «Sobre nuestras creaciones» y «Cómo comprar».
+ * la Importación: las intros de Categorías y Subcategorías, por nombre, el texto de «Sobre mis creaciones» y
+ * «Cómo comprar», que es la primera de las Preguntas frecuentes.
  */
 final class TextosWeb
 {
     /** Los textos generales que carga, con el nombre que lleva en el informe */
-    private const GENERALES = ['sobre' => 'Sobre nuestras creaciones', 'como_comprar' => 'Cómo comprar'];
+    private const GENERALES = ['sobre' => 'Sobre mis creaciones', 'como_comprar' => 'Cómo comprar'];
 
     public function __construct(private PDO $db, private Contenido $contenido)
     {
@@ -21,7 +22,7 @@ final class TextosWeb
 
     /**
      * Solo completa lo vacío: no pisa un texto ya editado en el admin. Correrlo de nuevo no cambia nada.
-     * @param array{catalogo: array{sobre?: string, como_comprar?: string},
+     * @param array{generales: array{sobre?: string, como_comprar?: string},
      *              intros: list<array{categoria: string, subcategoria: ?string, intro: string}>} $textos
      * @return array{cargados: list<string>, ya_tenian: list<string>, no_encontrados: list<string>, sin_contenido: list<string>}
      *         con «Categoría», «Categoría › Subcategoría» o el nombre del texto general. `sin_contenido`: los textos
@@ -46,7 +47,7 @@ final class TextosWeb
             $informe[$completar->rowCount() > 0 ? 'cargados' : 'ya_tenian'][] = $nombre;
         }
 
-        $this->cargarGenerales($textos['catalogo'], $informe);
+        $this->cargarGenerales($textos['generales'], $informe);
 
         return $informe;
     }
@@ -59,37 +60,36 @@ final class TextosWeb
             return;
         }
 
-        try {
-            $documento = $this->contenido->documento();
-        } catch (SinContenido) {
+        // De la base y no del snapshot, que trae en las tarjetas los datos de sus Categorías: guardados, quedarían fijos
+        $documento = $this->contenido->deLaBase();
+        if ($documento === null) {
             // Van en el documento, que todavía no existe: hay que volver a correrlo después de la carga de la landing
             $informe['sin_contenido'] = array_values($nombres);
 
             return;
         }
 
-        $completados = 0;
-        foreach ($nombres as $campo => $nombre) {
-            if (trim($documento['catalogo'][$campo]) !== '') {
-                $informe['ya_tenian'][] = $nombre;
-                continue;
-            }
-            $documento['catalogo'][$campo] = $generales[$campo];
-            $informe['cargados'][] = $nombre;
-            $completados++;
-        }
-        if ($completados === 0) {
+        $vacios = array_filter([
+            'sobre' => trim($documento['sobre']['texto']) === '',
+            // Con alguna pregunta ya cargada, la lista es la del admin
+            'como_comprar' => $documento['preguntas'] === [],
+        ]);
+        $completar = array_intersect_key($nombres, $vacios);
+        array_push($informe['ya_tenian'], ...array_values(array_diff_key($nombres, $vacios)));
+        if (!$completar) {
             return;
         }
 
-        // Si el seed no trae alguno de los dos, sigue vacío como lo dejó la carga inicial de la landing
-        $vacios = [];
-        foreach (array_keys(self::GENERALES) as $campo) {
-            if (trim($documento['catalogo'][$campo]) === '') {
-                $vacios[] = "catalogo.{$campo}";
-            }
+        if (isset($completar['sobre'])) {
+            $documento['sobre']['texto'] = $generales['sobre'];
         }
-        $this->contenido->guardar($documento, vacios: $vacios);
+        if (isset($completar['como_comprar'])) {
+            $documento['preguntas'] = [['pregunta' => Contenido::COMO_COMPRAR, 'respuesta' => $generales['como_comprar']]];
+        }
+
+        // Si el seed no trae «Sobre mis creaciones», sigue vacío como lo dejó la carga inicial de la landing
+        $this->contenido->guardar($documento, vacios: CargaInicial::VACIOS);
+        array_push($informe['cargados'], ...array_values($completar));
     }
 
     /** El id de la Categoría o, con $subcategoria, el de esa Subcategoría dentro de ella («Otros» está en varias) */

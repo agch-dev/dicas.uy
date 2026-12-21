@@ -14,8 +14,8 @@ final class CargaInicial
 {
     private const FOTOS_URL = 'https://dicas.uy';
 
-    /** «Sobre nuestras creaciones» y «Cómo comprar» no están en contenido.php: los carga después la de los textos web */
-    public const VACIOS = ['catalogo.sobre', 'catalogo.como_comprar'];
+    /** El texto de «Sobre mis creaciones» no está en contenido.php: lo carga después la de los textos web */
+    public const VACIOS = ['sobre.texto'];
 
     /**
      * "/fotos/ban_acc.jpg" → "https://dicas.uy/fotos/ban_acc.jpg". Solo acepta rutas de /fotos/,
@@ -53,6 +53,7 @@ final class CargaInicial
         return [
             'modo' => $viejo['modo'],
             'sitio' => [
+                'titulo' => $viejo['sitio']['titulo'],
                 'descripcion' => $viejo['sitio']['descripcion'],
                 'foto_compartir' => $imagen($viejo['sitio']['foto_compartir']),
             ],
@@ -83,7 +84,10 @@ final class CargaInicial
                 'aviso_feria' => $p['aviso_feria'],
                 'aviso_feria_bajada' => $p['aviso_feria_bajada'],
             ],
+            'sobre' => SobreMisCreaciones::POR_DEFECTO,
             'creaciones' => [
+                'antetitulo' => $c['antetitulo'],
+                'titulo' => $c['titulo'],
                 'intro' => $c['intro'],
                 'categorias' => array_map(
                     fn (array $categoria) => ['nombre' => $categoria['nombre'], 'texto' => $categoria['texto'], 'foto' => $imagen($categoria['foto'])],
@@ -96,8 +100,17 @@ final class CargaInicial
             'cuadro_contacto' => [
                 'antetitulo_feria' => $viejo['cuadro_contacto']['antetitulo_feria'],
                 'antetitulo_sin_feria' => $viejo['cuadro_contacto']['antetitulo_sin_feria'],
+                'titulo' => $viejo['cuadro_contacto']['titulo'],
+                'texto' => $viejo['cuadro_contacto']['texto'],
             ],
+            'encabezado_preguntas' => TextosDelSitio::POR_DEFECTO['encabezado_preguntas'],
+            'preguntas' => [],
             'catalogo' => TextosDelCatalogo::POR_DEFECTO,
+            'pie' => [
+                'titulo' => $viejo['pie']['frase'],
+                // "DICAS · Creaciones artesanales…": el nombre del negocio va aparte
+                'lema' => TextosDelSitio::POR_DEFECTO['pie']['lema'],
+            ],
         ];
     }
 

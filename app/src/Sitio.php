@@ -16,7 +16,6 @@ final class Sitio
     public function __construct(
         public readonly string $url,
         public readonly string $nombre,
-        public readonly string $titulo,
         /** Usuario sin la @ */
         public readonly string $instagram,
         /** Con código de país (598), sin el 0 inicial, sin espacios ni + */

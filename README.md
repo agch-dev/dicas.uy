@@ -41,29 +41,85 @@ gh api 'repos/agch-dev/dicas-landing/contents/contenido.php' --jq .content | bas
 docker compose exec php php app/bin/cargar-contenido-landing.php contenido.php
 ```
 
+Sin acceso por SSH (el hosting no lo tiene), el primer contenido se carga a mano desde el admin. Primero hay que revisar **Categorías** (y sus imágenes): cada tarjeta de Creaciones de la landing elige una, y para guardar tiene que haber al menos una tarjeta. Después, sin contenido, **Contenido del sitio** abre el formulario vacío (salvo los textos que tienen un valor por defecto, como los del Catálogo y el pie) y el primer guardado válido crea la fila y el snapshot. Mientras tanto `/` responde 503 con «Sitio en preparación»; el Catálogo funciona igual.
+
 Después se edita en el admin, en **Contenido del sitio** (`/admin/contenido`): guardar publica al instante. Las imágenes que se suben ahí también van a `public/uploads/landing/` (hasta 40 megapíxeles), y las reemplazadas se borran. Si la publicación falla, se borran las recién subidas; si el formulario vuelve con errores, se conservan para no tener que elegirlas de nuevo, así que una subida que nunca se llega a guardar queda en la carpeta sin que nada la use.
 
-El mismo documento tiene la sección `catalogo`: «Sobre nuestras creaciones» y «Cómo comprar» (al pie de `/catalogo`, en `#sobre` y `#como-comprar`), el texto de entrega del detalle y las plantillas del mensaje de WhatsApp de cada Creación (`{nombre}`, `{codigo}` y `{link}`; una para Sin stock). Son texto plano: una línea en blanco separa párrafos. Un documento guardado antes de que existiera la sección toma los valores por defecto (`TextosDelCatalogo::POR_DEFECTO`): «Sobre nuestras creaciones» y «Cómo comprar» quedan vacíos, y hasta que se carguen no se muestran ni el bloque ni sus links desde el detalle. La carga inicial también los deja vacíos: los completa, junto con las intros de Categorías y Subcategorías, la carga de los textos web de la planilla (`app/seeds/textos_web.php`), que solo llena lo vacío y se puede correr de nuevo sin cambiar nada:
+Las tarjetas de Creaciones de la landing eligen una Categoría del Catálogo cada una (sin repetir) y tienen su texto; el nombre y la imagen 5:2 son los de la Categoría. El snapshot guarda de cada tarjeta el nombre, el slug, la imagen y la cantidad de Creaciones Publicadas de su Categoría, así la landing no consulta la base. Por eso el snapshot se regenera (`Contenido::regenerar()`) también cuando cambia el Catálogo: una vez por Importación aplicada que escribió alguna Creación y al guardar una Categoría. Si la regeneración falla, lo guardado queda y el error va al log. Lo que cambie una Creación desde el admin o desde un agente tiene que llamarlo después de guardar.
+
+El documento guardado antes de eso tenía las tarjetas con nombre y foto. Se migra una sola vez después de desplegar:
+
+```sh
+docker compose exec php php app/bin/migrar-tarjetas-de-creaciones.php
+```
+
+Cada tarjeta pasa a la Categoría que se llama como ella («Cemento» → Decoración), y su foto pasa a ser la imagen de esa Categoría (recortada al centro en 5:2 con `ImageStore::storeRecorte`, como en el admin de Categorías) si la Categoría todavía no tiene una. Si alguna tarjeta no tiene Categoría, avisa y no migra nada. Correrlo de nuevo no hace nada. La carga inicial hace lo mismo antes de guardar. Hasta que corre, las tarjetas viejas se publican tal cual al regenerar el snapshot y la landing las muestra como antes (foto, nombre y texto, sin link).
+
+La sección `sobre` es el panel «Sobre mis creaciones» de la landing (`/#sobre`, debajo de la portada): antetítulo, título y texto. El detalle de cada Creación tiene un link a él. El menú del sitio también lo linkea, con su título. Sin texto no se muestran ni el panel ni los links. Antes el texto era `catalogo.sobre` y salía al pie de `/catalogo`: un documento guardado así se lee con ese texto en la sección nueva (`SobreMisCreaciones::completar`), y al guardar desde el admin queda en su lugar. La carga inicial lo deja vacío: lo completa la de los textos web (abajo).
+
+Las Preguntas frecuentes (`preguntas`, al final de la landing en `/#preguntas`) son una lista de pregunta y respuesta en texto plano: se agregan, quitan y reordenan sin límite, y sin ninguna no se muestran ni la sección ni sus links desde el menú y el detalle de una Creación. Reemplazan al viejo texto «Cómo comprar»: un documento guardado antes lo muestra como primera pregunta, y queda así al volver a guardar.
+
+El mismo documento tiene la sección `catalogo`: el antetítulo y la intro de `/catalogo`, el texto debajo de Oportunidades, los textos del detalle (las ayudas debajo del botón de WhatsApp, la entrega, la nota al pie y el aviso de Fotos con IA), las plantillas del mensaje de WhatsApp de cada Creación (`{nombre}`, `{codigo}` y `{link}`; una para Sin stock) y los de una búsqueda sin resultados. Un documento guardado antes de que existiera la sección (o alguno de sus textos) toma los valores por defecto (`TextosDelCatalogo::POR_DEFECTO`). Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
+
+También son editables el título del sitio (`sitio.titulo`: la pestaña y lo que se ve al compartir), los títulos de los paneles Creaciones y Contacto, el antetítulo de las Preguntas frecuentes (`encabezado_preguntas`) y los textos del pie (`pie`), que sale en todas las páginas. Sus valores por defecto están en `TextosDelSitio::POR_DEFECTO` y los toman un documento guardado antes de que fueran editables y, en el pie, el sitio sin ningún documento. En las plantillas quedan fijos los textos de la interfaz (botones, etiquetas, migas, contadores) y en `app/sitio.php`, los datos de contacto.
+
+Los textos web de la planilla (`app/seeds/textos_web.php`) se cargan una vez: las intros de Categorías y Subcategorías, el texto de «Sobre mis creaciones» y «Cómo comprar», que entra como primera Pregunta frecuente si todavía no hay ninguna. Solo llena lo vacío y se puede correr de nuevo sin cambiar nada:
 
 ```sh
 docker compose exec php php app/bin/cargar-textos-web.php
 ```
 
-Si todavía no hay contenido de la landing, carga las intros y avisa que falta correrlo otra vez después de `cargar-contenido-landing.php`.
+Si todavía no hay contenido de la landing, carga las intros y avisa que falta correrlo otra vez cuando lo haya.
 
 El hosting no tiene consola: ahí se corre una vez, después del deploy, con el token de las migraciones. Devuelve el mismo informe en JSON:
 
 ```sh
 curl -X POST -H "X-Migrate-Token: $MIGRATE_TOKEN" "$SITE_URL/_textos-web"
-``` Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
+```
+
+### Creaciones
+
+Se editan en el admin, en **Creaciones** (`/admin/creaciones`): el listado se busca por nombre o Código y se filtra por Categoría, Disponibilidad y los chips (Publicadas, Ocultas, Destacadas, «Sin stock y Publicadas» y «Publicadas sin fotos»). Cada Creación tiene su página por id (`/admin/creaciones/{id}`), porque el Código se puede cambiar; «Nueva Creación» abre la misma página vacía. No se borran: se ocultan. El precio es texto libre de una o varias líneas («1 x $300», «5 x $250 c/u»): el detalle las muestra como están y las listas (tarjetas, listado del admin) en una sola, separadas con « / » (filtro `en_una_linea`). Cada guardado registra un Cambio de origen admin (`App\Creaciones`, en la misma transacción) y después regenera el snapshot de la landing, que cuenta las Publicadas de cada Categoría. La pestaña Historial (`/admin/creaciones/{id}/historial`) muestra sus Cambios del más nuevo al más viejo, con su origen (y el link a la Importación de la que vinieron) y cada valor anterior y nuevo, legible: la Clasificación como lista y los medios como miniaturas. Es solo lectura. En la tarjeta Fotos y Reels, «Hay fotos hechas con IA» (apagado por defecto) muestra un aviso debajo de las fotos en el detalle.
+
+### Fotos y miniaturas
+
+De cada foto se guardan dos WebP en `public/uploads/`, las dos con la foto entera: `{nombre}.webp` (lado mayor hasta 1600 px) y `{nombre}-thumb.webp` (la que entra en 600×800). No se recortan, no se rellenan ni se agrandan. El marco 3:4 del listado y del detalle, y el color de lo que sobra (`papel`), los pone el CSS. Solo los recuadros chicos de referencia (miniaturas de la galería, Subcategorías, admin) se llenan recortando.
+
+Las miniaturas de antes eran un recorte 3:4 hecho en el archivo. Se rehacen desde `{nombre}.webp` con `POST /_miniaturas`, protegido con `X-Migrate-Token` como las migraciones. **El deploy lo corre solo**, después de las migraciones: no hay que hacer nada a mano.
+
+- Va por tandas de unos 10 segundos: cada respuesta trae `regeneradas`, `al_dia`, `fallidas` y `siguiente`, que se manda en `?desde=` hasta que da `null`.
+- Se puede repetir: una miniatura que ya es la foto entera se reconoce por sus medidas y no se toca. Si se corta, se vuelve a correr y sigue con las que faltan. Cada una se reemplaza de una sola vez.
+- Si una foto falla (falta la grande o está rota), conserva su miniatura, sale en `fallidas` y como aviso en el deploy, y las demás siguen.
+- Solo mira las fotos de las Creaciones: no toca los Reels ni las imágenes de la landing o de las Categorías.
+- Las páginas del Catálogo piden cada miniatura con la fecha del archivo (`?v=…`, función `miniatura()` de Twig), así el navegador no muestra la anterior de su caché.
+
+Para volver a correrlo sin cambios de código: Actions → «Deploy por FTP» → Run workflow. Hace falta, por ejemplo, si después del deploy se aplica una Importación de fotos que se había subido con el script anterior (sus miniaturas llegan recortadas). En local:
+
+```sh
+curl -X POST -H 'X-Migrate-Token: dev-token' 'http://localhost:8080/_miniaturas?desde=0'
+```
+
+### Buscador del Catálogo
+
+El menú de todo el sitio tiene un buscador, sin JS: un formulario GET a `/catalogo/buscar?q=…`. Encuentra las Creaciones Publicadas que tienen todas las palabras en su nombre, Código, descripciones o los nombres de sus Categorías y Subcategorías (no las ocultas), sin importar tildes, mayúsculas ni plurales (`App\Busqueda`, `Catalogo::buscar`). Primero van las que coinciden en el nombre o el Código. Si la búsqueda coincide con una Categoría o Subcategoría, también la linkea. Sin resultados, invita a un Encargo por WhatsApp y a mirar por Categoría.
 
 ### Categorías
 
 Se editan en el admin, en **Categorías** (`/admin/categorias`): nombre, intro, orden, Subcategorías e imagen. El slug se genera al crear y no cambia al renombrar. La imagen se sube con su recorte 5:2 y se guarda en `public/uploads/categorias/` como `{nombre}.webp` (hasta 1600 px de ancho) y `{nombre}-chica.webp` (800 px, para el celular), que en las vistas se piden con `imagen_categoria(nombre)` e `imagen_categoria(nombre, 'chica')`. Al guardar se regenera el snapshot de la landing. En el Catálogo, Oportunidades va siempre última y las Subcategorías ocultas no aparecen.
 
+### Importación
+
+Se entra desde Creaciones («Importar…»; en el celular, el «⋯»): `/admin/creaciones/importacion`. Hay una Importación pendiente por fuente (Planilla o Fotos (Takeout)), que vence a las 24 horas. La planilla se sube ahí mismo (`.ods`, hasta 10 MB); la del Takeout la sube el script (ver abajo) y se puede aplicar recién cuando el script la cierra.
+
+La hoja Productos puede tener una columna «Fotos con IA» (`si` o `no`; vacía es `no`). Es opcional: sin ella, la Importación no toca ese valor.
+
+En la vista previa empiezan elegidas todas las Creaciones que al aplicar hacen algo (nuevas, con cambios y en Discrepancia), y en cada Discrepancia se mantiene lo actual. Cada casilla y cada elección se guarda en el momento (`public/assets/admin-importacion.js`), así que se puede salir y seguir después: arriba de Creaciones queda el aviso de la pendiente, con «Continuar». «Aplicar» espera a que se termine de guardar, usa lo guardado (lo lee el motor con la Importación bloqueada) y después muestra el resumen con las Creaciones salteadas y por qué. «Anteriores» lista las aplicadas, descartadas y vencidas.
+
+Las miniaturas de lo que subió el Takeout, que espera fuera de `public/`, las sirve el admin en `/admin/creaciones/importacion/{id}/medios/{codigo}/{posicion}`: solo lo anotado en `takeout_subidas` para esa Importación.
+
 ### API del Takeout
 
-El script local de la Importación de fotos llama a `/admin/api/importaciones/takeout` con `Authorization: Bearer <takeoutToken>` (de `config.php`; en local, `dev-takeout`). Sin sesión ni CSRF. Responde JSON y los errores van en `error`.
+El script local de la Importación de fotos llama a `/admin/api/importaciones/takeout` con `X-Takeout-Token: <takeoutToken>` (de `config.php`; en local, `dev-takeout`). Sin sesión ni CSRF. Responde JSON y los errores van en `error`.
 
 | Pedido | Qué hace |
 |---|---|
@@ -93,7 +149,7 @@ TAKEOUT_URL=http://localhost:8080 TAKEOUT_TOKEN=dev-takeout php app/bin/importar
 - Solo cuentan los álbumes `CAT_<Código>` y, en ellos, los archivos con `f<n>` (foto) o `r<n>` (Reel) en la descripción. Un índice repetido o un álbum sin archivos con descripción dejan esa Creación sin tocar, con el error en el informe.
 - Si el álbum trae la versión editada en Google Photos de una foto (`…-editado.jpg`, también con otra extensión que la original), se usa esa, y su hash es el de la editada: cuenta como una foto nueva. Si hay varias, se usa la original con un aviso. Las HEIC se pasan a JPG con `sips` (macOS) o `ffmpeg`.
 - En una Live Photo (foto y video con el mismo nombre), `f<n>` toma la foto y `r<n>` el video.
-- Fotos: WebP de 1600 px y miniatura 3:4 de 600×800. Reels: 720p por debajo de 15 MB, con póster; el que no entra se saltea con un aviso.
+- Fotos: WebP de 1600 px y miniatura de hasta 600×800, las dos con la foto entera (sin recortar, rellenar ni agrandar). Reels: 720p por debajo de 15 MB, con póster; el que no entra se saltea con un aviso.
 - Una Creación que no entra en un pedido (64 MB o 100 archivos) se sube en varios.
 - Si el servidor rechaza el conjunto de una Creación (422), queda como error de ese álbum y sigue. Cualquier otro error de la API (token, Importación cerrada, red) corta el script ahí; abrir, pedir los hashes y cerrar se reintentan hasta 3 veces si no hay respuesta o es un 5xx.
 

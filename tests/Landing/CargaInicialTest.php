@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Landing;
 
 use App\Landing\CargaInicial;
+use App\Landing\MigracionDeTarjetas;
 use App\Landing\Feria;
 use App\Landing\TextosDelCatalogo;
 use App\Landing\Validacion;
@@ -29,18 +30,31 @@ final class CargaInicialTest extends TestCase
         }, 'Montevideo');
     }
 
-    public function testElDocumentoEsValidoSalvoLosTextosQueCargaElSeed(): void
+    public function testElDocumentoEsValidoSalvoElTextoQueCargaElSeedYLasTarjetasQueMigraMigracionDeTarjetas(): void
     {
-        $this->assertSame([
-            'catalogo.sobre' => 'Obligatorio.',
-            'catalogo.como_comprar' => 'Obligatorio.',
-        ], Validacion::errores($this->documento));
-        $this->assertSame(CargaInicial::VACIOS, array_keys(Validacion::errores($this->documento)));
+        $errores = Validacion::errores($this->documento);
+
+        $this->assertEqualsCanonicalizing([
+            ...CargaInicial::VACIOS,
+            ...array_map(fn ($i) => "creaciones.categorias.{$i}.categoria", array_keys($this->viejo['creaciones']['categorias'])),
+        ], array_keys($errores));
+        $this->assertTrue(MigracionDeTarjetas::faltaMigrar($this->documento));
     }
 
     public function testLosTextosDelCatalogoTomanSusValoresPorDefecto(): void
     {
         $this->assertSame(TextosDelCatalogo::POR_DEFECTO, $this->documento['catalogo']);
+    }
+
+    public function testLosTextosDelSitioSonLosQueYaEstabanEscritos(): void
+    {
+        $this->assertSame($this->viejo['sitio']['titulo'], $this->documento['sitio']['titulo']);
+        $this->assertSame($this->viejo['creaciones']['antetitulo'], $this->documento['creaciones']['antetitulo']);
+        $this->assertSame($this->viejo['creaciones']['titulo'], $this->documento['creaciones']['titulo']);
+        $this->assertSame($this->viejo['cuadro_contacto']['titulo'], $this->documento['cuadro_contacto']['titulo']);
+        $this->assertSame($this->viejo['cuadro_contacto']['texto'], $this->documento['cuadro_contacto']['texto']);
+        $this->assertSame($this->viejo['pie']['frase'], $this->documento['pie']['titulo']);
+        $this->assertSame($this->viejo['pie']['derechos'], 'DICAS · ' . $this->documento['pie']['lema']);
     }
 
     public function testLasDerivacionesReproducenLoQueHoyEstaEscritoAMano(): void
@@ -95,13 +109,13 @@ final class CargaInicialTest extends TestCase
     public function testDescartaLoDerivadoYLoFijo(): void
     {
         $this->assertSame(['titulo', 'bajada'], array_keys($this->documento['portada_feria']));
-        $this->assertSame(['descripcion', 'foto_compartir'], array_keys($this->documento['sitio']));
-        $this->assertSame(['antetitulo_feria', 'antetitulo_sin_feria'], array_keys($this->documento['cuadro_contacto']));
+        $this->assertSame(['titulo', 'descripcion', 'foto_compartir'], array_keys($this->documento['sitio']));
+        $this->assertSame(['antetitulo_feria', 'antetitulo_sin_feria', 'titulo', 'texto'], array_keys($this->documento['cuadro_contacto']));
         $this->assertArrayNotHasKey('menu', $this->documento);
         $this->assertArrayNotHasKey('nombre', $this->documento['feria']);
         $this->assertArrayNotHasKey('boton_mapa', $this->documento['feria']);
         $this->assertArrayNotHasKey('boton_principal', $this->documento['portada_sin_feria']);
-        $this->assertArrayNotHasKey('titulo', $this->documento['creaciones']);
+        $this->assertArrayNotHasKey('lugar', $this->documento['pie']);
     }
 
     public function testLasImagenesSeImportanUnaVezYSoloFolletoYFotoParaCompartirLlevanJpg(): void

@@ -19,7 +19,7 @@ final class Categorias
     private const TIENE_CREACIONES = 'Tiene Creaciones: no se puede borrar. Ocultala o mové sus Creaciones.';
 
     /** Las rutas de /catalogo que no pueden ser una Categoría (ver routes.php) */
-    private const RESERVADOS = ['producto'];
+    private const RESERVADOS = ['producto', 'buscar'];
 
     public function __construct(private PDO $db)
     {
@@ -141,6 +141,52 @@ final class Categorias
 
             return $anterior !== $datos['imagen'] ? $anterior : null;
         });
+    }
+
+    /**
+     * Cambia solo la intro de una Categoría o, con `$subcategoria`, la de una de sus Subcategorías. Vacía (o solo
+     * espacios) la quita: en el Catálogo no se muestra nada.
+     * @return bool false si no existe (o la Subcategoría no es de esa Categoría), sin tocar nada
+     */
+    public function cambiarIntro(int $categoria, ?int $subcategoria, string $intro): bool
+    {
+        if ($this->lugar($categoria, $subcategoria) === null) {
+            return false;
+        }
+
+        if ($subcategoria === null) {
+            $this->db->prepare('UPDATE categorias SET intro = ? WHERE id = ?')->execute([self::texto($intro), $categoria]);
+        } else {
+            $this->db->prepare('UPDATE subcategorias SET intro = ? WHERE id = ? AND categoria_id = ?')
+                ->execute([self::texto($intro), $subcategoria, $categoria]);
+        }
+
+        return true;
+    }
+
+    /**
+     * La Categoría (o, con `$subcategoria`, una de sus Subcategorías) cuya intro se edita: `categoria` con su nombre y
+     * slug, y `subcategoria` (null si es la de la Categoría) con su nombre, slug y visible; `intro` es la de la elegida.
+     * Null si no existe o la Subcategoría no es de esa Categoría.
+     * @return ?array{categoria: array, subcategoria: ?array, intro: ?string}
+     */
+    public function lugar(int $categoria, ?int $subcategoria): ?array
+    {
+        $stmt = $this->db->prepare('SELECT id, nombre, slug, intro FROM categorias WHERE id = ?');
+        $stmt->execute([$categoria]);
+        $cat = $stmt->fetch();
+        if ($cat === false) {
+            return null;
+        }
+        if ($subcategoria === null) {
+            return ['categoria' => $cat, 'subcategoria' => null, 'intro' => $cat['intro']];
+        }
+
+        $stmt = $this->db->prepare('SELECT id, nombre, slug, visible, intro FROM subcategorias WHERE id = ? AND categoria_id = ?');
+        $stmt->execute([$subcategoria, $categoria]);
+        $sub = $stmt->fetch();
+
+        return $sub === false ? null : ['categoria' => $cat, 'subcategoria' => $sub, 'intro' => $sub['intro']];
     }
 
     /**

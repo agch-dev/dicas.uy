@@ -9,9 +9,7 @@ use App\CategoriaInvalida;
 use App\Categorias;
 use App\Http\Redirect;
 use App\Images\ImageStore;
-use App\Images\ImagenDemasiadoGrande;
 use App\Landing\Contenido;
-use Intervention\Image\Exceptions\DecoderException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\UploadedFileInterface;
@@ -211,20 +209,10 @@ final class CategoriasController
      */
     private function subir(UploadedFileInterface $subida, ?array $recorte): array
     {
-        if ($subida->getError() !== UPLOAD_ERR_OK) {
-            throw new SubidaFallida('No se pudo subir la imagen. Probá con una más liviana.');
-        }
+        SubidaFallida::recibida($subida);
 
         $original = (string) $subida->getStream();
-        try {
-            $nombre = $this->imagenes->storeRecorte($original, $recorte, Categorias::PROPORCION_IMAGEN);
-        } catch (ImagenDemasiadoGrande) {
-            throw new SubidaFallida('La imagen es demasiado grande (más de ' . ImageStore::MAX_PIXELS / 1_000_000 . ' megapíxeles).');
-        } catch (DecoderException) {
-            throw new SubidaFallida('No es una imagen.');
-        } catch (\Exception) {
-            throw new SubidaFallida('No se pudo procesar la imagen.');
-        }
+        $nombre = SubidaFallida::alProcesar(fn () => $this->imagenes->storeRecorte($original, $recorte, Categorias::PROPORCION_IMAGEN));
 
         $ancho = @getimagesizefromstring($original)[0] ?? null;
         $aviso = $ancho !== null && $ancho < self::ANCHO_RECOMENDADO

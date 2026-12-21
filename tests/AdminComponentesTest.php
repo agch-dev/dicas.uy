@@ -23,7 +23,7 @@ final class AdminComponentesTest extends TestCase
         $rutas = $app->getRouteCollector()->getRouteParser();
 
         $this->twig = Vistas::crear(SitioTest::sitio(), base: '', cache: false)->getEnvironment();
-        MarcoAdmin::preparar($this->twig, (new Navegacion(fn () => 3, fn () => false))->enRuta($rutas, 'admin.creaciones'));
+        MarcoAdmin::preparar($this->twig, (new Navegacion(fn () => 3, fn () => []))->enRuta($rutas, 'admin.creaciones'));
         $this->twig->addGlobal('csrf', str_repeat('a', 64));
     }
 

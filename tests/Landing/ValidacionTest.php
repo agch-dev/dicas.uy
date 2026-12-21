@@ -94,18 +94,41 @@ final class ValidacionTest extends TestCase
         $this->assertSame([], Validacion::errores($documento));
     }
 
-    public function testLosCincoTextosDelCatalogoSonObligatorios(): void
+    public function testLosTextosDeSobreYDelCatalogoSonObligatorios(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo'] = ['sobre' => ' ', 'como_comprar' => '', 'entrega' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
+        $documento['sobre'] = ['antetitulo' => '', 'titulo' => '', 'texto' => ' '];
+        $documento['catalogo'] = ['entrega' => '', 'fotos_con_ia' => '', 'whatsapp_creacion' => '', 'whatsapp_sin_stock' => "\n"];
 
         $this->assertSame([
-            'catalogo.sobre' => 'Obligatorio.',
-            'catalogo.como_comprar' => 'Obligatorio.',
+            'sobre.antetitulo' => 'Obligatorio.',
+            'sobre.titulo' => 'Obligatorio.',
+            'sobre.texto' => 'Obligatorio.',
+            'catalogo.antetitulo' => 'Obligatorio.',
+            'catalogo.intro' => 'Obligatorio.',
+            'catalogo.oportunidades' => 'Obligatorio.',
+            'catalogo.ayuda_whatsapp' => 'Obligatorio.',
+            'catalogo.ayuda_sin_stock' => 'Obligatorio.',
             'catalogo.entrega' => 'Obligatorio.',
+            'catalogo.artesanal' => 'Obligatorio.',
+            'catalogo.fotos_con_ia' => 'Obligatorio.',
             'catalogo.whatsapp_creacion' => 'Obligatorio.',
             'catalogo.whatsapp_sin_stock' => 'Obligatorio.',
+            'catalogo.sin_resultados_titulo' => 'Obligatorio.',
+            'catalogo.sin_resultados_texto' => 'Obligatorio.',
         ], Validacion::errores($documento));
+    }
+
+    public function testPuedeHaberCualquierCantidadDePreguntasPeroCompletas(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        foreach ([0, 1, 40] as $cantidad) {
+            $documento['preguntas'] = array_fill(0, $cantidad, ['pregunta' => '¿Hacen envíos?', 'respuesta' => 'Sí.']);
+            $this->assertSame([], Validacion::errores($documento));
+        }
+
+        $documento['preguntas'] = [['pregunta' => '¿Hacen envíos?', 'respuesta' => " \n"], ['pregunta' => '', 'respuesta' => 'Sí.']];
+        $this->assertSame(['preguntas.0.respuesta' => 'Obligatorio.', 'preguntas.1.pregunta' => 'Obligatorio.'], Validacion::errores($documento));
     }
 
     public function testUnaPlantillaConUnMarcadorQueNoExisteEsUnAvisoNoUnError(): void
@@ -135,9 +158,94 @@ final class ValidacionTest extends TestCase
     public function testSePuedenPedirComoOpcionalesAlgunosCamposPorSuRuta(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo']['sobre'] = '';
+        $documento['sobre']['texto'] = '';
         $documento['catalogo']['entrega'] = '';
 
-        $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], Validacion::errores($documento, opcionales: ['catalogo.sobre']));
+        $this->assertSame(['catalogo.entrega' => 'Obligatorio.'], Validacion::errores($documento, opcionales: ['sobre.texto']));
+    }
+
+    public function testCadaTarjetaDeCreacionesTieneUnaCategoria(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'][0]['categoria'] = '';
+
+        $this->assertSame(['creaciones.categorias.0.categoria' => 'Elegí una Categoría.'], Validacion::errores($documento));
+    }
+
+    public function testUnaCategoriaNoSePuedeRepetir(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'] = [
+            ['categoria' => 'accesorios', 'texto' => 'Collares.'],
+            ['categoria' => 'flores', 'texto' => 'De tela.'],
+            ['categoria' => 'accesorios', 'texto' => 'Bolsos.'],
+        ];
+
+        $this->assertSame(['creaciones.categorias.2.categoria' => 'Ya está en otra tarjeta.'], Validacion::errores($documento));
+    }
+
+    public function testConLasCategoriasDelCatalogoCadaUnaTieneQueExistir(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['creaciones']['categorias'][] = ['categoria' => 'ceramica', 'texto' => 'Tazas.'];
+
+        $this->assertSame([], Validacion::errores($documento));
+        $this->assertSame(
+            ['creaciones.categorias.1.categoria' => 'No existe esa Categoría.'],
+            Validacion::errores($documento, categorias: ['accesorios', 'flores']),
+        );
+    }
+
+    public function testSinFeriaLaFeriaPuedeQuedarVacia(): void
+    {
+        $documento = DocumentoDePrueba::conFeriaVacia('sin feria');
+
+        $this->assertSame([], Validacion::errores($documento));
+        unset($documento['feria'], $documento['portada_feria']);
+        $this->assertSame([], Validacion::errores($documento));
+    }
+
+    public function testEnAutoLaFeriaVaciaTieneLosErroresDeSiempre(): void
+    {
+        $this->assertSame([
+            'feria.titulo' => 'Obligatorio.',
+            'feria.dias' => 'Tiene que haber al menos 1.',
+            'feria.calle' => 'Obligatorio.',
+            'feria.barrio' => 'Obligatorio.',
+            'feria.folleto' => 'Obligatorio.',
+            'feria.folleto_texto' => 'Obligatorio.',
+            'feria.antetitulo' => 'Obligatorio.',
+            'feria.extras' => 'Tiene que haber entre 1 y 4.',
+            'portada_feria.titulo' => 'Obligatorio.',
+            'portada_feria.bajada' => 'Obligatorio.',
+        ], Validacion::errores(DocumentoDePrueba::conFeriaVacia('auto')));
+    }
+
+    public function testSinFeriaLoQueSeCompletaDeLaFeriaSeValida(): void
+    {
+        $documento = DocumentoDePrueba::conFeriaVacia('sin feria');
+        $documento['feria']['dias'] = [
+            ['fecha' => '2026-11-21', 'abre' => '', 'cierra' => '25:00'],
+            ['fecha' => '2026-11-20', 'abre' => '11:00', 'cierra' => '20:00'],
+        ];
+        $documento['feria']['extras'] = [['icono' => 'gift', 'titulo' => 'Sorteo', 'texto' => '']];
+
+        $this->assertSame([
+            'feria.dias.0.abre' => 'Falta la hora.',
+            'feria.dias.0.cierra' => 'Hora inválida (HH:MM).',
+            'feria.extras.0.texto' => 'Obligatorio.',
+            'feria.dias.1.fecha' => 'Tiene que ser posterior al día anterior.',
+        ], Validacion::errores($documento));
+    }
+
+    public function testAUnDiaLeFaltanLaFechaOLaHora(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['feria']['dias'][0] = ['fecha' => '', 'abre' => '', 'cierra' => '20:00'];
+
+        $this->assertSame([
+            'feria.dias.0.fecha' => 'Falta la fecha.',
+            'feria.dias.0.abre' => 'Falta la hora.',
+        ], Validacion::errores($documento));
     }
 }

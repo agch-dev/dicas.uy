@@ -1,7 +1,7 @@
 <?php
 
 // Carga inicial, una sola vez: los textos de la hoja «Textos web» (app/seeds/textos_web.php) en las intros de
-// Categorías y Subcategorías y en «Sobre nuestras creaciones» y «Cómo comprar». Solo completa lo vacío, así que
+// Categorías y Subcategorías y en «Sobre mis creaciones» y «Cómo comprar» (una Pregunta frecuente). Solo completa lo vacío, así que
 // correrlo de nuevo no cambia nada. Los textos generales van en el contenido de la landing: correrlo después de
 // cargar-contenido-landing.php (si no, carga las intros y avisa).
 //

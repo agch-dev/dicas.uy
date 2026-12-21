@@ -10,8 +10,8 @@
 // REVISAR: lo que se tocó o se duda. Lo aprueba la artesana antes de mergear.
 
 return [
-    'catalogo' => [
-        // WEB-001. REVISAR: en el tercer y el quinto renglón hay dos espacios seguidos entre oraciones
+    'generales' => [
+        // WEB-001, el texto de «Sobre mis creaciones». REVISAR: en el tercer y el quinto renglón hay dos espacios seguidos entre oraciones
         // («…no vuelven a repetirse.  Cuando…» y «…su propia identidad.  Las fotografías…»): ¿eran párrafos aparte?
         // Así como están, se ven como una sola oración seguida de la otra.
         'sobre' => <<<'TEXTO'
@@ -22,7 +22,7 @@ return [
         Cada producto de DICAS es elaborado artesanalmente, uno a uno, por lo que puede presentar pequeñas variaciones en color, forma, textura y terminación. Estas particularidades son propias del trabajo artesanal y hacen que cada pieza tenga su propia identidad.  Las fotografías son representativas de los productos. Aunque procuramos reproducir sus colores lo más fielmente posible, pueden existir pequeñas diferencias respecto al producto real, debido a la iluminación y a la configuración de cada pantalla.
         Algunas imágenes de personas o ambientaciones fueron creadas con IA para ilustrar el uso del producto, intentando que el mismo se viera lo más parecido posible al producto real.
         TEXTO,
-        // WEB-002. REVISAR: son solo dos líneas (precios en pesos y que no hay envíos al exterior).
+        // WEB-002, la respuesta de la Pregunta frecuente «¿Cómo compro una creación?». REVISAR: son solo dos líneas (precios en pesos y que no hay envíos al exterior).
         'como_comprar' => <<<'TEXTO'
         Los precios son en pesos uruguayos.
         No se realizan envíos al exterior del Uruguay.

@@ -97,7 +97,7 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
 
         $this->assertSame(204, $status);
         $this->assertSame('oportunidades', $this->categorias->todas()[0]['slug']);
-        $this->assertSame(DocumentoDePrueba::valido(), require $this->snapshot);
+        $this->assertSame(DocumentoDePrueba::valido()['feria'], (require $this->snapshot)['feria']);
     }
 
     public function testUnOrdenIncompletoNoSeGuarda(): void
@@ -157,7 +157,9 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
         $this->assertSame(302, $status);
         $this->assertSame("/admin/categorias/{$id}", $headers['Location'][0]);
         $this->assertSame(['Bijou', 'accesorios'], [$this->categorias->una($id)['nombre'], $this->categorias->una($id)['slug']]);
-        $this->assertSame(DocumentoDePrueba::valido(), require $this->snapshot);
+        // La tarjeta de la landing toma el nombre nuevo (#40)
+        $tarjeta = (require $this->snapshot)['creaciones']['categorias'][0];
+        $this->assertSame(['Bijou', 'accesorios'], [$tarjeta['nombre'], $tarjeta['slug']]);
         [, $html] = $this->get("/admin/categorias/{$id}");
         $this->assertStringContainsString('Se guardó «Bijou».', $html);
         $this->assertSame(200, $this->get('/catalogo/accesorios')[0]);
@@ -518,7 +520,7 @@ final class AdminCategoriasTest extends BaseDeDatosTestCase
         $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: '', migrateToken: '', takeoutToken: ''));
         $container->set(PDO::class, $this->db);
         $container->set(Twig::class, $twig);
-        $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => false));
+        $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => []));
         $container->set(Contenido::class, $this->contenido());
         $container->set(Sitio::class, SitioTest::sitio());
         $container->set(CategoriasController::class, new CategoriasController(

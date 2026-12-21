@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Cambios;
 use App\Catalogo;
+use App\Creaciones;
 use App\Importacion\Gancho;
 use App\Importacion\Motor;
 use App\Importacion\Takeout;
@@ -302,6 +303,24 @@ final class TakeoutTest extends BaseDeDatosTestCase
         $this->assertCount(2, glob("{$this->dir}/uploads/*"), 'La foto que no se tomó no queda en uploads.');
     }
 
+    public function testDespuesDeReordenarEnElAdminUnTakeoutConOtroOrdenEsUnaDiscrepanciaYNoVuelveASubirLasFotos(): void
+    {
+        $this->importar(['ACC-001' => [$this->foto('a1'), $this->foto('a2'), $this->foto('a3')]]);
+        $creacion = $this->catalogo->porCodigo('ACC-001');
+        [$a1, $a2, $a3] = array_column($creacion['medios'], 'archivo');
+        (new Creaciones($this->db, $this->catalogo, new Cambios($this->db)))->guardarMedios($creacion['id'], [$a1, $a2, $a3], [$a3, $a1, $a2], [], 'Admin');
+
+        $this->assertSame([self::hash('a3'), self::hash('a1'), self::hash('a2')], $this->takeout->hashes()['ACC-001'], 'El script no las vuelve a subir.');
+        // En el álbum también se reordenaron, distinto que en el admin
+        $id = $this->abrir();
+        $this->subir($id, 'ACC-001', [$this->foto('a2', conArchivos: false), $this->foto('a1', conArchivos: false), $this->foto('a3', conArchivos: false)]);
+        $this->pedir('POST', self::API . "/{$id}/cerrar");
+
+        $this->assertSame('discrepancia', $this->motor->importacion($id)['vista_previa']['creaciones']['ACC-001']['tipo']);
+        $this->motor->aplicar($id, ['ACC-001']);
+        $this->assertSame([$a3, $a1, $a2], array_column($this->catalogo->porCodigo('ACC-001')['medios'], 'archivo'), 'Sin elegir el álbum, queda el orden del admin.');
+    }
+
     public function testNoSeSubeAUnaImportacionQueNoEstaPendienteYNoQuedaNadaEscrito(): void
     {
         $id = $this->abrir();
@@ -428,6 +447,21 @@ final class TakeoutTest extends BaseDeDatosTestCase
         $this->assertFileDoesNotExist("{$this->dir}/uploads/{$reel}-poster.webp");
     }
 
+    public function testLaMiniaturaDeCadaMedioSaleDeLoSubidoYNoDeUnaRutaCualquiera(): void
+    {
+        $this->importar(['ACC-001' => [$this->foto('a1')]]);
+        $id = $this->abrir();
+        $this->subir($id, 'ACC-001', [$this->foto('a1', conArchivos: false), $this->foto('a2'), $this->reel('a3')]);
+
+        $this->assertMatchesRegularExpression('#^' . preg_quote($this->dir) . '/uploads/[0-9a-f]+-thumb\.webp$#', $this->takeout->miniatura($id, 'ACC-001', 0));
+        $this->assertMatchesRegularExpression('#^' . preg_quote($this->dir) . "/temporal/{$id}/[0-9a-f]+-thumb\\.webp$#", $this->takeout->miniatura($id, 'ACC-001', 1));
+        $this->assertMatchesRegularExpression('#/temporal/' . $id . '/[0-9a-f]+-poster\.webp$#', $this->takeout->miniatura($id, 'ACC-001', 2));
+        $this->assertNull($this->takeout->miniatura($id, 'ACC-001', 3));
+        $this->assertNull($this->takeout->miniatura($id, 'ACC-002', 0));
+        $this->assertNull($this->takeout->miniatura($id, '../ACC-001', 0));
+        $this->assertNull($this->takeout->miniatura($id + 1, 'ACC-001', 1));
+    }
+
     /** Abre, sube, cierra y aplica una Importación del Takeout con todas sus Creaciones. */
     private function importar(array $creaciones): void
     {
@@ -469,7 +503,7 @@ final class TakeoutTest extends BaseDeDatosTestCase
             ->withParsedBody($campos)
             ->withUploadedFiles($archivos);
         if ($token !== null) {
-            $pedido = $pedido->withHeader('Authorization', "Bearer {$token}");
+            $pedido = $pedido->withHeader('X-Takeout-Token', $token);
         }
 
         return $this->app->handle($pedido);

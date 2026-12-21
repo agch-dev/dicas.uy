@@ -24,6 +24,20 @@ final class CambiosTest extends BaseDeDatosTestCase
         );
     }
 
+    public function testElResumenCuentaLosCambiosYDaElUltimo(): void
+    {
+        $this->assertSame(['cantidad' => 0, 'ultimo' => null], $this->cambios->resumen($this->creacion));
+
+        $this->assertTrue($this->cambios->registrar($this->creacion, Cambios::ADMIN, 'Admin', ['precio' => '$ 1.200'], ['precio' => '$ 1.500']));
+        $this->assertFalse($this->cambios->registrar($this->creacion, Cambios::ADMIN, 'Admin', ['precio' => '$ 1.500'], ['precio' => '$ 1.500']));
+        $this->cambios->registrar($this->creacion, Cambios::AGENTE, 'Agente', ['precio' => '$ 1.500'], ['precio' => '$ 1.600']);
+
+        $resumen = $this->cambios->resumen($this->creacion);
+        $this->assertSame(2, $resumen['cantidad']);
+        $this->assertSame(Cambios::AGENTE, $resumen['ultimo']['origen']);
+        $this->assertSame($this->cambios->historial($this->creacion)[0]['created_at'], $resumen['ultimo']['fecha']);
+    }
+
     public function testUnCambioDelAdminQuedaEnElHistorialConSusValoresAnterioresYNuevos(): void
     {
         $this->cambios->registrar(
@@ -97,6 +111,20 @@ final class CambiosTest extends BaseDeDatosTestCase
         $this->assertSame('admin', $this->cambios->origenDelUltimoCambio($this->creacion, 'precio'));
         $this->assertSame('$ 1.300', $this->cambios->ultimoImportado($this->creacion, 'precio'));
         $this->assertSame($importacion, $this->cambios->historial($this->creacion)[1]['importacion_id']);
+    }
+
+    public function testElHistorialTraeDeCadaCambioSuImportacionParaNombrarla(): void
+    {
+        $importacion = $this->importacion('takeout', null);
+        $this->cambios->registrar($this->creacion, Cambios::IMPORTACION, 'Agustina', ['precio' => null], ['precio' => '$ 900'], $importacion);
+        $this->cambios->registrar($this->creacion, Cambios::ADMIN, 'Admin', ['precio' => '$ 900'], ['precio' => '$ 950']);
+
+        [$admin, $importado] = $this->cambios->historial($this->creacion);
+
+        $this->assertSame('takeout', $importado['importacion_fuente']);
+        $this->assertNull($importado['importacion_archivo']);
+        $this->assertNotNull($importado['importacion_fecha']);
+        $this->assertNull($admin['importacion_fuente']);
     }
 
     public function testUnCambioDeUnaImportacionTieneQueDecirDeQueImportacionViene(): void

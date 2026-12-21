@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Admin\Navegacion;
+use App\Catalogo;
+use App\Categorias;
 use App\Http\Controllers\ContenidoController;
 use App\Images\ImageStore;
 use App\Landing\Contenido;
 use App\Landing\Formulario;
+use App\Landing\SobreMisCreaciones;
 use App\Landing\TextosDelCatalogo;
 use App\Settings;
 use App\Sitio;
@@ -31,9 +34,6 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
     private string $snapshot;
     private string $uploads;
     private ImageStore $imagenes;
-
-    /** @var list<array{nombre: string, slug: string, imagen: ?string}> las Categorías del Catálogo */
-    private array $categorias = [];
 
     protected function setUp(): void
     {
@@ -85,20 +85,24 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         [, $html] = $this->get('/admin/contenido');
 
         preg_match_all('#<a href="\#([a-z-]+)" class="indice-item[^"]*"[^>]*>([^<]+)</a>#', $html, $m);
-        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Creaciones', 'Cuadro de contacto', 'Sitio (compartir)', 'Catálogo'], $m[2]);
+        $this->assertSame(['Modo', 'Feria', 'Portada con Feria', 'Portada sin Feria', 'Sobre mis creaciones', 'Creaciones', 'Cuadro de contacto', 'Preguntas frecuentes', 'Sitio (compartir)', 'Catálogo', 'Pie de página'], $m[2]);
         foreach ($m[1] as $id) {
             $this->assertMatchesRegularExpression('#<details id="' . $id . '" class="tarjeta-plegable"#', $html);
         }
     }
 
-    public function testLaTarjetaCatalogoTieneLosCincoTextos(): void
+    public function testLasTarjetasSobreYCatalogoTienenSusTextos(): void
     {
         [, $html] = $this->get('/admin/contenido');
 
-        $catalogo = DocumentoDePrueba::valido()['catalogo'];
-        $this->assertMatchesRegularExpression('#<textarea id="catalogo-sobre" name="catalogo\[sobre\]"[^>]*>' . preg_quote(htmlspecialchars($catalogo['sobre']), '#') . '</textarea>#', $html);
-        $this->assertMatchesRegularExpression('#<textarea id="catalogo-como_comprar" name="catalogo\[como_comprar\]"#', $html);
+        $sobre = DocumentoDePrueba::valido()['sobre'];
+        $this->assertStringContainsString('name="sobre[antetitulo]" value="de mi taller a tus manos"', $html);
+        $this->assertStringContainsString('name="sobre[titulo]" value="Sobre mis creaciones"', $html);
+        $this->assertMatchesRegularExpression('#<textarea id="sobre-texto" name="sobre\[texto\]"[^>]*>' . preg_quote(htmlspecialchars($sobre['texto']), '#') . '</textarea>#', $html);
+        $this->assertStringNotContainsString('como_comprar', $html);
+        $this->assertStringNotContainsString('catalogo[sobre]', $html);
         $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $html);
+        $this->assertMatchesRegularExpression('#<textarea id="catalogo-fotos_con_ia" name="catalogo\[fotos_con_ia\]"[^>]*>Algunas fotos están hechas con#', $html);
         $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_creacion" name="catalogo\[whatsapp_creacion\]"#', $html);
         $this->assertMatchesRegularExpression('#<textarea id="catalogo-whatsapp_sin_stock" name="catalogo\[whatsapp_sin_stock\]"#', $html);
     }
@@ -138,46 +142,140 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertMatchesRegularExpression('#<details id="catalogo" class="tarjeta-plegable" open#', $html);
     }
 
-    public function testSobreYComoComprarSonObligatorios(): void
+    public function testSobreEsObligatorio(): void
     {
         $post = DocumentoDePrueba::valido();
-        $post['catalogo']['sobre'] = '';
-        $post['catalogo']['como_comprar'] = " \r\n";
+        $post['sobre']['texto'] = " \r\n";
 
         [$status, $html] = $this->post($post);
 
         $this->assertSame(422, $status);
-        $this->assertStringContainsString('<p id="catalogo-sobre-error" class="campo-error">Obligatorio.</p>', $html);
-        $this->assertStringContainsString('<p id="catalogo-como_comprar-error" class="campo-error">Obligatorio.</p>', $html);
-        $this->assertMatchesRegularExpression('#<details id="catalogo" class="tarjeta-plegable" open#', $html);
+        $this->assertStringContainsString('<p id="sobre-texto-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertMatchesRegularExpression('#<details id="sobre" class="tarjeta-plegable" open#', $html);
     }
 
-    public function testUnDocumentoSinTextosDelCatalogoLosPideAlGuardar(): void
+    public function testUnDocumentoSinSobrePideSuTextoAlGuardar(): void
     {
-        // El contenido de antes de los textos del Catálogo: el formulario trae los valores por defecto
+        // El contenido de antes de esas secciones: el formulario trae los valores por defecto
         $documento = DocumentoDePrueba::valido();
-        unset($documento['catalogo']);
+        unset($documento['sobre'], $documento['catalogo']);
         file_put_contents($this->snapshot, '<?php return ' . var_export($documento, true) . ';');
 
         [, $formulario] = $this->get('/admin/contenido');
-        [$status, $html] = $this->post(Formulario::documento($documento + ['catalogo' => TextosDelCatalogo::POR_DEFECTO]));
+        [$status, $html] = $this->post(Formulario::documento($documento + ['sobre' => SobreMisCreaciones::POR_DEFECTO, 'catalogo' => TextosDelCatalogo::POR_DEFECTO]));
 
         $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $formulario);
         $this->assertSame(422, $status);
-        $this->assertStringContainsString('<p id="catalogo-sobre-error" class="campo-error">Obligatorio.</p>', $html);
-        $this->assertStringContainsString('<p id="catalogo-como_comprar-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertStringContainsString('<p id="sobre-texto-error" class="campo-error">Obligatorio.</p>', $html);
     }
 
-    public function testEditarComoComprarCambiaElCatalogo(): void
+    public function testLosTextosDelSitioYDelCatalogoSeEditan(): void
+    {
+        $cambios = [
+            'sitio' => ['titulo' => 'DICAS, hecho a mano'],
+            'creaciones' => ['antetitulo' => 'lo que hago', 'titulo' => 'De todo.'],
+            'cuadro_contacto' => ['titulo' => 'Hablemos.', 'texto' => 'Te respondo hoy.'],
+            'encabezado_preguntas' => ['antetitulo' => '¿algo más?'],
+            'catalogo' => [
+                'antetitulo' => 'Hecho acá.',
+                'intro' => 'Mirá y elegí.',
+                'oportunidades' => 'Últimas',
+                'ayuda_whatsapp' => 'Escribime.',
+                'ayuda_sin_stock' => 'Se terminó.',
+                'artesanal' => 'No hay dos iguales',
+                'sin_resultados_titulo' => '¿No está?',
+                'sin_resultados_texto' => 'Lo hago.',
+            ],
+            'pie' => ['titulo' => 'Hecho en casa.', 'lema' => 'Una por una'],
+        ];
+        $post = array_replace_recursive(DocumentoDePrueba::valido(), $cambios);
+
+        [$status] = $this->post($post);
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(302, $status);
+        $this->assertSame($post, $this->contenido()->deLaBase());
+        foreach ($cambios as $seccion => $textos) {
+            foreach ($textos as $campo => $valor) {
+                // El valor está en su campo, sea de una línea o de varias
+                $this->assertMatchesRegularExpression('#name="' . preg_quote("{$seccion}[{$campo}]", '#') . '"[^>]*(value="|>)' . preg_quote($valor, '#') . '["<]#', $html);
+            }
+        }
+    }
+
+    public function testUnTextoDelSitioVacioSeMarcaYAbreSuTarjeta(): void
     {
         $post = DocumentoDePrueba::valido();
-        $post['catalogo']['como_comprar'] = "Escribime por WhatsApp.\r\n\r\nEnvíos a todo el país.";
+        $post['pie']['lema'] = ' ';
+        $post['encabezado_preguntas']['antetitulo'] = '';
 
-        $this->post($post);
-        [, $html] = $this->get('/catalogo');
+        [$status, $html] = $this->post($post);
 
-        $this->assertSame("Escribime por WhatsApp.\n\nEnvíos a todo el país.", (require $this->snapshot)['catalogo']['como_comprar']);
-        $this->assertMatchesRegularExpression('#<div id="como-comprar".*?<p>Escribime por WhatsApp\.</p><p>Envíos a todo el país\.</p>#s', $html);
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('<p id="pie-lema-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertStringContainsString('<p id="encabezado_preguntas-antetitulo-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertMatchesRegularExpression('#<details id="pie" class="tarjeta-plegable" open#', $html);
+        $this->assertMatchesRegularExpression('#<details id="preguntas" class="tarjeta-plegable" open#', $html);
+        $this->assertMatchesRegularExpression('#<details id="catalogo" class="tarjeta-plegable">#', $html);
+    }
+
+    public function testUnSnapshotSinLosTextosNuevosLosTraePorDefectoYSeGuarda(): void
+    {
+        $viejo = DocumentoDePrueba::sinTextosDelSitio();
+        file_put_contents($this->snapshot, '<?php return ' . var_export($viejo, true) . ';');
+
+        [, $html] = $this->get('/admin/contenido');
+        // Lo que manda el formulario sin tocar nada
+        [$status] = $this->post(Formulario::documento($this->contenido()->documento()));
+
+        $this->assertStringContainsString('name="catalogo[antetitulo]" value="Piezas hechas a mano, una por una."', $html);
+        $this->assertStringContainsString('name="pie[titulo]" value="Accesorios, flores y más."', $html);
+        $this->assertSame(302, $status);
+        $this->assertSame('Creaciones artesanales con identidad propia', (require $this->snapshot)['pie']['lema']);
+    }
+
+    public function testLasPreguntasSeAgreganYReordenanYSePublicanEnEseOrden(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        // Como las manda el navegador: la nueva con su clave inventada, en el lugar donde quedó
+        $post['preguntas'] = [
+            1 => $post['preguntas'][1],
+            'n1' => ['pregunta' => '¿Cuánto demora un encargo?', 'respuesta' => "Depende.
+
+Escribime."],
+            0 => $post['preguntas'][0],
+        ];
+
+        [$status] = $this->post($post);
+        $preguntas = (require $this->snapshot)['preguntas'];
+
+        $this->assertSame(302, $status);
+        $this->assertSame(['¿Hacen envíos?', '¿Cuánto demora un encargo?', '¿Cómo compro una creación?'], array_column($preguntas, 'pregunta'));
+        $this->assertSame("Depende.
+
+Escribime.", $preguntas[1]['respuesta']);
+        $this->assertStringContainsString('name="preguntas[1][pregunta]" value="¿Cuánto demora un encargo?"', $this->get('/admin/contenido')[1]);
+    }
+
+    public function testSePuedenSacarTodasLasPreguntas(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        unset($post['preguntas']);
+
+        $this->assertSame(302, $this->post($post)[0]);
+        $this->assertSame([], (require $this->snapshot)['preguntas']);
+    }
+
+    public function testUnaPreguntaSinRespuestaSeMarcaEnSuCampo(): void
+    {
+        $post = DocumentoDePrueba::valido();
+        $post['preguntas'][1]['respuesta'] = '';
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('<p id="preguntas-1-respuesta-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertMatchesRegularExpression('#<details id="preguntas" class="tarjeta-plegable" open#', $html);
     }
 
     public function testLaVistaPreviaAbreLaLandingConYSinFeria(): void
@@ -210,8 +308,8 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertSame('/admin/contenido', $headers['Location'][0]);
         $esperado = DocumentoDePrueba::valido();
         $esperado['feria']['dias'] = $post['feria']['dias'];
-        $this->assertSame($esperado, require $this->snapshot);
         $this->assertSame($esperado, json_decode($this->db->query('SELECT documento FROM landing_contenido')->fetchColumn(), true));
+        $this->assertSame($esperado['feria'], (require $this->snapshot)['feria']);
 
         [, $html] = $this->get('/admin/contenido');
         $this->assertStringContainsString('Se publicó el contenido del sitio.', $html);
@@ -309,17 +407,20 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertFileExists("{$this->uploads}/{$m[1]}.webp");
     }
 
-    public function testLasTarjetasDeCreacionesMuestranLaImagenDeSuCategoria(): void
+    public function testCadaTarjetaDeCreacionesEligeSuCategoriaYMuestraSuImagen(): void
     {
-        $this->categorias = [['nombre' => 'Accesorios', 'slug' => 'accesorios', 'imagen' => 'acc52']];
+        $this->db->exec("UPDATE categorias SET imagen = 'acc52' WHERE slug = 'accesorios'");
 
         [, $html] = $this->get('/admin/contenido');
 
         $this->assertStringContainsString('<img src="/uploads/categorias/acc52.webp"', $html);
-        // No se sube foto acá: la de la tarjeta viaja oculta hasta que la reemplace la de la Categoría (#40)
-        $this->assertStringContainsString('<input type="hidden" name="creaciones[categorias][0][foto]" value="ban-acc">', $html);
+        $this->assertMatchesRegularExpression('#<select id="creaciones-categorias-0-categoria" name="creaciones\[categorias\]\[0\]\[categoria\]"[^>]*>#', $html);
+        $this->assertMatchesRegularExpression('#<option value="accesorios" data-imagen="/uploads/categorias/acc52.webp" selected>Accesorios</option>#', $html);
+        $this->assertStringContainsString('<option value="oportunidades" data-imagen="">Oportunidades</option>', $html);
+        // El nombre y la foto ya no se editan acá: son los de la Categoría
+        $this->assertStringNotContainsString('creaciones[categorias][0][nombre]', $html);
+        $this->assertStringNotContainsString('creaciones[categorias][0][foto]', $html);
         $this->assertStringNotContainsString('archivo[creaciones.categorias', $html);
-        $this->assertStringNotContainsString('Agregar Categoría', $html);
     }
 
     public function testUnaTarjetaSinCategoriaConImagenLlevaACategorias(): void
@@ -329,17 +430,38 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertMatchesRegularExpression('#Sin imagen.*?<a href="/admin/categorias"#s', $html);
     }
 
-    public function testLasTarjetasDeCreacionesSePuedenReordenarYQuitar(): void
+    public function testSePuedeAgregarUnaCategoria(): void
+    {
+        [, $html] = $this->get('/admin/contenido');
+
+        $this->assertMatchesRegularExpression('#<template>.*?name="creaciones\[categorias\]\[__i__\]\[categoria\]".*?</template>\s*<button type="button" class="agregar" data-agregar>\+ Agregar Categoría</button>#s', $html);
+    }
+
+    public function testLasTarjetasDeCreacionesSePuedenAgregarReordenarYQuitar(): void
     {
         $post = DocumentoDePrueba::valido();
         $post['creaciones']['categorias'] = [
-            '1' => ['nombre' => 'Flores', 'texto' => 'De tela.', 'foto' => 'ban-flor'],
-            '0' => ['nombre' => 'Accesorios', 'texto' => 'Collares y bolsos.', 'foto' => 'ban-acc'],
+            'n1' => ['categoria' => 'mesa', 'texto' => 'Individuales.'],
+            '1' => ['categoria' => 'flores', 'texto' => 'De tela.'],
+            '0' => ['categoria' => 'accesorios', 'texto' => 'Collares y bolsos.'],
         ];
 
         $this->post($post);
 
-        $this->assertSame(['Flores', 'Accesorios'], array_column((require $this->snapshot)['creaciones']['categorias'], 'nombre'));
+        $this->assertSame(['Mesa', 'Flores', 'Accesorios'], array_column((require $this->snapshot)['creaciones']['categorias'], 'nombre'));
+    }
+
+    public function testUnaCategoriaRepetidaNoSeGuardaYSeMarcaEnSuTarjeta(): void
+    {
+        $antes = file_get_contents($this->snapshot);
+        $post = DocumentoDePrueba::valido();
+        $post['creaciones']['categorias'][] = ['categoria' => 'accesorios', 'texto' => 'Otra vez.'];
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertMatchesRegularExpression('#<p id="creaciones-categorias-1-categoria-error" class="campo-error">Ya está en otra tarjeta.</p>#', $html);
+        $this->assertSame($antes, file_get_contents($this->snapshot));
     }
 
     public function testLosExtrasEligenSuIconoDeLaListaCerrada(): void
@@ -435,16 +557,132 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $this->assertSame(['contacto'], $m[1]);
     }
 
-    public function testLaTarjetaSeEmparejaConSuCategoriaPorSlug(): void
+    public function testSinContenidoAbreElFormularioVacioConUnAviso(): void
     {
-        $documento = DocumentoDePrueba::valido();
-        $documento['creaciones']['categorias'][0]['nombre'] = 'Objetos utiles';
-        $this->contenido()->guardar($documento);
-        $this->categorias = [['nombre' => 'Objetos útiles', 'slug' => 'objetos-utiles', 'imagen' => 'obj52']];
+        $this->sinContenido();
 
+        [$status, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Todavía no hay contenido cargado: completalo y guardá para publicar la landing. Las tarjetas de Creaciones eligen Categorías del Catálogo: si no hay ninguna, creala primero en Categorías.', $html);
+        $this->assertStringContainsString('name="feria[titulo]" value=""', $html);
+        $this->assertMatchesRegularExpression('#<input type="radio" name="modo" value="sin feria" checked>#', $html);
+        $this->assertStringContainsString('name="feria[dias][0][fecha]" value=""', $html);
+        $this->assertStringNotContainsString('feria[dias][1]', $html);
+        $this->assertStringContainsString('name="feria[extras][0][titulo]" value=""', $html);
+        $this->assertStringNotContainsString('feria[extras][1]', $html);
+        $this->assertStringContainsString('name="portada_sin_feria[datos][1][principal]" value=""', $html);
+        $this->assertStringNotContainsString('portada_sin_feria[datos][2]', $html);
+        $this->assertStringContainsString('name="portada_sin_feria[polaroids][2][texto]" value=""', $html);
+        $this->assertStringNotContainsString('portada_sin_feria[polaroids][3]', $html);
+        $this->assertStringNotContainsString('creaciones[categorias][0]', $html);
+        $this->assertStringContainsString('name="catalogo[entrega]" value="Retiro en Malvín o envío a todo el país"', $html);
+        $this->assertStringContainsString('name="creaciones[titulo]" value="Un poco de todo, hecho por mí."', $html);
+        $this->assertStringContainsString('name="creaciones[mas_boton]" value=""', $html);
+        $this->assertStringContainsString('name="pie[lema]" value="Creaciones artesanales con identidad propia"', $html);
+    }
+
+    public function testSinContenidoGuardarPublicaElPrimero(): void
+    {
+        $this->sinContenido();
+
+        [$status, , $headers] = $this->post(DocumentoDePrueba::valido());
         [, $html] = $this->get('/admin/contenido');
 
-        $this->assertStringContainsString('<img src="/uploads/categorias/obj52.webp"', $html);
+        $this->assertSame(302, $status);
+        $this->assertSame(['/admin/contenido'], $headers['Location']);
+        $this->assertSame('Feria Navideña', $this->contenido()->deLaBase()['feria']['titulo']);
+        $this->assertSame('Feria Navideña', (require $this->snapshot)['feria']['titulo']);
+        $this->assertStringContainsString('Se publicó el contenido del sitio.', $html);
+        $this->assertStringNotContainsString('Todavía no hay contenido cargado', $html);
+    }
+
+    public function testSinContenidoUnDocumentoInvalidoNoSeGuardaYSigueElAviso(): void
+    {
+        $this->sinContenido();
+        $post = DocumentoDePrueba::valido();
+        $post['feria']['titulo'] = '';
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertNull($this->contenido()->deLaBase());
+        $this->assertFileDoesNotExist($this->snapshot);
+        $this->assertStringContainsString('<p id="feria-titulo-error" class="campo-error">Obligatorio.</p>', $html);
+        $this->assertStringContainsString('Todavía no hay contenido cargado: completalo y guardá para publicar la landing.', $html);
+    }
+
+    public function testSinFeriaSeGuardaConLaFeriaSinCompletar(): void
+    {
+        $this->sinContenido();
+        // Como llega del formulario vacío: un día en blanco y un extra que solo tiene el ícono del select
+        $post = DocumentoDePrueba::conFeriaVacia();
+        $post['feria']['dias'] = [['fecha' => '', 'abre' => '', 'cierra' => '']];
+        $post['feria']['extras'] = [['icono' => 'calendar', 'titulo' => '', 'texto' => '']];
+
+        [$status] = $this->post($post);
+        [$status2, $html] = $this->get('/admin/contenido');
+
+        $this->assertSame(302, $status);
+        $this->assertSame(DocumentoDePrueba::conFeriaVacia()['feria'], (require $this->snapshot)['feria']);
+        $this->assertSame(200, $status2);
+        $this->assertStringContainsString('Hoy se ve: Sin Feria', $html);
+        $this->assertStringNotContainsString('Se va a leer:', $html);
+    }
+
+    public function testConAutoOFeriaLaFeriaVaciaNoSeGuarda(): void
+    {
+        $antes = file_get_contents($this->snapshot);
+
+        foreach (['auto', 'feria'] as $modo) {
+            $post = DocumentoDePrueba::conFeriaVacia($modo);
+            $post['feria']['dias'] = [['fecha' => '', 'abre' => '', 'cierra' => '']];
+            $post['feria']['extras'] = [['icono' => 'calendar', 'titulo' => '', 'texto' => '']];
+
+            [$status, $html] = $this->post($post);
+
+            $this->assertSame(422, $status, $modo);
+            $this->assertSame($antes, file_get_contents($this->snapshot));
+            $this->assertStringContainsString('<p id="feria-titulo-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('<p id="feria-dias-0-fecha-error" class="campo-error">Falta la fecha.</p>', $html);
+            $this->assertStringContainsString('<p id="feria-extras-0-titulo-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('<p id="portada_feria-bajada-error" class="campo-error">Obligatorio.</p>', $html);
+            $this->assertStringContainsString('data-solo-sin-feria hidden>', $html);
+        }
+    }
+
+    public function testSinFeriaUnDiaAMedioCompletarSeMarca(): void
+    {
+        $post = DocumentoDePrueba::conFeriaVacia();
+        $post['feria']['dias'] = [['fecha' => '2026-11-20', 'abre' => '', 'cierra' => '']];
+
+        [$status, $html] = $this->post($post);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('<p id="feria-dias-0-abre-error" class="campo-error">Falta la hora.</p>', $html);
+        $this->assertStringContainsString('<p id="feria-dias-0-cierra-error" class="campo-error">Falta la hora.</p>', $html);
+        // Safari muestra hoy en los vacíos: se atenúan para que no parezcan cargados
+        $this->assertMatchesRegularExpression('#<input type="date" name="feria\[dias\]\[0\]\[fecha\]" value="2026-11-20" aria-label="Fecha">#', $html);
+        $this->assertMatchesRegularExpression('#<input type="time" name="feria\[dias\]\[0\]\[abre\]" value="" aria-label="Abre" class="vacio" aria-invalid="true"#', $html);
+    }
+
+    public function testConElModoSinFeriaAvisaQueNoHaceFaltaCompletarLaFeria(): void
+    {
+        $nota = 'Con el modo Sin Feria no hace falta completar la Feria.';
+        [, $conAuto] = $this->get('/admin/contenido');
+        $this->post(DocumentoDePrueba::conFeriaVacia());
+        [, $sinFeria] = $this->get('/admin/contenido');
+
+        $this->assertStringContainsString($nota, $sinFeria);
+        // admin-contenido.js la muestra u oculta al cambiar el modo
+        $this->assertMatchesRegularExpression('#<p class="campo-ayuda" data-solo-sin-feria hidden>' . $nota . '</p>#', $conAuto);
+    }
+
+    /** La base recién creada: ni fila en landing_contenido ni snapshot */
+    private function sinContenido(): void
+    {
+        $this->db->exec('DELETE FROM landing_contenido');
+        unlink($this->snapshot);
     }
 
     private function contenido(): Contenido
@@ -504,7 +742,7 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
         $container = new Container();
         $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: '', migrateToken: '', takeoutToken: ''));
         $container->set(Twig::class, $twig);
-        $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => false));
+        $container->set(Navegacion::class, new Navegacion(fn () => 0, fn () => []));
         $container->set(Contenido::class, $this->contenido());
         $container->set(Sitio::class, SitioTest::sitio());
         $container->set(\PDO::class, $this->db);
@@ -513,7 +751,8 @@ final class AdminContenidoTest extends BaseDeDatosTestCase
             $this->contenido(),
             $this->imagenes,
             SitioTest::sitio(),
-            fn () => $this->categorias,
+            fn () => (new Catalogo($this->db))->categorias(),
+            fn () => (new Categorias($this->db))->todas(),
         ));
 
         AppFactory::setContainer($container);

@@ -6,16 +6,19 @@ namespace Tests;
 
 use App\Admin\Mensajes;
 use App\Admin\Navegacion;
+use App\Cambios;
+use App\Catalogo;
 use App\Categorias;
+use App\Creaciones;
 use App\Http\Controllers\CategoriasController;
 use App\Http\Controllers\ContenidoController;
+use App\Http\Controllers\CreacionesController;
 use App\Images\ImageStore;
 use App\Landing\Contenido;
 use App\Settings;
 use App\Vistas;
 use DI\Container;
 use PDO;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
 use Slim\Factory\AppFactory;
@@ -24,14 +27,18 @@ use Slim\Views\Twig;
 use Tests\Landing\DocumentoDePrueba;
 
 /** El marco del admin de punta a punta: login, sidebar, barra de celular y mensajes. */
-final class AdminTest extends TestCase
+final class AdminTest extends BaseDeDatosTestCase
 {
     private int $totalCreaciones = 156;
 
-    private bool $importacionPendiente = false;
+    /** @var list<array> los avisos de las Importaciones pendientes (ver VistaPrevia::avisos) */
+    private array $importacionesPendientes = [];
 
     protected function setUp(): void
     {
+        // El listado de Creaciones lee la base
+        parent::setUp();
+
         // Sesión sin cookies: PHPUnit ya escribió en la salida y no se pueden mandar headers
         if (session_status() !== PHP_SESSION_ACTIVE) {
             ini_set('session.use_cookies', '0');
@@ -84,7 +91,10 @@ final class AdminTest extends TestCase
 
     public function testConUnaImportacionPendienteCreacionesLoAvisaYElMenuLlevaUnPunto(): void
     {
-        $this->importacionPendiente = true;
+        $this->importacionesPendientes = [[
+            'id' => 1, 'fuente' => 'planilla', 'nombre' => 'catalogo.ods', 'seleccionadas' => 3, 'elegibles' => 3,
+            'por_elegir' => 0, 'hace' => 'hace 2 horas', 'vence' => 'en 22 horas', 'cerrada' => true,
+        ]];
 
         [, $html] = $this->get('/admin/creaciones');
 
@@ -255,7 +265,7 @@ final class AdminTest extends TestCase
         mkdir($dir);
         file_put_contents("{$dir}/landing.php", '<?php return ' . var_export(DocumentoDePrueba::valido(), true) . ';');
 
-        return new ContenidoController($twig, new Contenido(fn () => throw new \LogicException('sin base'), "{$dir}/landing.php"), new ImageStore("{$dir}/uploads"), SitioTest::sitio(), fn () => []);
+        return new ContenidoController($twig, new Contenido(fn () => throw new \LogicException('sin base'), "{$dir}/landing.php"), new ImageStore("{$dir}/uploads"), SitioTest::sitio(), fn () => [], fn () => []);
     }
 
     /** @return array{int, string, array<string, list<string>>} */
@@ -264,7 +274,18 @@ final class AdminTest extends TestCase
         $container = new Container();
         $container->set(Settings::class, new Settings(debug: true, db: [], adminPasswordHash: password_hash('admin', PASSWORD_DEFAULT), migrateToken: '', takeoutToken: ''));
         $container->set(Twig::class, Vistas::crear(SitioTest::sitio(), base: '', cache: false));
-        $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionPendiente));
+        $container->set(Navegacion::class, new Navegacion(fn () => $this->totalCreaciones, fn () => $this->importacionesPendientes));
+        $catalogo = new Catalogo($this->db);
+        $container->set(CreacionesController::class, new CreacionesController(
+            $container->get(Twig::class),
+            new Creaciones($this->db, $catalogo, new Cambios($this->db)),
+            $catalogo,
+            new Cambios($this->db),
+            new Contenido(fn () => $this->db, sys_get_temp_dir() . '/no-existe.php'),
+            fn () => [],
+            sys_get_temp_dir() . '/no-existe',
+            new ImageStore(sys_get_temp_dir() . '/uploads-de-prueba'),
+        ));
         $container->set(ContenidoController::class, fn () => $this->contenidoController($container->get(Twig::class)));
         // Solo se pide la Categoría nueva, que no toca la base
         $container->set(CategoriasController::class, fn () => new CategoriasController(

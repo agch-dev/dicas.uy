@@ -1,0 +1,8 @@
+{# Subir planilla (ImportacionController::formulario). No está dibujada: usa la tarjeta y los campos del marco. #}
+{% extends 'layouts/admin.twig' %}
+{% set titulo = 'Subir planilla' %}
+{% set volver = { href: base ~ '/admin/creaciones/importacion', texto: 'Importación' } %}
+
+{% block content %}
+  {% include 'admin/importacion/formulario.twig' %}
+{% endblock %}

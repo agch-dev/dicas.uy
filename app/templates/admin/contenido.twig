@@ -2,9 +2,10 @@
   «Contenido del sitio»: el formulario del documento de contenido de la landing (ContenidoController).
   Frame «Admin – Contenido de la landing» de dicas.pen. Recibe documento, errores (Validacion::errores, por ruta
   "feria.extras.0.titulo"), avisos (Validacion::avisos, igual que errores pero no impiden guardar), iconos, derivado
-  (fechas, menu y hoy; null si los días tienen errores), imagenes_de_tarjetas (la imagen de la Categoría del Catálogo de
-  cada tarjeta de Creaciones, por posición; null = sin imagen), ejemplo (la Creación de la vista previa de las plantillas,
-  con su link), marcadores (TextosDelCatalogo::MARCADORES) y vista_previa (cada plantilla completada con esa Creación).
+  (fechas, menu y hoy; null si los días tienen errores, y fechas y menu null si no hay días), categorias (las Categorías del Catálogo por slug, con su imagen;
+  cada tarjeta de Creaciones elige una), ejemplo (la Creación de la vista previa de las plantillas,
+  con su link), marcadores (TextosDelCatalogo::MARCADORES), vista_previa (cada plantilla completada con esa Creación) e
+  intros (Categorias::todas: cada Categoría y Subcategoría lleva a la página de su intro, que se guarda aparte).
   Los campos se llaman como su ruta en el documento ("feria[extras][0][titulo]"); las imágenes nuevas llegan en
   archivo[<ruta>]. En las listas, las filas nuevas usan una clave inventada: el servidor respeta el orden, no la clave.
 #}
@@ -92,6 +93,24 @@
   </div>
 {% endmacro %}
 
+{#
+  Una Categoría o Subcategoría (`sub`) en la lista de intros: lleva a la página de su intro (IntrosController).
+  Las que tienen intro muestran el comienzo; las vacías, «Sin intro».
+#}
+{% macro intro(categoria, sub = null) %}
+  {% import 'admin/componentes.twig' as ui %}
+  {% set lugar = sub ?? categoria %}
+  {% set texto = (lugar.intro ?? '')|trim %}
+  <a href="{{ base }}/admin/contenido/intros/{{ categoria.id }}{{ sub ? '/' ~ sub.id }}" data-intro-estado="{{ texto ? 'con' : 'sin' }}" class="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-tinta/5 [&_.icono]:size-4 [&_.icono]:shrink-0 [&_.icono]:text-tinta-suave">
+    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span class="text-sm{{ sub ? '' : ' font-semibold' }}">{{ lugar.nombre }}{% if sub and not sub.visible %}<span class="font-normal text-tinta-suave"> · Oculta</span>{% endif %}</span>
+      <span class="truncate text-xs text-tinta-suave">{{ texto ?: 'Sin intro' }}</span>
+    </span>
+    {% if texto %}{{ ui.pill('Con intro', 'verde') }}{% endif %}
+    {{ icono('chevron-right') }}
+  </a>
+{% endmacro %}
+
 {# Una tarjeta plegable por sección; abierta si se pide o si tiene errores #}
 {% macro tarjeta_abre(id, titulo, sub, abierta) %}
   <details id="{{ id }}" class="tarjeta-plegable"{% if abierta %} open{% endif %}>
@@ -116,13 +135,16 @@
   { id: 'feria', texto: 'Feria', clave: 'feria' },
   { id: 'portada-feria', texto: 'Portada con Feria', clave: 'portada_feria' },
   { id: 'portada-sin-feria', texto: 'Portada sin Feria', clave: 'portada_sin_feria' },
+  { id: 'sobre', texto: 'Sobre mis creaciones', clave: 'sobre' },
   { id: 'creaciones', texto: 'Creaciones', clave: 'creaciones' },
   { id: 'contacto', texto: 'Cuadro de contacto', clave: 'cuadro_contacto' },
+  { id: 'preguntas', texto: 'Preguntas frecuentes', clave: 'preguntas', clave_encabezado: 'encabezado_preguntas' },
   { id: 'sitio', texto: 'Sitio (compartir)', clave: 'sitio' },
   { id: 'catalogo', texto: 'Catálogo', clave: 'catalogo' },
+  { id: 'pie', texto: 'Pie de página', clave: 'pie' },
 ] %}
 {# Las tarjetas con errores se abren y se marcan en el índice #}
-{% set con_errores = secciones|reduce((acc, s) => acc|merge({ (s.id): errores|keys|filter(r => r == s.clave or r starts with s.clave ~ '.')|length > 0 }), {}) %}
+{% set con_errores = secciones|reduce((acc, s) => acc|merge({ (s.id): errores|keys|filter(r => r|split('.')|first in [s.clave, s.clave_encabezado ?? null])|length > 0 }), {}) %}
 {# El índice marca la primera sección con errores o, si no hay, la primera; después sigue a la tarjeta que se abre #}
 {% set actual = (con_errores|filter(v => v)|keys|first) ?: 'modo' %}
 
@@ -153,6 +175,8 @@
       {{ f.tarjeta_cierra() }}
 
       {{ f.tarjeta_abre('feria', 'Feria', 'Se sobrescribe cada año. No guarda historial.', true) }}
+        {# admin-contenido.js la muestra u oculta al cambiar el modo #}
+        <p class="campo-ayuda" data-solo-sin-feria{% if d.modo != 'sin feria' %} hidden{% endif %}>Con el modo Sin Feria no hace falta completar la Feria.</p>
         <div class="fila-campos">
           {{ f.texto('feria.titulo', 'Título (sin año)', d.feria.titulo, errores) }}
           {{ f.texto('feria.antetitulo', 'Antetítulo', d.feria.antetitulo, errores) }}
@@ -169,7 +193,7 @@
           </div>
           {{ f.error_de_lista('feria.dias', errores) }}
           {% for i, dia in d.feria.dias %}{{ f.errores_de_fila('feria.dias.' ~ i, ['fecha', 'abre', 'cierra'], errores) }}{% endfor %}
-          {% if derivado %}
+          {% if derivado.fechas ?? false %}
             <p class="derivado">{{ icono('sparkles') }}Se va a leer: «{{ derivado.fechas }}» · menú: «{{ derivado.menu }}»</p>
           {% endif %}
         </fieldset>
@@ -243,30 +267,27 @@
         {{ f.texto('portada_sin_feria.aviso_feria_bajada', 'Bajada del aviso', p.aviso_feria_bajada, errores) }}
       {{ f.tarjeta_cierra() }}
 
+      {% set s = d.sobre %}
+      {{ f.tarjeta_abre('sobre', 'Sobre mis creaciones', 'El panel de la landing debajo de la portada. El detalle de cada Creación tiene un link a él.', con_errores['sobre']) }}
+        {{ f.texto('sobre.antetitulo', 'Antetítulo', s.antetitulo, errores) }}
+        {{ f.texto('sobre.titulo', 'Título', s.titulo, errores) }}
+        {{ f.texto('sobre.texto', 'Texto (una línea en blanco separa párrafos)', s.texto, errores, 'textarea', 6) }}
+      {{ f.tarjeta_cierra() }}
+
       {% set c = d.creaciones %}
       {{ f.tarjeta_abre('creaciones', 'Creaciones', null, con_errores['creaciones']) }}
+        {{ f.texto('creaciones.antetitulo', 'Antetítulo', c.antetitulo, errores) }}
+        {{ f.texto('creaciones.titulo', 'Título', c.titulo, errores) }}
         {{ f.texto('creaciones.intro', 'Intro', c.intro, errores, 'textarea') }}
         <fieldset class="campo">
           <legend>Categorías</legend>
-          <p class="campo-ayuda">La imagen de cada tarjeta es la de su Categoría del Catálogo.</p>
+          <p class="campo-ayuda">El nombre y la imagen de cada tarjeta son los de su Categoría del Catálogo.</p>
           <div class="flex flex-col gap-1.5" data-lista>
-            {% for i, categoria in c.categorias %}
-              {% set ruta = 'creaciones.categorias.' ~ i %}
-              {% set imagen = imagenes_de_tarjetas[i] ?? null %}
-              <div class="fila-lista" data-fila>
-                {{ f.agarre() }}
-                {% if imagen %}
-                  <img src="{{ imagen_categoria(imagen) }}" alt="" class="miniatura-categoria">
-                {% else %}
-                  <span class="miniatura-categoria sin-imagen">Sin imagen <a href="{{ base }}/admin/categorias">Categorías</a></span>
-                {% endif %}
-                <input type="hidden" name="{{ f.nombre(ruta ~ '.foto')|trim }}" value="{{ categoria.foto }}">
-                {{ f.entrada(ruta ~ '.nombre', 'Nombre', categoria.nombre, errores) }}
-                {{ f.entrada(ruta ~ '.texto', 'Texto', categoria.texto, errores) }}
-                {{ f.quitar() }}
-              </div>
-              {{ f.errores_de_fila(ruta, ['nombre', 'texto', 'foto'], errores) }}
+            {% for i, tarjeta in c.categorias %}
+              {{ f.tarjeta_de_creaciones('creaciones.categorias.' ~ i, tarjeta, categorias, errores) }}
             {% endfor %}
+            <template>{{ f.tarjeta_de_creaciones('creaciones.categorias.__i__', { categoria: '', texto: '' }, categorias, {}) }}</template>
+            <button type="button" class="agregar" data-agregar>+ Agregar Categoría</button>
           </div>
           {{ f.error_de_lista('creaciones.categorias', errores) }}
         </fieldset>
@@ -278,24 +299,85 @@
       {{ f.tarjeta_abre('contacto', 'Cuadro de contacto', null, con_errores['contacto']) }}
         {{ f.texto('cuadro_contacto.antetitulo_feria', 'Antetítulo con Feria', d.cuadro_contacto.antetitulo_feria, errores) }}
         {{ f.texto('cuadro_contacto.antetitulo_sin_feria', 'Antetítulo sin Feria', d.cuadro_contacto.antetitulo_sin_feria, errores) }}
+        {{ f.texto('cuadro_contacto.titulo', 'Título', d.cuadro_contacto.titulo, errores) }}
+        {{ f.texto('cuadro_contacto.texto', 'Texto', d.cuadro_contacto.texto, errores, 'textarea') }}
+      {{ f.tarjeta_cierra() }}
+
+      {{ f.tarjeta_abre('preguntas', 'Preguntas frecuentes', 'Al final de la landing, en este orden. Sin ninguna, la sección no se muestra.', con_errores['preguntas']) }}
+        {{ f.texto('encabezado_preguntas.antetitulo', 'Antetítulo', d.encabezado_preguntas.antetitulo, errores) }}
+        <p class="campo-ayuda">En las respuestas, una línea en blanco separa párrafos.</p>
+        <div class="flex flex-col gap-1.5" data-lista>
+          {% for i, pregunta in d.preguntas %}
+            {{ f.pregunta('preguntas.' ~ i, pregunta, errores) }}
+          {% endfor %}
+          <template>{{ f.pregunta('preguntas.__i__', { pregunta: '', respuesta: '' }, {}) }}</template>
+          <button type="button" class="agregar" data-agregar>+ Agregar pregunta</button>
+        </div>
       {{ f.tarjeta_cierra() }}
 
       {{ f.tarjeta_abre('sitio', 'Sitio (compartir)', 'Lo que se ve al compartir dicas.uy en WhatsApp o redes.', con_errores['sitio']) }}
+        {{ f.texto('sitio.titulo', 'Título (también en la pestaña del navegador)', d.sitio.titulo, errores) }}
         {{ f.texto('sitio.descripcion', 'Descripción', d.sitio.descripcion, errores, 'textarea') }}
         {{ f.imagen('sitio.foto_compartir', 'Foto para compartir', d.sitio.foto_compartir, errores, 'apaisada') }}
       {{ f.tarjeta_cierra() }}
 
       {# Un aviso también abre la tarjeta: si no, no se ve #}
       {% set c = d.catalogo %}
-      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos de /catalogo y del detalle de cada Creación. Una línea en blanco separa párrafos.', con_errores['catalogo'] or avisos|length > 0) }}
-        {{ f.texto('catalogo.sobre', 'Sobre nuestras creaciones', c.sobre, errores, 'textarea', 5) }}
-        {{ f.texto('catalogo.como_comprar', 'Cómo comprar', c.como_comprar, errores, 'textarea', 5) }}
-        {{ f.texto('catalogo.entrega', 'Entrega (debajo del botón de WhatsApp)', c.entrega, errores) }}
-        <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}" data-marcadores="{{ marcadores|json_encode }}">
-          <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>
-          {{ f.plantilla('catalogo.whatsapp_creacion', 'Mensaje de WhatsApp de una Creación (también Por encargo)', c.whatsapp_creacion, errores, avisos, marcadores, vista_previa.whatsapp_creacion) }}
-          {{ f.plantilla('catalogo.whatsapp_sin_stock', 'Mensaje de WhatsApp de «Consultar si vuelve a haber» (Sin stock)', c.whatsapp_sin_stock, errores, avisos, marcadores, vista_previa.whatsapp_sin_stock) }}
-        </div>
+      {{ f.tarjeta_abre('catalogo', 'Catálogo', 'Textos del inicio del Catálogo, de cada Categoría, del detalle de cada Creación y de una búsqueda sin resultados.', con_errores['catalogo'] or avisos|length > 0) }}
+        <fieldset class="campo not-first:mt-3">
+          <legend class="text-[15px] text-tinta">Inicio del Catálogo</legend>
+          <div class="flex flex-col gap-3.5">
+            {{ f.texto('catalogo.antetitulo', 'Antetítulo', c.antetitulo, errores) }}
+            {{ f.texto('catalogo.intro', 'Intro', c.intro, errores, 'textarea') }}
+            {{ f.texto('catalogo.oportunidades', 'Texto debajo de Oportunidades', c.oportunidades, errores) }}
+          </div>
+        </fieldset>
+        {# Las intros se guardan en cada Categoría y Subcategoría, no en el documento: cada una tiene su página #}
+        {% set lugares = intros|reduce((todos, cat) => todos|merge([cat])|merge(cat.subcategorias), []) %}
+        {% set con_intro = lugares|filter(l => (l.intro ?? '')|trim)|length %}
+        <fieldset id="intros" class="campo not-first:mt-3">
+          <legend class="text-[15px] text-tinta">Intro de cada Categoría</legend>
+          <p class="campo-ayuda" data-intros-resumen>{{ con_intro }} de {{ lugares|length }} con intro. Va debajo del título de la página de la Categoría o Subcategoría; si está vacía, no se muestra nada. Cada intro se guarda aparte: guardá antes lo que hayas cambiado en esta página.</p>
+          <ul class="flex flex-col">
+            {% for categoria in intros %}
+              <li class="border-b border-linea last:border-b-0">
+                {{ f.intro(categoria) }}
+                {% if categoria.subcategorias %}
+                  <ul class="flex flex-col pb-1 pl-5">
+                    {% for sub in categoria.subcategorias %}<li>{{ f.intro(categoria, sub) }}</li>{% endfor %}
+                  </ul>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </fieldset>
+        <fieldset class="campo not-first:mt-3">
+          <legend class="text-[15px] text-tinta">Detalle de cada Creación</legend>
+          <div class="flex flex-col gap-3.5">
+            {{ f.texto('catalogo.ayuda_whatsapp', 'Ayuda debajo del botón de WhatsApp (también Por encargo)', c.ayuda_whatsapp, errores, 'textarea') }}
+            {{ f.texto('catalogo.ayuda_sin_stock', 'Ayuda debajo del botón de WhatsApp (Sin stock)', c.ayuda_sin_stock, errores, 'textarea', 3) }}
+            {{ f.texto('catalogo.entrega', 'Entrega', c.entrega, errores) }}
+            {{ f.texto('catalogo.artesanal', 'Nota al pie del detalle', c.artesanal, errores) }}
+            {{ f.texto('catalogo.fotos_con_ia', 'Aviso de fotos con IA (en las Creaciones que lo tienen prendido)', c.fotos_con_ia, errores, 'textarea', 3) }}
+            <div class="flex flex-col gap-4" data-ejemplo="{{ ejemplo|json_encode }}" data-marcadores="{{ marcadores|json_encode }}">
+              <p class="campo-ayuda">La vista previa usa una Creación de ejemplo: {{ ejemplo.nombre }} ({{ ejemplo.codigo }}).</p>
+              {{ f.plantilla('catalogo.whatsapp_creacion', 'Mensaje de WhatsApp de una Creación (también Por encargo)', c.whatsapp_creacion, errores, avisos, marcadores, vista_previa.whatsapp_creacion) }}
+              {{ f.plantilla('catalogo.whatsapp_sin_stock', 'Mensaje de WhatsApp de «Consultar si vuelve a haber» (Sin stock)', c.whatsapp_sin_stock, errores, avisos, marcadores, vista_previa.whatsapp_sin_stock) }}
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="campo not-first:mt-3">
+          <legend class="text-[15px] text-tinta">Búsqueda sin resultados</legend>
+          <div class="flex flex-col gap-3.5">
+            {{ f.texto('catalogo.sin_resultados_titulo', 'Título', c.sin_resultados_titulo, errores) }}
+            {{ f.texto('catalogo.sin_resultados_texto', 'Texto', c.sin_resultados_texto, errores, 'textarea', 3) }}
+          </div>
+        </fieldset>
+      {{ f.tarjeta_cierra() }}
+
+      {{ f.tarjeta_abre('pie', 'Pie de página', 'Sale abajo de todo, en todas las páginas del sitio.', con_errores['pie']) }}
+        {{ f.texto('pie.titulo', 'Título (al lado del logo)', d.pie.titulo, errores) }}
+        {{ f.texto('pie.lema', 'Lema (después del año y DICAS)', d.pie.lema, errores) }}
       {{ f.tarjeta_cierra() }}
     </form>
   </div>
@@ -306,15 +388,22 @@
   <script src="{{ base }}/assets/admin-contenido.js" defer></script>
 {% endblock %}
 
-{# Un día de la Feria como chip: fecha y horario #}
+{#
+  Un día de la Feria como chip: fecha y horario. Safari muestra la fecha y la hora de hoy en un campo vacío: la clase
+  vacio lo atenúa para que no parezca completo (admin-contenido.js la actualiza mientras se escribe)
+#}
 {% macro dia(ruta, dia, errores) %}
   <div class="chip-dia" data-fila>
-    <input type="date" name="{{ _self.nombre(ruta ~ '.fecha')|trim }}" value="{{ dia.fecha }}" aria-label="Fecha"{% if errores[ruta ~ '.fecha'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.fecha')|replace({'.': '-'}) }}-error"{% endif %}>
-    <input type="time" name="{{ _self.nombre(ruta ~ '.abre')|trim }}" value="{{ dia.abre }}" aria-label="Abre"{% if errores[ruta ~ '.abre'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.abre')|replace({'.': '-'}) }}-error"{% endif %}>
+    {{ _self.dato_de_dia(ruta ~ '.fecha', 'date', 'Fecha', dia.fecha, errores) }}
+    {{ _self.dato_de_dia(ruta ~ '.abre', 'time', 'Abre', dia.abre, errores) }}
     <span aria-hidden="true">a</span>
-    <input type="time" name="{{ _self.nombre(ruta ~ '.cierra')|trim }}" value="{{ dia.cierra }}" aria-label="Cierra"{% if errores[ruta ~ '.cierra'] ?? false %} aria-invalid="true" aria-describedby="{{ (ruta ~ '.cierra')|replace({'.': '-'}) }}-error"{% endif %}>
+    {{ _self.dato_de_dia(ruta ~ '.cierra', 'time', 'Cierra', dia.cierra, errores) }}
     <button type="button" data-quitar aria-label="Quitar día">{{ icono('x') }}</button>
   </div>
+{% endmacro %}
+
+{% macro dato_de_dia(ruta, tipo, etiqueta, valor, errores) %}
+  <input type="{{ tipo }}" name="{{ _self.nombre(ruta)|trim }}" value="{{ valor }}" aria-label="{{ etiqueta }}"{% if valor == '' %} class="vacio"{% endif %}{% if errores[ruta] ?? false %} aria-invalid="true" aria-describedby="{{ ruta|replace({'.': '-'}) }}-error"{% endif %}>
 {% endmacro %}
 
 {# Un extra de la Feria: se arrastra, elige su ícono y tiene título y texto #}
@@ -327,6 +416,43 @@
     {{ _self.quitar() }}
   </div>
   {{ _self.errores_de_fila(ruta, ['icono', 'titulo', 'texto'], errores) }}
+{% endmacro %}
+
+{# Una Pregunta frecuente: se arrastra y tiene la pregunta y, debajo, su respuesta, cada una con su error #}
+{% macro pregunta(ruta, pregunta, errores) %}
+  <div class="fila-lista flex-nowrap items-start" data-fila>
+    {{ _self.agarre() }}
+    <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+      {{ _self.texto(ruta ~ '.pregunta', 'Pregunta', pregunta.pregunta, errores) }}
+      {{ _self.texto(ruta ~ '.respuesta', 'Respuesta', pregunta.respuesta, errores, 'textarea', 4) }}
+    </div>
+    {{ _self.quitar() }}
+  </div>
+{% endmacro %}
+
+{#
+  Una tarjeta de Creaciones: se arrastra, elige su Categoría del Catálogo (de ahí salen el nombre y la imagen, que se ve
+  en miniatura) y tiene su texto. Cada opción lleva su imagen para que admin-contenido.js cambie la miniatura al elegirla.
+#}
+{% macro tarjeta_de_creaciones(ruta, tarjeta, categorias, errores) %}
+  {% set id = ruta|replace({'.': '-'}) ~ '-categoria' %}
+  {% set error = errores[ruta ~ '.categoria'] ?? null %}
+  {% set imagen = (categorias[tarjeta.categoria] ?? {}).imagen ?? null %}
+  <div class="fila-lista" data-fila>
+    {{ _self.agarre() }}
+    <span data-miniatura-categoria>
+      <img src="{{ imagen ? imagen_categoria(imagen) }}" alt="" class="miniatura-categoria"{% if not imagen %} hidden{% endif %}>
+      <span class="miniatura-categoria sin-imagen"{% if imagen %} hidden{% endif %}>Sin imagen <a href="{{ base }}/admin/categorias">Categorías</a></span>
+    </span>
+    <label class="sr-only" for="{{ id }}">Categoría</label>
+    <select id="{{ id }}" name="{{ _self.nombre(ruta ~ '.categoria')|trim }}"{% if error %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
+      <option value="">Elegí una Categoría</option>
+      {% for slug, categoria in categorias %}<option value="{{ slug }}" data-imagen="{{ categoria.imagen ? imagen_categoria(categoria.imagen) }}"{% if slug == tarjeta.categoria %} selected{% endif %}>{{ categoria.nombre }}</option>{% endfor %}
+    </select>
+    {{ _self.entrada(ruta ~ '.texto', 'Texto', tarjeta.texto, errores) }}
+    {{ _self.quitar() }}
+  </div>
+  {{ _self.errores_de_fila(ruta, ['categoria', 'texto'], errores) }}
 {% endmacro %}
 
 {# Para reordenar: se arrastra con el mouse; con el teclado, flechas arriba y abajo #}

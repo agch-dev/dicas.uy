@@ -23,7 +23,8 @@ final class Navegacion
 
     private ?int $total = null;
 
-    private ?bool $pendiente = null;
+    /** @var ?list<array> */
+    private ?array $pendientes = null;
 
     private ?RouteParserInterface $rutas = null;
 
@@ -31,9 +32,10 @@ final class Navegacion
 
     /**
      * @param Closure(): int $totalCreaciones
-     * @param Closure(): bool $importacionPendiente si hay una Importación empezada sin aplicar ni descartar
+     * @param Closure(): list<array> $importacionesPendientes las Importaciones empezadas sin aplicar ni descartar (una
+     *        por fuente como mucho), cada una como la resume VistaPrevia::aviso: también las muestra el aviso de Creaciones
      */
-    public function __construct(private Closure $totalCreaciones, private Closure $importacionPendiente)
+    public function __construct(private Closure $totalCreaciones, private Closure $importacionesPendientes)
     {
     }
 
@@ -49,7 +51,13 @@ final class Navegacion
 
     public function importacionPendiente(): bool
     {
-        return $this->pendiente ??= ($this->importacionPendiente)();
+        return $this->importacionesPendientes() !== [];
+    }
+
+    /** @return list<array> ver el constructor */
+    public function importacionesPendientes(): array
+    {
+        return $this->pendientes ??= ($this->importacionesPendientes)();
     }
 
     /**
@@ -74,6 +82,10 @@ final class Navegacion
 
     private function notaCreaciones(): string
     {
-        return $this->importacionPendiente() ? '1 pendiente' : (string) ($this->total ??= ($this->totalCreaciones)());
+        $pendientes = count($this->importacionesPendientes());
+
+        return $pendientes > 0
+            ? $pendientes . ($pendientes === 1 ? ' pendiente' : ' pendientes')
+            : (string) ($this->total ??= ($this->totalCreaciones)());
     }
 }

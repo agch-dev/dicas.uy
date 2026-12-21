@@ -7,11 +7,12 @@ namespace Tests\Landing;
 use App\Categorias;
 use App\Landing\CargaInicial;
 use App\Landing\Contenido;
+use App\Landing\SobreMisCreaciones;
 use App\Landing\TextosDelCatalogo;
 use App\Landing\TextosWeb;
 use Tests\BaseDeDatosTestCase;
 
-/** La carga inicial de la hoja «Textos web»: intros de Categorías y Subcategorías y los textos generales del Catálogo. */
+/** La carga inicial de la hoja «Textos web»: intros de Categorías y Subcategorías y los textos generales. */
 final class TextosWebTest extends BaseDeDatosTestCase
 {
     private string $dir;
@@ -43,7 +44,11 @@ final class TextosWebTest extends BaseDeDatosTestCase
         $this->assertStringStartsWith('En esta sección vas a encontrar', $this->introDeCategoria('Oportunidades'));
         // WEB-009 es una nota interna: Flores queda sin intro hasta que la escriba la artesana
         $this->assertNull($this->introDeCategoria('Flores'));
-        $this->assertTrue(TextosDelCatalogo::completos($this->contenido->textosDelCatalogo()));
+        $this->assertStringStartsWith('Una forma de crear', $this->contenido->sobre()['texto']);
+        $this->assertSame([[
+            'pregunta' => '¿Cómo compro una creación?',
+            'respuesta' => "Los precios son en pesos uruguayos.\nNo se realizan envíos al exterior del Uruguay.",
+        ]], $this->contenido->preguntas());
     }
 
     public function testElSeedCargaWeb012YWeb013AlReves(): void
@@ -119,62 +124,77 @@ final class TextosWebTest extends BaseDeDatosTestCase
         $this->assertNull($this->introDeSubcategoria('Flores', 'Papel'));
     }
 
-    public function testCompletaLosTextosGeneralesDelCatalogoSinPisarElRestoDelDocumento(): void
+    public function testCompletaLosTextosGeneralesSinPisarElRestoDelDocumento(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo']['sobre'] = '';
-        $documento['catalogo']['como_comprar'] = '';
-        $documento['catalogo']['entrega'] = 'Retiro en el taller.';
+        $documento['sobre'] = ['antetitulo' => 'del taller', 'titulo' => 'Mis piezas', 'texto' => ''];
+        $documento['preguntas'] = [];
         $this->contenido->guardar($documento, vacios: CargaInicial::VACIOS);
 
-        $informe = $this->cargar(['catalogo' => ['sobre' => 'Hecho a mano.', 'como_comprar' => 'Precios en pesos.']]);
+        $informe = $this->cargar(['generales' => ['sobre' => 'Hecho a mano.', 'como_comprar' => 'Precios en pesos.']]);
 
         $esperado = $documento;
-        $esperado['catalogo']['sobre'] = 'Hecho a mano.';
-        $esperado['catalogo']['como_comprar'] = 'Precios en pesos.';
-        $this->assertSame($esperado, $this->contenido->documento());
-        $this->assertSame(['Sobre nuestras creaciones', 'Cómo comprar'], $informe['cargados']);
+        $esperado['sobre']['texto'] = 'Hecho a mano.';
+        $esperado['preguntas'] = [['pregunta' => '¿Cómo compro una creación?', 'respuesta' => 'Precios en pesos.']];
+        // Lo guardado, sin los datos que el snapshot toma de las Categorías; y publicado
+        $this->assertSame($esperado, $this->contenido->deLaBase());
+        $this->assertSame('Hecho a mano.', $this->contenido->documento()['sobre']['texto']);
+        $this->assertSame(['Sobre mis creaciones', 'Cómo comprar'], $informe['cargados']);
     }
 
-    public function testUnDocumentoDeAntesDeLosTextosDelCatalogoQuedaConLosValoresPorDefectoYLosTextosGenerales(): void
+    public function testUnDocumentoDeAntesDeEsasSeccionesQuedaConLosValoresPorDefectoYLosTextosGenerales(): void
     {
-        // Staging: el contenido se cargó antes de que existiera la sección `catalogo`
+        // El contenido se cargó antes de que existieran `sobre`, `preguntas` y `catalogo`
         $viejo = DocumentoDePrueba::valido();
-        unset($viejo['catalogo']);
+        unset($viejo['sobre'], $viejo['preguntas'], $viejo['catalogo']);
         $this->db->prepare('INSERT INTO landing_contenido (id, documento) VALUES (1, ?)')->execute([json_encode($viejo)]);
 
-        $this->cargar(['catalogo' => ['sobre' => 'Hecho a mano.', 'como_comprar' => 'Precios en pesos.']]);
+        $this->cargar(['generales' => ['sobre' => 'Hecho a mano.', 'como_comprar' => 'Precios en pesos.']]);
 
-        $this->assertSame(
-            ['sobre' => 'Hecho a mano.', 'como_comprar' => 'Precios en pesos.'] + TextosDelCatalogo::POR_DEFECTO,
-            $this->contenido->documento()['catalogo'],
-        );
+        $documento = $this->contenido->documento();
+        $this->assertEquals(['texto' => 'Hecho a mano.'] + SobreMisCreaciones::POR_DEFECTO, $documento['sobre']);
+        $this->assertSame(['Precios en pesos.'], array_column($documento['preguntas'], 'respuesta'));
+        $this->assertSame(TextosDelCatalogo::POR_DEFECTO, $documento['catalogo']);
     }
 
-    public function testNoPisaLosTextosGeneralesEditadosEnElAdmin(): void
+    public function testNoPisaElTextoDeSobreMisCreacionesEditadoEnElAdmin(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo']['como_comprar'] = '';
-        $this->contenido->guardar($documento, vacios: ['catalogo.como_comprar']);
+        $documento['preguntas'] = [];
+        $this->contenido->guardar($documento);
 
-        $informe = $this->cargar(['catalogo' => ['sobre' => 'De la planilla.', 'como_comprar' => 'Precios en pesos.']]);
+        $informe = $this->cargar(['generales' => ['sobre' => 'De la planilla.', 'como_comprar' => 'Precios en pesos.']]);
 
-        $this->assertSame($documento['catalogo']['sobre'], $this->contenido->documento()['catalogo']['sobre']);
-        $this->assertSame('Precios en pesos.', $this->contenido->documento()['catalogo']['como_comprar']);
+        $this->assertSame($documento['sobre'], $this->contenido->sobre());
+        $this->assertSame(['Precios en pesos.'], array_column($this->contenido->preguntas(), 'respuesta'));
         $this->assertSame(['Cómo comprar'], $informe['cargados']);
-        $this->assertSame(['Sobre nuestras creaciones'], $informe['ya_tenian']);
+        $this->assertSame(['Sobre mis creaciones'], $informe['ya_tenian']);
+    }
+
+    public function testConAlgunaPreguntaFrecuenteCargadaNoAgregaComoComprar(): void
+    {
+        $documento = DocumentoDePrueba::valido();
+        $documento['sobre']['texto'] = '';
+        $documento['preguntas'] = [['pregunta' => '¿Hacen envíos?', 'respuesta' => 'A todo el país.']];
+        $this->contenido->guardar($documento, vacios: CargaInicial::VACIOS);
+
+        $informe = $this->cargar(['generales' => ['sobre' => 'De la planilla.', 'como_comprar' => 'Precios en pesos.']]);
+
+        $this->assertSame($documento['preguntas'], $this->contenido->preguntas());
+        $this->assertSame(['Sobre mis creaciones'], $informe['cargados']);
+        $this->assertSame(['Cómo comprar'], $informe['ya_tenian']);
     }
 
     public function testSinContenidoDeLaLandingCargaLasIntrosYDejaPendientesLosTextosGenerales(): void
     {
         $informe = $this->cargar([
-            'catalogo' => ['sobre' => 'Hecho a mano.', 'como_comprar' => 'Precios en pesos.'],
+            'generales' => ['sobre' => 'Hecho a mano.', 'como_comprar' => 'Precios en pesos.'],
             'intros' => [['categoria' => 'Mesa', 'subcategoria' => null, 'intro' => 'Para la mesa.']],
         ]);
 
         $this->assertSame('Para la mesa.', $this->introDeCategoria('Mesa'));
         $this->assertSame(['Mesa'], $informe['cargados']);
-        $this->assertSame(['Sobre nuestras creaciones', 'Cómo comprar'], $informe['sin_contenido']);
+        $this->assertSame(['Sobre mis creaciones', 'Cómo comprar'], $informe['sin_contenido']);
         $this->assertSame(0, (int) $this->db->query('SELECT COUNT(*) FROM landing_contenido')->fetchColumn());
     }
 
@@ -183,17 +203,18 @@ final class TextosWebTest extends BaseDeDatosTestCase
         return require dirname(__DIR__, 2) . '/app/seeds/textos_web.php';
     }
 
-    /** Como queda el documento después de cargar-contenido-landing.php: sin «Sobre nuestras creaciones» ni «Cómo comprar» */
+    /** Como queda el documento después de cargar-contenido-landing.php: sin el texto de «Sobre mis creaciones» ni preguntas */
     private function guardarContenidoDeLaCargaInicial(): void
     {
         $documento = DocumentoDePrueba::valido();
-        $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
+        $documento['sobre']['texto'] = '';
+        $documento['preguntas'] = [];
         $this->contenido->guardar($documento, vacios: CargaInicial::VACIOS);
     }
 
     private function cargar(array $textos): array
     {
-        return (new TextosWeb($this->db, $this->contenido))->cargar($textos + ['catalogo' => [], 'intros' => []]);
+        return (new TextosWeb($this->db, $this->contenido))->cargar($textos + ['generales' => [], 'intros' => []]);
     }
 
     /** @param array<string, string> $subcategorias intro por nombre de Subcategoría */

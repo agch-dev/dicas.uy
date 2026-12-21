@@ -29,7 +29,8 @@
       // Una clave que no choque con las de las filas existentes: el servidor respeta el orden, no la clave
       const html = lista.querySelector(':scope > template').innerHTML.replaceAll('__i__', `n${++nuevas}`);
       agregar.insertAdjacentHTML('beforebegin', html);
-      agregar.previousElementSibling.querySelector('input')?.focus();
+      const fila = agregar.previousElementSibling;
+      (fila.querySelector('select[name$="[categoria]"]') ?? fila.querySelector('input'))?.focus();
       actualizar(lista);
       return;
     }
@@ -93,11 +94,34 @@
       return;
     }
 
+    // Tarjeta de Creaciones: la miniatura es la imagen de la Categoría elegida, o «Sin imagen»
+    const categoria = e.target.closest('[data-fila] select[name$="[categoria]"]');
+    if (categoria) {
+      const imagen = categoria.selectedOptions[0]?.dataset.imagen ?? '';
+      const [img, sinImagen] = categoria.closest('[data-fila]').querySelector('[data-miniatura-categoria]').children;
+      img.src = imagen;
+      img.hidden = imagen === '';
+      sinImagen.hidden = imagen !== '';
+      return;
+    }
+
     // Imagen: la miniatura muestra la elegida antes de guardar
     const archivo = e.target.closest('.campo-imagen input[type="file"]');
     if (archivo?.files[0]) {
       archivo.closest('.campo-imagen').querySelector('.miniatura').innerHTML = `<img src="${URL.createObjectURL(archivo.files[0])}" alt="">`;
     }
+  });
+
+  // Un día de la Feria: un campo de fecha u hora vacío se atenúa (Safari muestra hoy aunque esté vacío)
+  ['input', 'change'].forEach((tipo) => form.addEventListener(tipo, (e) => {
+    const dato = e.target.closest('.chip-dia input');
+    if (dato) dato.classList.toggle('vacio', dato.value === '');
+  }));
+
+  // Modo: sin Feria, la tarjeta Feria avisa que no hace falta completarla
+  form.addEventListener('change', (e) => {
+    if (e.target.name !== 'modo') return;
+    document.querySelector('[data-solo-sin-feria]').hidden = e.target.value !== 'sin feria';
   });
 
   // Plantillas de WhatsApp: la vista previa con la Creación de ejemplo, de una pasada como TextosDelCatalogo::mensaje
@@ -125,4 +149,14 @@
   document.querySelectorAll('.tarjeta-plegable > summary').forEach((resumen) => resumen.addEventListener('click', () => {
     if (!resumen.parentElement.open) marcar(resumen.parentElement.id);
   }));
+
+  // Al llegar a algo de una tarjeta (#intros, como después de guardar una intro), la tarjeta se abre
+  const destino = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  const tarjeta = destino?.closest('.tarjeta-plegable');
+  if (tarjeta) {
+    tarjeta.open = true;
+    marcar(tarjeta.id);
+    // Después de la carga: el navegador ya saltó al #hash cuando la tarjeta estaba cerrada
+    window.addEventListener('load', () => destino.scrollIntoView(), { once: true });
+  }
 })();

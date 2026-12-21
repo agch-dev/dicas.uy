@@ -5,7 +5,7 @@
 /* Identidad visual de DICAS (la de css/landing.css de dicas.uy): cambiando estos tokens cambia todo el sitio */
 @theme {
   --color-dorado: #D6B36F;        /* menú, pie, recuadro "Dónde" */
-  --color-dorado-suave: #EFDDB4;  /* etiqueta de la portada, franja de aviso */
+  --color-dorado-suave: #EFDDB4;  /* etiqueta de la portada, aviso de la Feria */
   --color-crema: #FBF6EC;         /* fondo general y paneles */
   --color-papel: #F4EADA;         /* recuadro de horarios, círculos de íconos */
   --color-tinta: #2F261D;         /* texto principal */
@@ -127,7 +127,7 @@
     }
   }
 
-  /* Flecha en un círculo de las tarjetas del Catálogo */
+  /* Flecha en un círculo de las Categorías y Subcategorías del Catálogo */
   .boton-flecha {
     align-items: center;
     justify-content: center;
@@ -245,11 +245,13 @@
     background:
       linear-gradient(var(--velo-dorado), var(--velo-dorado)),
       var(--arpillera);
+    /* Anclada arriba: al abrir una Pregunta frecuente la sección crece hacia abajo sin mover la trama */
+    background-position: center top;
   }
 }
 
 @layer components {
-  /* Fila de chips que se desliza de costado cuando no entra (sin barra de scroll) */
+  /* Fila que se desliza de costado cuando no entra (sin barra de scroll) */
   .deslizable {
     overflow-x: auto;
     scrollbar-width: none;
@@ -573,6 +575,7 @@
 
     &.exito { background: var(--color-exito-fondo); color: var(--color-exito); }
     &.error { background: var(--color-error-fondo); color: var(--color-error); }
+    &.aviso { background: var(--color-aviso-fondo); color: var(--color-aviso); }
   }
 
   /* Ítem de la navegación: sidebar y panel del celular */
@@ -871,6 +874,12 @@
       &[aria-invalid] {
         color: var(--color-acento);
         text-decoration: underline wavy;
+      }
+
+      /* Vacío: Safari igual muestra la fecha o la hora de hoy, que no tiene que parecer cargada */
+      &.vacio {
+        opacity: 0.4;
+        text-decoration: none;
       }
     }
 
@@ -1256,6 +1265,12 @@
     z-index: 2;
     background: var(--color-admin-gris);
     box-shadow: 0 6px 16px color-mix(in srgb, var(--color-espresso) 15%, transparent);
+  }
+
+  /* Mientras se arrastra, el puntero es de la lista (admin-ordenable.js) */
+  :has(> [data-fila].arrastrando) {
+    cursor: grabbing;
+    user-select: none;
   }
 
   /* Edición: tira de la imagen (celular) */
@@ -1709,5 +1724,1366 @@
     &:has(input:focus-visible) {
       outline: 2px solid var(--color-acento);
     }
+  }
+}
+
+/* Admin – Importación (admin/importacion/*.twig) y su aviso en Creaciones. Valores de los frames «Admin – Importación
+   (vista previa)», «Admin – Creaciones», «Admin Mobile – Creaciones» y «Admin Mobile – Creaciones (⋯)» */
+@layer components {
+  .pill.suave { background: var(--color-neutro-fondo); color: var(--color-tinta-suave); }
+
+  /* Pendiente / Anteriores: control segmentado de links */
+  .opciones {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 8px;
+    background: #EDE8E1;
+  }
+
+  .opcion {
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    &[aria-current="page"] {
+      background: var(--color-blanco);
+      font-weight: 600;
+      color: var(--color-tinta);
+    }
+  }
+
+  /* Planilla / Fotos (Takeout) */
+  .fuentes {
+    display: flex;
+    gap: 6px;
+  }
+
+  .fuente {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+
+    &[aria-current="page"] {
+      background: var(--color-blanco);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+      font-weight: 600;
+      color: var(--color-tinta);
+    }
+  }
+
+  .fuente-pendiente {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-dorado);
+  }
+
+  /* Casilla: tinta con el tilde blanco cuando está marcada */
+  .casilla {
+    flex: none;
+    display: grid;
+    place-content: center;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: 1.5px solid color-mix(in srgb, var(--color-tinta) 35%, transparent);
+    border-radius: 4px;
+    background: var(--color-blanco);
+    appearance: none;
+    cursor: pointer;
+
+    &::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      background: var(--color-blanco);
+      clip-path: polygon(14% 44%, 0 59%, 40% 100%, 100% 22%, 85% 8%, 39% 70%);
+      transform: scale(0);
+    }
+
+    &:checked,
+    &:indeterminate {
+      border-color: var(--color-tinta);
+      background: var(--color-tinta);
+    }
+
+    &:checked::before {
+      transform: scale(1);
+    }
+
+    &:indeterminate::before {
+      height: 2px;
+      clip-path: none;
+      transform: scale(1);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-acento);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.4;
+    }
+  }
+
+  .casilla-vacia {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .barra-seleccion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    font-size: 13px;
+  }
+
+  .boton-masivo {
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--color-blanco);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+    font-size: 13px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-admin-gris);
+    }
+  }
+
+  .lista-importacion {
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
+    border-radius: 10px;
+    background: var(--color-blanco);
+  }
+
+  .grupo-importacion {
+    padding: 10px 20px;
+    background: var(--color-admin-gris);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--color-tinta-suave);
+
+    & + ul,
+    &:not(:first-child) {
+      border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+    }
+  }
+
+  .fila-importacion {
+    border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+  }
+
+  .fila-importacion-cabeza {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 20px;
+
+    @variant max-lg {
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      padding: 12px 16px;
+    }
+  }
+
+  .fila-codigo {
+    flex: none;
+    width: 80px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+  }
+
+  .fila-nombre {
+    flex: none;
+    width: 260px;
+    font-size: 14px;
+    font-weight: 600;
+
+    @variant max-lg {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
+  }
+
+  .fila-pill {
+    flex: none;
+  }
+
+  .fila-detalle {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    @variant max-lg {
+      flex-basis: 100%;
+      padding-left: 30px;
+    }
+  }
+
+  .fila-aviso {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-aviso);
+  }
+
+  /* Discrepancia: borde acento y la elección «Mantener lo actual» / «Tomar la planilla» */
+  .fila-discrepancia {
+    border-top: 1px solid var(--color-acento);
+    border-left: 3px solid var(--color-acento);
+    background: #FDF8F6;
+  }
+
+  .eleccion {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 6px;
+    background: var(--color-papel);
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+
+    span {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    input:checked + span {
+      background: var(--color-blanco);
+      font-weight: 600;
+    }
+
+    input:focus-visible + span {
+      outline: 2px solid var(--color-acento);
+    }
+
+    @variant max-lg {
+      margin-left: 30px;
+    }
+  }
+
+  /* Campo | último importado | actual | en la fuente. Lo que va a quedar, en verde */
+  .tabla-discrepancia-contenedor {
+    overflow-x: auto;
+    padding: 0 20px 14px 66px;
+
+    @variant max-lg {
+      padding: 0 16px 12px;
+    }
+  }
+
+  .tabla-discrepancia {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+
+    th {
+      padding: 6px 12px 6px 0;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--color-tinta-suave);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 8px 12px 8px 0;
+      border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+      vertical-align: top;
+      color: var(--color-tinta-suave);
+    }
+
+    th:first-child,
+    .valor-campo {
+      width: 130px;
+    }
+
+    .valor-campo {
+      font-weight: 600;
+      color: var(--color-tinta);
+    }
+
+    .valor-fuente {
+      color: var(--color-tinta);
+    }
+
+    /* El precio y las medidas conservan sus renglones */
+    .valor-importado,
+    .valor-actual,
+    .valor-fuente {
+      white-space: pre-line;
+    }
+
+    .valor-origen {
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .valor-origen::before {
+      content: "(";
+    }
+
+    .valor-origen::after {
+      content: ")";
+    }
+
+    .se-queda {
+      display: none;
+      margin-left: 8px;
+      white-space: nowrap;
+    }
+  }
+
+  .fila-discrepancia:has(input[value="mantener"]:checked) .en-conflicto .valor-actual,
+  .fila-discrepancia:has(input[value="fuente"]:checked) .en-conflicto .valor-fuente,
+  .se-sobrescribe .valor-fuente {
+    font-weight: 600;
+    color: var(--color-exito);
+
+    .se-queda {
+      display: inline;
+    }
+  }
+
+  .miniatura-medio {
+    position: relative;
+    flex: none;
+
+    img {
+      width: 48px;
+      height: 48px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: var(--color-neutro-fondo);
+    }
+
+    .icono {
+      position: absolute;
+      inset: 0;
+      width: 18px;
+      height: 18px;
+      margin: auto;
+      color: var(--color-blanco);
+      filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.5));
+    }
+  }
+
+  .fila-medios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 20px 12px 66px;
+
+    @variant max-lg {
+      padding: 0 16px 12px 46px;
+    }
+  }
+
+  /* Aviso de Importación pendiente arriba de Creaciones */
+  .aviso-pendiente {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid #C9A24A66;
+    border-radius: 10px;
+    background: #FBF3E2;
+
+    > .icono {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      color: #8A6A1F;
+    }
+
+    @variant max-lg {
+      gap: 10px;
+      padding: 10px 12px;
+
+      > .icono {
+        width: 18px;
+        height: 18px;
+      }
+    }
+  }
+
+  .aviso-pendiente-texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    @variant max-lg {
+      gap: 1px;
+    }
+  }
+
+  .aviso-pendiente-titulo {
+    font-size: 14px;
+    font-weight: 600;
+
+    @variant max-lg {
+      font-size: 13px;
+    }
+  }
+
+  .aviso-pendiente-detalle {
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    @variant max-lg {
+      font-size: 12px;
+    }
+  }
+
+  .aviso-pendiente-descartar {
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-tinta);
+      text-decoration: underline;
+    }
+  }
+
+  .aviso-pendiente-continuar {
+    flex: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-acento);
+  }
+
+  .aviso-pendiente .boton-primario {
+    gap: 6px;
+    padding: 8px 14px;
+
+    .icono {
+      width: 14px;
+      height: 14px;
+      color: var(--color-blanco);
+    }
+  }
+
+  /* Hoja del «⋯» en el celular (popover), abajo */
+  .hoja {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 10px 16px 28px;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    background: var(--color-blanco);
+
+    &:popover-open {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    &::backdrop {
+      background: #1E171180;
+    }
+  }
+
+  .hoja-agarre {
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-tinta) 15%, transparent);
+  }
+
+  .hoja-opcion {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 4px;
+
+    > .icono:first-child {
+      width: 20px;
+      height: 20px;
+    }
+
+    > .icono:last-child {
+      width: 16px;
+      height: 16px;
+      color: color-mix(in srgb, var(--color-tinta-suave) 50%, transparent);
+    }
+  }
+
+  .hoja-opcion-texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .hoja-opcion-titulo {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .hoja-opcion-detalle {
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+  }
+}
+
+/* Admin – Creaciones (admin/creaciones.twig, admin/creacion.twig, admin/creacion-historial.twig y admin/creacion/*.twig).
+   Valores de los frames «Admin – Creaciones», «Admin – Creación (Datos)», «Admin – Creación (Historial)»,
+   «Admin Mobile – Creaciones» y «Admin Mobile – Editar Creación» */
+@layer components {
+  /* Búsqueda, chips y selectores, arriba del listado */
+  .filtros-creaciones {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    @variant lg {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+  }
+
+  .busqueda {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--color-blanco);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+
+    &:focus-within {
+      outline: 2px solid var(--color-acento);
+      outline-offset: -1px;
+    }
+
+    .icono {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      color: var(--color-tinta-suave);
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      font-size: 14px;
+      color: var(--color-tinta);
+      outline: none;
+
+      &::placeholder {
+        color: color-mix(in srgb, var(--color-tinta-suave) 60%, transparent);
+      }
+    }
+
+    @variant lg {
+      width: 340px;
+      padding: 9px 12px;
+    }
+  }
+
+  .chips {
+    display: flex;
+    gap: 6px;
+
+    @variant lg {
+      gap: 12px;
+    }
+  }
+
+  .selector {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    select {
+      appearance: none;
+      padding: 8px 32px 8px 12px;
+      border-radius: 8px;
+      background: var(--color-blanco);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 15%, transparent);
+      font-size: 13px;
+      color: var(--color-tinta);
+      cursor: pointer;
+    }
+
+    .icono {
+      position: absolute;
+      right: 12px;
+      width: 14px;
+      height: 14px;
+      color: var(--color-tinta-suave);
+      pointer-events: none;
+    }
+
+    @variant max-lg {
+      flex: 1;
+
+      select {
+        width: 100%;
+        font-size: 12px;
+      }
+    }
+  }
+
+  /* Tabla de computadora: toda la fila lleva a la Creación (el link del nombre la cubre) */
+  .tabla-creaciones {
+    tr {
+      position: relative;
+    }
+
+    tbody tr:hover {
+      background: var(--color-admin-gris);
+    }
+
+    td:nth-child(3) {
+      font-size: 14px;
+      font-weight: 600;
+    }
+  }
+
+  .fila-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .destacada .icono {
+    width: 14px;
+    height: 14px;
+    color: var(--color-dorado);
+  }
+
+  .fotos {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+
+    &.sin-fotos {
+      color: var(--color-acento);
+    }
+  }
+
+  /* La Portada en chico, 3:4 */
+  .miniatura-creacion {
+    display: block;
+    flex: none;
+    width: 42px;
+    height: 56px;
+    border-radius: 6px;
+    object-fit: cover;
+
+    @variant max-lg {
+      border-radius: 5px;
+    }
+  }
+
+  /* Lista del celular, de borde a borde. Deja lugar abajo para el botón flotante */
+  .lista-creaciones {
+    margin: 0 -16px;
+    padding-bottom: 72px;
+    background: var(--color-blanco);
+  }
+
+  .fila-creacion {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+  }
+
+  .fila-creacion-nombre {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .iconos-estado {
+    display: flex;
+    gap: 6px;
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  .fila-creacion-flecha .icono {
+    width: 16px;
+    height: 16px;
+    color: color-mix(in srgb, var(--color-tinta-suave) 50%, transparent);
+  }
+
+  .boton-flotante {
+    position: fixed;
+    right: 14px;
+    bottom: 32px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-radius: 999px;
+    background: var(--color-acento);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--color-espresso) 25%, transparent);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-blanco);
+
+    .icono {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  /* Una Creación: cabecera propia (con la Portada y las pestañas) y el formulario en dos columnas */
+  .cabecera-creacion {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+
+    @variant max-lg {
+      gap: 12px;
+      margin: -14px -16px 0;
+      padding: 16px 16px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
+
+      .pestanas {
+        gap: 20px;
+        border-bottom: 0;
+      }
+
+      .pestana {
+        padding-bottom: 8px;
+      }
+    }
+  }
+
+  /* En lugar de «Ver en el sitio», para una Oculta */
+  .no-se-ve {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  .portada-creacion {
+    flex: none;
+    width: 48px;
+    height: 64px;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+
+  .form-creacion {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    @variant lg {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 24px;
+    }
+
+    @variant max-lg {
+      .campo > :is(input, textarea) {
+        padding: 10px 12px;
+        font-size: 15px;
+      }
+
+      .segmentado span {
+        padding-block: 8px;
+      }
+    }
+  }
+
+  /* «Destacada en …» y «Hay fotos hechas con IA» con su interruptor: el checkbox está oculto y el label lo dibuja */
+  .campo-interruptor {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    cursor: pointer;
+
+    > .icono {
+      width: 18px;
+      height: 18px;
+      color: var(--color-dorado);
+    }
+  }
+
+  .campo-interruptor .interruptor {
+    width: 40px;
+    height: 24px;
+    padding: 3px;
+
+    &::after {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .campo-interruptor:has(input:checked) .interruptor {
+    background: var(--color-tinta);
+
+    &::after {
+      translate: 16px;
+    }
+  }
+
+  .campo-interruptor:has(input:focus-visible) .interruptor {
+    outline: 2px solid var(--color-acento);
+    outline-offset: 2px;
+  }
+
+  .tarjeta-clasificacion {
+    @variant max-lg {
+      gap: 6px;
+      padding: 0;
+      border: 0;
+
+      .tarjeta-titulo {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--color-tinta-suave);
+      }
+    }
+  }
+
+  .lista-clasificacion {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .fila-clasificacion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--color-admin-gris);
+    font-size: 13px;
+
+    /* La manija se agarra de todo el alto de la fila, no solo del ícono */
+    .agarre {
+      align-self: stretch;
+      margin: -8px -10px;
+      padding: 8px 10px;
+      touch-action: none;
+    }
+
+    @variant max-lg {
+      padding: 10px;
+      font-size: 14px;
+
+      .agarre {
+        margin: -10px;
+        padding: 10px;
+      }
+    }
+  }
+
+  /* «+ Agregar Clasificación»: un select que se ve como link */
+  .agregar-clasificacion select {
+    appearance: none;
+    width: fit-content;
+    max-width: 100%;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-acento);
+    cursor: pointer;
+
+    option {
+      font-weight: 400;
+      color: var(--color-tinta);
+    }
+  }
+
+  /*
+    Fotos y Reels de una Creación (admin/creacion/medios.twig): casillas 3:4 con la miniatura, su número, el tacho y la etiqueta
+    de la Portada o del Reel, y al final la casilla para subir. Frames «Admin – Creación (Datos)» (108 × 144, en fila)
+    y «Admin Mobile – Fotos de una Creación» (grilla de 3 columnas).
+  */
+  .tarjeta-medios {
+    @variant max-lg {
+      gap: 8px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+
+      .tarjeta-titulo {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--color-tinta-suave);
+      }
+    }
+  }
+
+  .link-medios {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-acento);
+  }
+
+  .grilla-medios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .medio,
+  .subir-medio {
+    position: relative;
+    width: 108px;
+    aspect-ratio: 3 / 4;
+    border-radius: 8px;
+  }
+
+  .medio {
+    overflow: hidden;
+    background: var(--color-neutro-fondo);
+    -webkit-touch-callout: none;
+    user-select: none;
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* La primera foto: el borde de la Portada, por encima de la miniatura */
+    &:has(.etiqueta-medio.portada:not([hidden]))::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border: 2px solid var(--color-acento);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    &.arrastrando {
+      z-index: 2;
+      opacity: 0.7;
+    }
+
+    &.subiendo::after {
+      content: "Subiendo…";
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      color: var(--color-tinta-suave);
+    }
+  }
+
+  /* La miniatura entera es la manija: se arrastra de cualquier lado */
+  .medio-mover {
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-acento);
+      outline-offset: -4px;
+      border-radius: 8px;
+    }
+  }
+
+  .medio-numero,
+  .etiqueta-medio {
+    position: absolute;
+    left: 6px;
+    background: color-mix(in srgb, var(--color-espresso) 70%, transparent);
+    font-weight: 700;
+    color: var(--color-blanco);
+    pointer-events: none;
+  }
+
+  .medio-numero {
+    top: 6px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 11px;
+  }
+
+  .medio-borrar {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-blanco) 90%, transparent);
+    color: var(--color-acento);
+    cursor: pointer;
+
+    .icono {
+      width: 13px;
+      height: 13px;
+    }
+  }
+
+  .etiqueta-medio {
+    bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    font-size: 10px;
+
+    &.portada {
+      background: var(--color-acento);
+    }
+
+    &[hidden] {
+      display: none;
+    }
+
+    .icono {
+      width: 10px;
+      height: 10px;
+    }
+  }
+
+  .subir-medio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px dashed color-mix(in srgb, var(--color-tinta) 25%, transparent);
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+    cursor: pointer;
+
+    .icono {
+      width: 20px;
+      height: 20px;
+    }
+
+    &:hover,
+    &:focus-within {
+      border-color: var(--color-acento);
+      color: var(--color-acento);
+    }
+  }
+
+  /* Pantalla del celular: grilla de 3 columnas que ocupa el ancho */
+  .pantalla-medios {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 560px;
+
+    .grilla-medios {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    :is(.medio, .subir-medio) {
+      width: auto;
+    }
+
+    .subir-medio .icono {
+      width: 22px;
+      height: 22px;
+    }
+  }
+
+  .nota-medios {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--color-admin-gris);
+    font-size: 12px;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      flex: none;
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  /* Edición en el celular: la tira con las miniaturas, que se desplaza a lo ancho */
+  .tira-medios {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    img {
+      flex: none;
+      width: 72px;
+      height: 96px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: var(--color-neutro-fondo);
+
+      &.portada {
+        outline: 2px solid var(--color-acento);
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  /* Pestaña Historial de una Creación (frame «Admin – Creación (Historial)»): línea de tiempo de Cambios */
+  .historial {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 760px;
+    padding-block: 8px;
+  }
+
+  .historial-nota {
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+  }
+
+  .cambio {
+    display: flex;
+    gap: 14px;
+  }
+
+  /* El punto con el ícono del origen y, debajo, la línea hasta el Cambio anterior (el último no la lleva) */
+  .cambio-punto {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 28px;
+
+    .pill {
+      display: flex;
+      padding: 7px;
+    }
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+
+    &::after {
+      content: "";
+      flex: 1;
+      width: 2px;
+      background: color-mix(in srgb, var(--color-tinta) 10%, transparent);
+    }
+  }
+
+  .cambio:last-child .cambio-punto::after {
+    display: none;
+  }
+
+  .cambio-contenido {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 0 24px;
+  }
+
+  .cambio-cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .cambio-fecha {
+    font-size: 13px;
+    color: var(--color-tinta-suave);
+  }
+
+  .link-importacion {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--color-acento);
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    @variant max-lg {
+      flex-basis: 100%;
+      margin-left: 0;
+    }
+  }
+
+  /* Una fila por valor: campo | anterior tachado → nuevo. En el celular, el campo arriba y los valores debajo */
+  .cambio-valores {
+    padding: 4px 12px;
+    border-radius: 6px;
+    background: var(--color-admin-gris);
+    font-size: 13px;
+  }
+
+  .cambio-valor {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr) 14px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding-block: 8px;
+
+    & + & {
+      border-top: 1px solid color-mix(in srgb, var(--color-tinta) 7%, transparent);
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    @variant max-lg {
+      grid-template-columns: 14px minmax(0, 1fr);
+      gap: 4px 8px;
+
+      dt,
+      .valor-anterior {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  .valor-anterior {
+    color: var(--color-tinta-suave);
+
+    .valor-medios {
+      opacity: 0.55;
+    }
+  }
+
+  /* Las medidas y las descripciones conservan sus renglones */
+  .valor-texto {
+    white-space: pre-line;
+  }
+
+  .valor-nuevo {
+    ins {
+      text-decoration: none;
+    }
+  }
+
+  .valor-flecha {
+    display: flex;
+    color: var(--color-tinta-suave);
+
+    .icono {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  .valor-lista {
+    padding-left: 1.4em;
+    list-style: decimal;
+  }
+
+  .valor-medios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .miniatura-medio img,
+    .sin-archivo {
+      width: 40px;
+      height: 40px;
+    }
+
+    .sin-archivo {
+      display: flex;
+      border-radius: 6px;
+      background: var(--color-neutro-fondo);
+
+      .icono {
+        color: var(--color-tinta-suave);
+        filter: none;
+      }
+    }
+  }
+}
+
+/* En el celular la pantalla de una Creación es blanca, sin tarjetas. Fuera de las capas: le gana a bg-admin-fondo del body */
+@media (width < 62rem) {
+  body:has(.cabecera-creacion) {
+    background: var(--color-blanco);
   }
 }

@@ -26,7 +26,11 @@ final class Planilla
         'precio' => ['precio (uyu)', 'precio'],
         'disponibilidad' => ['disponibilidad'],
         'estado' => ['estado en el catálogo'],
+        'fotos_con_ia' => ['fotos con ia'],
     ];
+
+    /** Las que pueden faltar en la hoja: sin la columna, la planilla no trae ese valor y la Importación no lo toca. */
+    private const OPCIONALES = ['fotos_con_ia'];
 
     /** Columnas de Clasificación. La planilla va a pasar de Sección/Subsección a Categoría/Subcategoría. */
     private const COLUMNAS_CLASIFICACION = [
@@ -42,7 +46,12 @@ final class Planilla
         'disponible' => 'disponible', 'por encargo' => 'por_encargo', 'no disponible' => 'sin_stock',
     ];
 
-    private const PRINCIPAL = ['si', 'sí'];
+    private const SI = ['si', 'sí'];
+
+    /** Una celda vacía es que no. */
+    private const FOTOS_CON_IA = ['si' => true, 'sí' => true, 'no' => false, '' => false];
+
+    private const MIME = 'application/vnd.oasis.opendocument.spreadsheet';
 
     /**
      * @param list<array{nombre: string, slug: string, subcategorias: list<array{nombre: string, slug: string}>}> $estructura
@@ -96,6 +105,13 @@ final class Planilla
             if ($disponibilidad === null) {
                 $errores[] = "No se reconoce la Disponibilidad «{$fila['disponibilidad']}» (Disponible, Por encargo o No Disponible).";
             }
+            $conIa = [];
+            if (array_key_exists('fotos_con_ia', $fila)) {
+                $conIa = ['fotos_con_ia' => self::FOTOS_CON_IA[self::clave($fila['fotos_con_ia'])] ?? null];
+                if ($conIa['fotos_con_ia'] === null) {
+                    $errores[] = "No se reconoce Fotos con IA «{$fila['fotos_con_ia']}» (si o no).";
+                }
+            }
             [$lugares, $erroresClasificacion, $avisos] = $this->clasificacion($filasPorCodigo[$codigo] ?? []);
             array_push($errores, ...$erroresClasificacion);
 
@@ -115,6 +131,7 @@ final class Planilla
                 'precio' => $fila['precio'],
                 'estado' => $estado,
                 'disponibilidad' => $disponibilidad,
+                ...$conIa,
                 'clasificacion' => $lugares,
             ];
         }
@@ -157,6 +174,10 @@ final class Planilla
                 throw new DomainException('El archivo no es una planilla .ods.');
             }
             try {
+                // Todo documento OpenDocument dice su tipo en la entrada `mimetype` (un .xlsx también es un zip)
+                if ($zip->getFromName('mimetype') !== self::MIME) {
+                    throw new DomainException('El archivo no es una planilla .ods.');
+                }
                 $contenido = $zip->getFromName('content.xml');
                 if ($contenido === false) {
                     throw new DomainException('El archivo no es una planilla .ods.');
@@ -183,7 +204,8 @@ final class Planilla
     /**
      * Las filas de datos de una hoja (sin las vacías), con las columnas pedidas como texto sin los espacios
      * de los bordes, o null si están vacías, y el Código en mayúsculas. Las fórmulas dan su valor.
-     * Las filas sin Código no son de ninguna Creación y se ignoran.
+     * Las filas sin Código no son de ninguna Creación y se ignoran. Una columna de OPCIONALES que no está no
+     * aparece en las filas.
      *
      * @param array<string, list<string>> $columnas
      * @return list<array<string, ?string>>
@@ -198,8 +220,12 @@ final class Planilla
 
         $indices = [];
         foreach ($columnas as $clave => $posibles) {
-            $indices[$clave] = array_find_key($titulos, fn ($titulo) => in_array($titulo, $posibles, true))
-                ?? throw new DomainException('Falta la columna «' . mb_ucfirst($posibles[0]) . "» en la hoja {$nombre}.");
+            $indice = array_find_key($titulos, fn ($titulo) => in_array($titulo, $posibles, true));
+            if ($indice !== null) {
+                $indices[$clave] = $indice;
+            } elseif (!in_array($clave, self::OPCIONALES, true)) {
+                throw new DomainException('Falta la columna «' . mb_ucfirst($posibles[0]) . "» en la hoja {$nombre}.");
+            }
         }
 
         $filas = [];
@@ -234,7 +260,7 @@ final class Planilla
 
         $principales = array_keys(array_filter(
             $filas,
-            fn ($fila) => in_array(self::clave($fila['principal']), self::PRINCIPAL, true),
+            fn ($fila) => in_array(self::clave($fila['principal']), self::SI, true),
         ));
         if ($principales !== []) {
             array_unshift($filas, ...array_splice($filas, $principales[0], 1));

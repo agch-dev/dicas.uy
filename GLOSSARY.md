@@ -20,6 +20,10 @@ _Avoid_: Sección
 A group inside a Categoría (e.g. Accesorios → Bolsos y carteras).
 _Avoid_: Subsección
 
+**Intro**:
+The optional text under the title of a Categoría's or Subcategoría's page in the Catálogo. Most are empty, and an empty one shows nothing. Each Categoría and Subcategoría has its own; the Catálogo's start page has another, in the site content.
+_Avoid_: descripción, texto introductorio
+
 **Clasificación**:
 The ordered list of places a Creación appears in, each a Categoría with an optional Subcategoría. The first one is its Clasificación principal; the order expresses relevance.
 
@@ -46,6 +50,10 @@ The photo that represents a Creación in listings: its lowest-numbered photo. A 
 **Reel**:
 A short video of a Creación, shown in its detail after its photos.
 _Avoid_: video
+
+**Fotos con IA**:
+Whether some photos of a Creación were made with AI, typically a person posing with it; photos of the Creación by itself are never retouched. When set, the detail shows a notice below the photos. Off by default.
+_Avoid_: disclaimer, fotos procesadas, AI
 
 **Catálogo**:
 The section of the site where visitors browse Creaciones by Categoría and see each one's detail. Not a shop: there is no cart or online payment; enquiries go to WhatsApp.
@@ -79,3 +87,7 @@ Another artisan who sells alongside DICAS at a specific Feria. Belongs to that F
 
 **Sorteo**:
 A raffle among people who attend a Feria.
+
+**Pregunta frecuente**:
+A question with its answer, shown on the Landing. The maker writes as many as needed and chooses their order.
+_Avoid_: FAQ, Cómo comprar

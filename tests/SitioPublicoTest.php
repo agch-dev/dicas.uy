@@ -124,6 +124,37 @@ final class SitioPublicoTest extends BaseDeDatosTestCase
         );
     }
 
+    public function testSinContenidoLaLandingAvisaQueElSitioEstaEnPreparacion(): void
+    {
+        $this->sinContenido();
+
+        [$status, $html] = $this->get('/');
+
+        $this->assertSame(503, $status);
+        $this->assertStringContainsString('<body class="sitio ', $html);
+        $this->assertStringContainsString('Sitio en preparación', $html);
+        $this->assertStringContainsString('<a href="/catalogo"', $html);
+        $this->assertStringContainsString('<title>DICAS · Creaciones artesanales hechas a mano en Montevideo</title>', $html);
+        $this->assertStringContainsString('Accesorios, flores y más.</strong>', $html);
+        $this->assertStringContainsString(' DICAS · Creaciones artesanales con identidad propia</p>', $html);
+    }
+
+    public function testSinContenidoElCalendarioDeLaFeriaNoExiste(): void
+    {
+        $this->sinContenido();
+
+        [$status] = $this->get('/feria.ics');
+
+        $this->assertSame(404, $status);
+    }
+
+    /** La base recién creada: ni fila en landing_contenido ni snapshot */
+    private function sinContenido(): void
+    {
+        $this->db->exec('DELETE FROM landing_contenido');
+        unlink("{$this->dir}/var/landing.php");
+    }
+
     /** @return array{int, string} */
     private function get(string $path): array
     {

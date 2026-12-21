@@ -1,0 +1,12 @@
+{#
+  Arriba de las pantallas de la Importación: «← Creaciones» (en computadora; en el celular lo hace la barra)
+  y el control «Pendiente / Anteriores N». Recibe `activa` ('Pendiente' o 'Anteriores') y `anteriores` (cuántas).
+#}
+<div class="flex items-center gap-4">
+  <a href="{{ base }}/admin/creaciones" class="hidden w-fit items-center gap-1.5 text-[13px] text-tinta-suave hover:text-tinta lg:flex">{{ icono('arrow-left') }}Creaciones</a>
+  <span class="flex-1"></span>
+  <nav class="opciones" aria-label="Importaciones">
+    <a href="{{ base }}/admin/creaciones/importacion" class="opcion"{% if activa == 'Pendiente' %} aria-current="page"{% endif %}>Pendiente</a>
+    <a href="{{ base }}/admin/creaciones/importacion/anteriores" class="opcion"{% if activa == 'Anteriores' %} aria-current="page"{% endif %}>Anteriores {{ anteriores }}</a>
+  </nav>
+</div>

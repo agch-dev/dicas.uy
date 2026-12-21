@@ -1,0 +1,36 @@
+{#
+  La intro de una Categoría o Subcategoría (IntrosController), elegida en «Contenido del sitio» → Catálogo.
+  Recibe `lugar` (Categorias::lugar): `categoria`, `subcategoria` (null si es la de la Categoría) e `intro`.
+#}
+{% extends 'layouts/admin.twig' %}
+{% import 'admin/componentes.twig' as ui %}
+
+{% set categoria = lugar.categoria %}
+{% set sub = lugar.subcategoria %}
+{% set titulo = 'Intro de ' ~ (sub ?? categoria).nombre %}
+{% set volver = { href: base ~ '/admin/contenido#intros', texto: 'Contenido del sitio' } %}
+{% set accion = { texto: 'Guardar', form: 'intro' } %}
+{% set link = '/catalogo/' ~ categoria.slug ~ (sub ? '/' ~ sub.slug : '') %}
+{% set accion_url = base ~ '/admin/contenido/intros/' ~ categoria.id ~ (sub ? '/' ~ sub.id : '') %}
+
+{% block encabezado_extra %}
+  <p class="text-[13px] text-tinta-suave">{{ sub ? 'Subcategoría de ' ~ categoria.nombre : 'Categoría' }} · {{ link }}</p>
+{% endblock %}
+
+{% block acciones %}
+  <a href="{{ base }}{{ link }}" target="_blank" rel="noopener" class="boton boton-secundario boton-chico hidden lg:inline-flex">{{ icono('external-link') }}Ver en el sitio</a>
+  <button form="intro" class="boton boton-primario hidden lg:inline-flex">Guardar</button>
+{% endblock %}
+
+{% block content %}
+  <form id="intro" method="post" action="{{ accion_url }}" class="flex w-full max-w-190 flex-col gap-4">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <section class="tarjeta flex flex-col gap-4">
+      {% if sub and not sub.visible %}
+        <p class="campo-aviso">Esta Subcategoría está Oculta: la intro se va a ver cuando la muestres en Categorías.</p>
+      {% endif %}
+      {{ ui.campo({ nombre: 'intro', etiqueta: 'Intro', valor: lugar.intro, tipo: 'textarea', filas: 6, autofocus: true,
+        ayuda: 'Va debajo del título en ' ~ link ~ '. Si la dejás vacía, no se muestra nada. Separá los párrafos con una línea en blanco.' }) }}
+    </section>
+  </form>
+{% endblock %}

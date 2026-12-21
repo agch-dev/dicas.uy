@@ -7,8 +7,9 @@ namespace App\Landing;
 use App\Vistas;
 
 /**
- * La sección `catalogo` del documento de contenido: «Sobre nuestras creaciones», «Cómo comprar», el texto de entrega
- * y las plantillas del mensaje de WhatsApp de cada Creación. Son texto plano: una línea en blanco separa párrafos.
+ * La sección `catalogo` del documento de contenido: el encabezado del inicio del Catálogo, los textos del detalle de
+ * cada Creación (entrega, ayudas, aviso de Fotos con IA y plantillas del mensaje de WhatsApp) y los de una búsqueda sin
+ * resultados.
  */
 final class TextosDelCatalogo
 {
@@ -18,16 +19,20 @@ final class TextosDelCatalogo
     /** La Disponibilidad (una clave de Vistas::DISPONIBILIDADES) que tiene su propia plantilla; las demás usan la general */
     private const PLANTILLAS = ['sin_stock' => 'whatsapp_sin_stock'];
 
-    /**
-     * Para un documento guardado antes de que existiera la sección. «Sobre nuestras creaciones» y «Cómo comprar»
-     * quedan vacíos hasta que los cargue la carga inicial de los textos web o el admin: mientras tanto no se muestran.
-     */
+    /** Para un documento guardado antes de que existiera la sección (o alguno de sus textos) */
     public const POR_DEFECTO = [
-        'sobre' => '',
-        'como_comprar' => '',
+        'antetitulo' => 'Piezas hechas a mano, una por una.',
+        'intro' => 'Aclaración: No hay carrito de compras: elegí lo que te guste y escribime por WhatsApp.',
+        'oportunidades' => 'Piezas para liberar',
+        'ayuda_whatsapp' => 'Escribime para confirmar disponibilidad y coordinar compra.',
+        'ayuda_sin_stock' => 'Ahora no hay, pero escribime y te aviso cuando vuelva o vemos de hacer una por encargo.',
         'entrega' => 'Retiro en Malvín o envío a todo el país',
+        'artesanal' => 'Cada pieza es artesanal y puede variar',
+        'fotos_con_ia' => 'Algunas fotos están hechas con inteligencia artificial para mostrar cómo se usa. Las fotos en las que se ve solo el producto no están retocadas.',
         'whatsapp_creacion' => '¡Hola! Me interesa *{nombre}* ({codigo}): {link}',
         'whatsapp_sin_stock' => '¡Hola! ¿Va a volver a haber *{nombre}* ({codigo})? {link}',
+        'sin_resultados_titulo' => '¿Tenés algo en mente?',
+        'sin_resultados_texto' => 'Muchas piezas las hago por encargo, con las telas y colores que elijas. Contame qué buscás y vemos si se puede.',
     ];
 
     /**
@@ -66,12 +71,6 @@ final class TextosDelCatalogo
         preg_match_all('/\{([^{}\s]+)\}/u', $plantilla, $encontrados);
 
         return array_values(array_unique(array_diff($encontrados[1], self::MARCADORES)));
-    }
-
-    /** El bloque del pie de /catalogo y sus links desde el detalle se muestran solo con los dos textos */
-    public static function completos(array $textos): bool
-    {
-        return trim($textos['sobre'] ?? '') !== '' && trim($textos['como_comprar'] ?? '') !== '';
     }
 
     /** @return list<string> los párrafos del texto (los separa una línea en blanco), sin los vacíos */

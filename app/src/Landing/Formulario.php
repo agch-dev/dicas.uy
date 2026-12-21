@@ -15,7 +15,25 @@ final class Formulario
 {
     public static function documento(array $post): array
     {
-        return self::campos(Validacion::ESQUEMA, $post);
+        $documento = self::campos(Validacion::ESQUEMA, $post);
+
+        return $documento['modo'] === 'sin feria' ? self::sinFilasEnBlanco($documento) : $documento;
+    }
+
+    /**
+     * El documento del que parte el formulario cuando todavía no hay contenido: todo vacío, cada lista con su mínimo
+     * de filas vacías, sin Feria y con los textos que tienen un valor por defecto (los de «Sobre mis creaciones»,
+     * el sitio y el Catálogo). Las tarjetas de Creaciones empiezan sin ninguna: cada una elige una Categoría del
+     * Catálogo, que puede no tener todavía.
+     */
+    public static function vacio(): array
+    {
+        $documento = self::conMinimos(Validacion::ESQUEMA, self::campos(Validacion::ESQUEMA, []));
+        $documento['modo'] = Validacion::MODOS[2]; // sin feria
+        $documento['sobre'] = SobreMisCreaciones::POR_DEFECTO;
+        $documento['catalogo'] = TextosDelCatalogo::POR_DEFECTO;
+
+        return array_replace_recursive($documento, TextosDelSitio::POR_DEFECTO);
     }
 
     /** @return array<string, string> las imágenes del documento por ruta ("feria.folleto" => nombre base) */
@@ -48,6 +66,26 @@ final class Formulario
             : $texto;
     }
 
+    /**
+     * Sin Feria, la Feria puede quedar vacía (ver Validacion::SOLO_CON_FERIA), pero el formulario manda sus filas en
+     * blanco: un día sin nada y un extra con solo el ícono, que el select siempre trae. No se guardan.
+     */
+    private static function sinFilasEnBlanco(array $documento): array
+    {
+        foreach (Validacion::SOLO_CON_FERIA as $seccion) {
+            foreach (Validacion::ESQUEMA[$seccion] as $nombre => $regla) {
+                if (is_array($regla) && isset($regla['lista'])) {
+                    $documento[$seccion][$nombre] = array_values(array_filter(
+                        $documento[$seccion][$nombre],
+                        fn (array $fila) => array_filter(array_diff_key($fila, ['icono' => true]), fn (string $valor) => trim($valor) !== '') !== [],
+                    ));
+                }
+            }
+        }
+
+        return $documento;
+    }
+
     private static function imagenesDe(array $campos, array $valores, string $prefijo): array
     {
         $imagenes = [];
@@ -65,6 +103,19 @@ final class Formulario
         }
 
         return $imagenes;
+    }
+
+    private static function conMinimos(array $campos, array $valores): array
+    {
+        foreach ($campos as $nombre => $regla) {
+            if (is_array($regla) && !isset($regla['lista'])) {
+                $valores[$nombre] = self::conMinimos($regla, $valores[$nombre]);
+            } elseif (is_array($regla) && !in_array('categoria', $regla['de'], true)) {
+                $valores[$nombre] = array_fill(0, $regla['lista'][0], self::campos($regla['de'], []));
+            }
+        }
+
+        return $valores;
     }
 
     private static function campos(array $campos, array $valores): array
