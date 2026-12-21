@@ -80,4 +80,4 @@ try {
 }
 
 echo "Contenido guardado y snapshot publicado en app/var/landing.php\n";
-echo "Falta el texto de «Sobre mis creaciones»: hasta que se cargue, la landing no muestra la sección.\n";
+echo "Falta el texto de «Sobre mis creaciones»: hasta que se cargue, la landing no muestra la sección. Lo carga app/bin/cargar-textos-web.php.\n";

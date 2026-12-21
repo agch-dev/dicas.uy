@@ -20,7 +20,8 @@ final class Contenido
 {
     private const ID = 1;
 
-    private const COMO_COMPRAR = '¿Cómo compro una creación?';
+    /** La Pregunta frecuente que reemplaza al viejo texto «Cómo comprar» */
+    public const COMO_COMPRAR = '¿Cómo compro una creación?';
 
     /** @param Closure(): PDO $db se llama solo si hace falta la base, así leer el snapshot no abre conexión */
     public function __construct(private Closure $db, private string $snapshot)

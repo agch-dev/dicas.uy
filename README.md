@@ -55,13 +55,27 @@ docker compose exec php php app/bin/migrar-tarjetas-de-creaciones.php
 
 Cada tarjeta pasa a la Categoría que se llama como ella («Cemento» → Decoración), y su foto pasa a ser la imagen de esa Categoría (recortada al centro en 5:2 con `ImageStore::storeRecorte`, como en el admin de Categorías) si la Categoría todavía no tiene una. Si alguna tarjeta no tiene Categoría, avisa y no migra nada. Correrlo de nuevo no hace nada. La carga inicial hace lo mismo antes de guardar. Hasta que corre, las tarjetas viejas se publican tal cual al regenerar el snapshot y la landing las muestra como antes (foto, nombre y texto, sin link).
 
-La sección `sobre` es el panel «Sobre mis creaciones» de la landing (`/#sobre`, debajo de la portada): antetítulo, título y texto. El detalle de cada Creación tiene un link a él. El menú del sitio también lo linkea, con su título. Sin texto no se muestran ni el panel ni los links. Antes el texto era `catalogo.sobre` y salía al pie de `/catalogo`: un documento guardado así se lee con ese texto en la sección nueva (`SobreMisCreaciones::completar`), y al guardar desde el admin queda en su lugar. La carga inicial lo deja vacío.
+La sección `sobre` es el panel «Sobre mis creaciones» de la landing (`/#sobre`, debajo de la portada): antetítulo, título y texto. El detalle de cada Creación tiene un link a él. El menú del sitio también lo linkea, con su título. Sin texto no se muestran ni el panel ni los links. Antes el texto era `catalogo.sobre` y salía al pie de `/catalogo`: un documento guardado así se lee con ese texto en la sección nueva (`SobreMisCreaciones::completar`), y al guardar desde el admin queda en su lugar. La carga inicial lo deja vacío: lo completa la de los textos web (abajo).
 
 Las Preguntas frecuentes (`preguntas`, al final de la landing en `/#preguntas`) son una lista de pregunta y respuesta en texto plano: se agregan, quitan y reordenan sin límite, y sin ninguna no se muestran ni la sección ni sus links desde el menú y el detalle de una Creación. Reemplazan al viejo texto «Cómo comprar»: un documento guardado antes lo muestra como primera pregunta, y queda así al volver a guardar.
 
 El mismo documento tiene la sección `catalogo`: el antetítulo y la intro de `/catalogo`, el texto debajo de Oportunidades, los textos del detalle (las ayudas debajo del botón de WhatsApp, la entrega, la nota al pie y el aviso de Fotos con IA), las plantillas del mensaje de WhatsApp de cada Creación (`{nombre}`, `{codigo}` y `{link}`; una para Sin stock) y los de una búsqueda sin resultados. Un documento guardado antes de que existiera la sección (o alguno de sus textos) toma los valores por defecto (`TextosDelCatalogo::POR_DEFECTO`). Si todavía no hay ningún documento (ni fila ni snapshot), el Catálogo funciona igual con esos valores. `{link}` es la URL del detalle armada desde el pedido (esquema, host y subcarpeta), así en staging apunta a staging. El mensaje de WhatsApp de `app/sitio.php` queda para los botones que no son de una Creación (menú, pie y landing).
 
 También son editables el título del sitio (`sitio.titulo`: la pestaña y lo que se ve al compartir), los títulos de los paneles Creaciones y Contacto, el antetítulo de las Preguntas frecuentes (`encabezado_preguntas`) y los textos del pie (`pie`), que sale en todas las páginas. Sus valores por defecto están en `TextosDelSitio::POR_DEFECTO` y los toman un documento guardado antes de que fueran editables y, en el pie, el sitio sin ningún documento. En las plantillas quedan fijos los textos de la interfaz (botones, etiquetas, migas, contadores) y en `app/sitio.php`, los datos de contacto.
+
+Los textos web de la planilla (`app/seeds/textos_web.php`) se cargan una vez: las intros de Categorías y Subcategorías, el texto de «Sobre mis creaciones» y «Cómo comprar», que entra como primera Pregunta frecuente si todavía no hay ninguna. Solo llena lo vacío y se puede correr de nuevo sin cambiar nada:
+
+```sh
+docker compose exec php php app/bin/cargar-textos-web.php
+```
+
+Si todavía no hay contenido de la landing, carga las intros y avisa que falta correrlo otra vez cuando lo haya.
+
+El hosting no tiene consola: ahí se corre una vez, después del deploy, con el token de las migraciones. Devuelve el mismo informe en JSON:
+
+```sh
+curl -X POST -H "X-Migrate-Token: $MIGRATE_TOKEN" "$SITE_URL/_textos-web"
+```
 
 ### Creaciones
 
